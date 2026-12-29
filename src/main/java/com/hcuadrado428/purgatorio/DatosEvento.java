@@ -1,5 +1,6 @@
 package com.hcuadrado428.purgatorio;
 
+import com.hcuadrado428.purgatorio.mapa.Mapa;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -10,7 +11,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,8 +39,11 @@ public class DatosEvento extends SavedData {
     public int gracia;
     public final Map<UUID, Ficha> fichas = new LinkedHashMap<>();
     public final Map<BlockPos, Cofres.Cofre> cofres = new LinkedHashMap<>();
-    public final Map<Cofres.Tipo, List<ItemStack>> botin = new EnumMap<>(Cofres.Tipo.class);
-    public double zonaX, zonaZ, zonaTam = 1000, zonaObjetivo = 1000;
+    /** Lo que puede salir en los cofres, o null si todavía es el de serie. */
+    public List<ItemStack> botin;
+    /** Diseño del mapa al que corresponden los cofres, la zona y la puerta. */
+    public int mapa = Mapa.VERSION;
+    public double zonaX, zonaZ, zonaTam = Mapa.LADO, zonaObjetivo = Mapa.LADO;
     public long zonaMs;
     /** Base central de la puerta, o null si está cerrada. */
     public BlockPos puerta;
@@ -74,16 +77,14 @@ public class DatosEvento extends SavedData {
         }
         for (Tag t : tag.getList("cofres", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;
-            d.cofres.put(BlockPos.of(c.getLong("pos")), new Cofres.Cofre(Cofres.Tipo.porId(c.getString("tipo")), c.getLong("proxima")));
+            d.cofres.put(BlockPos.of(c.getLong("pos")), new Cofres.Cofre(c.getLong("proxima")));
         }
-        CompoundTag botin = tag.getCompound("botin");
-        for (Cofres.Tipo tipo : Cofres.Tipo.values()) {
-            if (!botin.contains(tipo.id)) continue;
-            List<ItemStack> lista = new ArrayList<>();
-            for (Tag t : botin.getList(tipo.id, Tag.TAG_COMPOUND)) lista.add(ItemStack.of((CompoundTag) t));
-            lista.removeIf(ItemStack::isEmpty);
-            d.botin.put(tipo, lista);
+        if (tag.contains("botin", Tag.TAG_LIST)) {
+            d.botin = new ArrayList<>();
+            for (Tag t : tag.getList("botin", Tag.TAG_COMPOUND)) d.botin.add(ItemStack.of((CompoundTag) t));
+            d.botin.removeIf(ItemStack::isEmpty);
         }
+        d.mapa = tag.getInt("mapa");
         if (tag.contains("zonaTam")) {
             d.zonaX = tag.getDouble("zonaX");
             d.zonaZ = tag.getDouble("zonaZ");
@@ -118,18 +119,16 @@ public class DatosEvento extends SavedData {
         cofres.forEach((pos, cofre) -> {
             CompoundTag c = new CompoundTag();
             c.putLong("pos", pos.asLong());
-            c.putString("tipo", cofre.tipo.id);
             c.putLong("proxima", cofre.proxima);
             cofresNbt.add(c);
         });
         tag.put("cofres", cofresNbt);
-        CompoundTag botinNbt = new CompoundTag();
-        botin.forEach((tipo, objetos) -> {
+        if (botin != null) {
             ListTag l = new ListTag();
-            for (ItemStack s : objetos) l.add(s.save(new CompoundTag()));
-            botinNbt.put(tipo.id, l);
-        });
-        tag.put("botin", botinNbt);
+            for (ItemStack s : botin) l.add(s.save(new CompoundTag()));
+            tag.put("botin", l);
+        }
+        tag.putInt("mapa", mapa);
         tag.putDouble("zonaX", zonaX);
         tag.putDouble("zonaZ", zonaZ);
         tag.putDouble("zonaTam", zonaTam);

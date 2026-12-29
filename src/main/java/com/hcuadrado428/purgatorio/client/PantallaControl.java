@@ -36,7 +36,7 @@ public class PantallaControl extends Screen {
         addRenderableWidget(accion("zona_centro", () -> "zona centro " + numero(tamano), x0 + 236, 74));
         y += ALTO;
 
-        etiquetada(b("cofres_reponer", "cofres reponer", 80), b("botin_comun", "cofres botin comun", 52), b("botin_raro", "cofres botin raro", 40), b("botin_legendario", "cofres botin legendario", 70));
+        etiquetada(b("cofres_reponer", "cofres reponer", 80), b("botin", "cofres botin", 80), b("herramienta", "cofres herramienta", 80));
 
         CycleButton<String> tipo = CycleButton.<String>builder(t -> Component.translatable("purgatorio.mob." + t))
                 .withValues(List.of("mezcla", "zombi", "esqueleto", "arana", "creeper", "elite")).withInitialValue(mob).displayOnlyValue()

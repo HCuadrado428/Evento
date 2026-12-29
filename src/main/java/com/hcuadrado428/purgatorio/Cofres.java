@@ -5,6 +5,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -44,142 +46,132 @@ public final class Cofres {
     private static final String MARCA = "purgatorio_cofre";
     private static int porRepartir;
     private static int intentos;
+    private static double separacion;
 
     private Cofres() {}
 
-    public enum Tipo {
-        COMUN("comun", 3, 5, ChatFormatting.WHITE),
-        RARO("raro", 3, 5, ChatFormatting.AQUA),
-        LEGENDARIO("legendario", 3, 4, ChatFormatting.GOLD);
-
-        public final String id;
-        final int minimo;
-        final int maximo;
-        final ChatFormatting color;
-
-        Tipo(String id, int minimo, int maximo, ChatFormatting color) {
-            this.id = id;
-            this.minimo = minimo;
-            this.maximo = maximo;
-            this.color = color;
-        }
-
-        Component nombre() {
-            return Component.translatable("purgatorio.cofre." + id).withStyle(s -> s.withColor(color).withItalic(false));
-        }
-
-        double probabilidadArma() {
-            return switch (this) {
-                case COMUN -> Config.ARMA_COMUN.get();
-                case RARO -> Config.ARMA_RARO.get();
-                case LEGENDARIO -> Config.ARMA_LEGENDARIO.get();
-            };
-        }
-
-        static Tipo porId(String id) {
-            for (Tipo t : values()) if (t.id.equals(id)) return t;
-            return COMUN;
-        }
-    }
-
     static class Cofre {
-        final Tipo tipo;
         /** Momento (tiempo de juego) de la siguiente reposición; 0 si aún no se ha llenado nunca. */
         long proxima;
 
-        Cofre(Tipo tipo, long proxima) {
-            this.tipo = tipo;
+        Cofre(long proxima) {
             this.proxima = proxima;
         }
     }
 
     // ---------------------------------------------------------------- botín
 
-    static List<ItemStack> botin(DatosEvento datos, Tipo tipo) {
-        return datos.botin.computeIfAbsent(tipo, Cofres::botinInicial);
+    private static final String PESO = "purgatorio_peso";
+    private static final int PESO_NORMAL = 3;
+
+    /** Todos los cofres sacan de aquí. Cuanto más peso, más a menudo sale. */
+    static List<ItemStack> botin(DatosEvento datos) {
+        if (datos.botin == null) datos.botin = botinInicial();
+        return datos.botin;
     }
 
-    private static List<ItemStack> botinInicial(Tipo tipo) {
-        List<ItemStack> l = new ArrayList<>(Armas.botin(tipo));
-        switch (tipo) {
-            case COMUN -> {
-                for (Item i : List.of(Items.WOODEN_SWORD, Items.STONE_SWORD, Items.STONE_AXE, Items.STONE_PICKAXE, Items.BOW, Items.LEATHER_HELMET,
-                        Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS, Items.CHAINMAIL_BOOTS)) l.add(new ItemStack(i));
-                l.add(new ItemStack(Items.ARROW, 8));
-                l.add(new ItemStack(Items.BREAD, 4));
-                l.add(new ItemStack(Items.APPLE, 4));
-                l.add(new ItemStack(Items.COOKED_BEEF, 2));
-                l.add(new ItemStack(Items.TORCH, 8));
-            }
-            case RARO -> {
-                for (Item i : List.of(Items.IRON_SWORD, Items.IRON_AXE, Items.CROSSBOW, Items.SHIELD, Items.CHAINMAIL_HELMET, Items.CHAINMAIL_CHESTPLATE,
-                        Items.CHAINMAIL_LEGGINGS, Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS)) l.add(new ItemStack(i));
-                l.add(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.HEALING));
-                l.add(PotionUtils.setPotion(new ItemStack(Items.SPLASH_POTION), Potions.HEALING));
-                l.add(new ItemStack(Items.GOLDEN_APPLE));
-                l.add(new ItemStack(Items.ARROW, 16));
-                l.add(new ItemStack(Items.COOKED_BEEF, 6));
-                l.add(new ItemStack(Items.COBWEB, 3));
-            }
-            case LEGENDARIO -> {
-                // Como mucho dos piezas de diamante: el conjunto completo casi triplica lo que aguanta un jugador.
-                for (Item i : List.of(Items.DIAMOND_SWORD, Items.DIAMOND_HELMET, Items.DIAMOND_BOOTS, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS,
-                        Items.ENDER_PEARL)) l.add(new ItemStack(i));
-                l.add(new ItemStack(Items.GOLDEN_APPLE, 2));
-                l.add(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.STRONG_HEALING));
-            }
+    /** El peso viaja en el propio objeto y se lee en su descripción; al caer en un cofre se borra. */
+    static ItemStack conPeso(ItemStack s, int peso) {
+        s.getOrCreateTag().putInt(PESO, peso);
+        ListTag lineas = new ListTag();
+        lineas.add(StringTag.valueOf(Component.Serializer.toJson(Component.translatable("purgatorio.botin.peso." + (peso >= 6 ? "mucho" : peso >= 3 ? "normal" : "poco")).withStyle(ChatFormatting.GRAY))));
+        s.getOrCreateTagElement("display").put("Lore", lineas);
+        return s;
+    }
+
+    private static int peso(ItemStack s) {
+        return s.getTag() != null && s.getTag().contains(PESO) ? Math.max(1, s.getTag().getInt(PESO)) : PESO_NORMAL;
+    }
+
+    private static ItemStack limpio(ItemStack s) {
+        ItemStack c = s.copy();
+        if (c.getTag() == null || !c.getTag().contains(PESO)) return c;
+        c.removeTagKey(PESO);
+        CompoundTag d = c.getTagElement("display");
+        if (d != null) {
+            d.remove("Lore");
+            if (d.isEmpty()) c.removeTagKey("display");
         }
+        if (c.getTag() != null && c.getTag().isEmpty()) c.setTag(null);
+        return c;
+    }
+
+    static ItemStack sacar(List<ItemStack> opciones, RandomSource r) {
+        int total = 0;
+        for (ItemStack s : opciones) total += peso(s);
+        if (total == 0) return ItemStack.EMPTY;
+        int n = r.nextInt(total);
+        for (ItemStack s : opciones) if ((n -= peso(s)) < 0) return limpio(s);
+        return ItemStack.EMPTY;
+    }
+
+    private static List<ItemStack> botinInicial() {
+        List<ItemStack> l = new ArrayList<>();
+        for (Item i : List.of(Items.STONE_SWORD, Items.STONE_AXE, Items.STONE_PICKAXE, Items.BOW, Items.LEATHER_HELMET, Items.LEATHER_CHESTPLATE,
+                Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS)) l.add(conPeso(new ItemStack(i), 8));
+        l.add(conPeso(new ItemStack(Items.ARROW, 12), 10));
+        l.add(conPeso(new ItemStack(Items.BREAD, 4), 12));
+        l.add(conPeso(new ItemStack(Items.COOKED_BEEF, 3), 10));
+        l.add(conPeso(new ItemStack(Items.TORCH, 12), 12));
+        for (Item i : List.of(Items.IRON_SWORD, Items.IRON_AXE, Items.IRON_PICKAXE, Items.CROSSBOW, Items.SHIELD, Items.CHAINMAIL_HELMET, Items.CHAINMAIL_CHESTPLATE,
+                Items.CHAINMAIL_LEGGINGS, Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS)) l.add(conPeso(new ItemStack(i), 3));
+        l.add(conPeso(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.HEALING), 4));
+        l.add(conPeso(PotionUtils.setPotion(new ItemStack(Items.SPLASH_POTION), Potions.HEALING), 3));
+        l.add(conPeso(new ItemStack(Items.GOLDEN_APPLE), 3));
+        l.add(conPeso(new ItemStack(Items.COBWEB, 3), 3));
+        // Como mucho dos piezas de diamante: el conjunto completo casi triplica lo que aguanta un jugador.
+        for (Item i : List.of(Items.DIAMOND_SWORD, Items.DIAMOND_HELMET, Items.DIAMOND_BOOTS, Items.ENDER_PEARL)) l.add(conPeso(new ItemStack(i), 1));
+        l.add(conPeso(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.STRONG_HEALING), 1));
+        l.addAll(Armas.botin());
         return l;
     }
 
     /** Vuelve al botín de serie, por ejemplo tras instalar TaCZ en un mundo que ya tenía el evento. */
     static void restaurarBotin(MinecraftServer server) {
         DatosEvento datos = DatosEvento.de(server);
-        datos.botin.clear();
-        for (Tipo t : Tipo.values()) botin(datos, t);
+        datos.botin = botinInicial();
         datos.setDirty();
     }
 
     /** Un cofre grande donde el admin deja lo que puede salir. Repetir un objeto lo hace más probable. */
-    static void editarBotin(ServerPlayer p, Tipo tipo) {
+    static void editarBotin(ServerPlayer p) {
         DatosEvento datos = DatosEvento.de(p.server);
         SimpleContainer caja = new SimpleContainer(54) {
             @Override
             public void stopOpen(Player quien) {
                 List<ItemStack> l = new ArrayList<>();
                 for (int i = 0; i < getContainerSize(); i++) if (!getItem(i).isEmpty()) l.add(getItem(i).copy());
-                datos.botin.put(tipo, l);
+                datos.botin = l;
                 datos.setDirty();
             }
         };
-        List<ItemStack> actual = botin(datos, tipo);
+        List<ItemStack> actual = botin(datos);
         for (int i = 0; i < actual.size() && i < 54; i++) caja.setItem(i, actual.get(i).copy());
-        p.openMenu(new SimpleMenuProvider((id, inv, q) -> ChestMenu.sixRows(id, inv, caja), Component.translatable("purgatorio.cofre.botin", tipo.nombre())));
+        p.openMenu(new SimpleMenuProvider((id, inv, q) -> ChestMenu.sixRows(id, inv, caja), Component.translatable("purgatorio.cofre.botin")));
     }
 
     // ---------------------------------------------------------------- colocar
 
-    /** Cofre con el tipo grabado: al ponerlo en la arena queda registrado. */
-    static ItemStack herramienta(Tipo tipo) {
+    /** Cofre marcado: al ponerlo en la arena queda registrado. */
+    static ItemStack herramienta() {
         ItemStack s = new ItemStack(Items.CHEST, 64);
         CompoundTag datosForge = new CompoundTag();
-        datosForge.putString(MARCA, tipo.id);
+        datosForge.putBoolean(MARCA, true);
         s.getOrCreateTagElement("BlockEntityTag").put("ForgeData", datosForge);
-        s.setHoverName(tipo.nombre());
+        s.setHoverName(Component.translatable("purgatorio.cofre.herramienta").withStyle(x -> x.withItalic(false)));
         return s;
     }
 
-    private static void ponerBloque(ServerLevel nivel, BlockPos pos, Tipo tipo) {
+    private static void ponerBloque(ServerLevel nivel, BlockPos pos) {
         // Mirando a un lado libre, para que se pueda abrir de frente.
         Direction lado = Direction.Plane.HORIZONTAL.stream().filter(d -> nivel.getBlockState(pos.relative(d)).isAir()).findFirst().orElse(Direction.NORTH);
         nivel.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, lado));
-        if (nivel.getBlockEntity(pos) instanceof ChestBlockEntity c) c.setCustomName(tipo.nombre());
     }
 
-    private static void colocar(ServerLevel nivel, BlockPos pos, Tipo tipo) {
-        ponerBloque(nivel, pos, tipo);
+    private static void colocar(ServerLevel nivel, BlockPos pos) {
+        ponerBloque(nivel, pos);
         DatosEvento datos = DatosEvento.de(nivel.getServer());
-        datos.cofres.put(pos.immutable(), new Cofre(tipo, 0));
+        datos.cofres.put(pos.immutable(), new Cofre(0));
         datos.setDirty();
     }
 
@@ -187,16 +179,16 @@ public final class Cofres {
     static int registrarMapa(MinecraftServer server) {
         DatosEvento datos = DatosEvento.de(server);
         int n = 0;
-        for (Map.Entry<BlockPos, Tipo> x : Mapa.cofres().entrySet()) {
-            if (datos.cofres.putIfAbsent(x.getKey(), new Cofre(x.getValue(), 0)) == null) n++;
-        }
+        for (BlockPos pos : Mapa.cofres()) if (datos.cofres.putIfAbsent(pos, new Cofre(0)) == null) n++;
         datos.setDirty();
         return n;
     }
 
-    static void repartir(int cantidad) {
+    static void repartir(MinecraftServer server, int cantidad) {
         porRepartir = cantidad;
-        intentos = cantidad * 6;
+        intentos = cantidad * 12;
+        // En una zona pequeña no caben tan separados: se deja lo que permita el sitio que hay.
+        separacion = Math.min(Config.ENTRE_COFRES.get(), Arena.nivel(server).getWorldBorder().getSize() / Math.sqrt(cantidad) * 0.55);
     }
 
     static int quitarTodos(MinecraftServer server) {
@@ -225,7 +217,12 @@ public final class Cofres {
     static BlockPos suministro(MinecraftServer server) {
         ServerLevel nivel = Arena.nivel(server);
         BlockPos pos = Arena.sitioAleatorio(nivel, 40);
-        colocar(nivel, pos, Tipo.LEGENDARIO);
+        colocar(nivel, pos);
+        // Mismo botín que los demás, pero más cantidad y con arma segura.
+        if (nivel.getBlockEntity(pos) instanceof ChestBlockEntity c) {
+            llenar(c, botin(DatosEvento.de(server)), 7, 1, nivel.getRandom());
+            DatosEvento.de(server).cofres.get(pos).proxima = server.overworld().getGameTime() + Config.REPOSICION.get() * 20L;
+        }
         LightningBolt rayo = EntityType.LIGHTNING_BOLT.create(nivel);
         if (rayo != null) {
             rayo.moveTo(Vec3.atBottomCenterOf(pos));
@@ -257,9 +254,9 @@ public final class Cofres {
             int d = Config.DISTANCIA_REPOSICION.get();
             // La primera vez se llena aunque haya alguien al lado.
             if (cofre.proxima > 0 && d > 0 && nivel.players().stream().anyMatch(p -> Arena.participa(p) && p.blockPosition().closerThan(pos, d))) continue;
-            if (cofre.proxima == 0 && nivel.getBlockState(pos).canBeReplaced()) ponerBloque(nivel, pos, cofre.tipo);
+            if (cofre.proxima == 0 && nivel.getBlockState(pos).canBeReplaced()) ponerBloque(nivel, pos);
             if (nivel.getBlockEntity(pos) instanceof ChestBlockEntity c) {
-                llenar(c, botin(datos, cofre.tipo), cofre.tipo, nivel.getRandom());
+                llenar(c, botin(datos), nivel.getRandom().nextIntBetweenInclusive(3, 5), Config.ARMA_COFRE.get(), nivel.getRandom());
                 cofre.proxima = ahora + Config.REPOSICION.get() * 20L;
             } else {
                 it.remove();
@@ -270,25 +267,22 @@ public final class Cofres {
 
     private static void repartirUno(ServerLevel nivel) {
         BlockPos pos = Arena.sitioAleatorio(nivel, 0);
-        for (BlockPos otro : DatosEvento.de(nivel.getServer()).cofres.keySet()) if (otro.closerThan(pos, 8)) return;
-        float r = nivel.getRandom().nextFloat();
-        colocar(nivel, pos, r < 0.70F ? Tipo.COMUN : r < 0.95F ? Tipo.RARO : Tipo.LEGENDARIO);
+        for (BlockPos otro : DatosEvento.de(nivel.getServer()).cofres.keySet()) if (otro.closerThan(pos, separacion)) return;
+        colocar(nivel, pos);
         porRepartir--;
     }
 
-    private static void llenar(ChestBlockEntity c, List<ItemStack> opciones, Tipo tipo, RandomSource r) {
+    private static void llenar(ChestBlockEntity c, List<ItemStack> opciones, int cuantos, double probArma, RandomSource r) {
         c.clearContent();
         List<ItemStack> armas = opciones.stream().filter(Armas::esArma).toList(), resto = opciones.stream().filter(s -> !Armas.esArma(s)).toList();
         // El arma va aparte, con su propia probabilidad, y siempre con munición de repuesto.
-        if (!armas.isEmpty() && r.nextDouble() < tipo.probabilidadArma()) {
-            ItemStack arma = armas.get(r.nextInt(armas.size())).copy();
+        if (!armas.isEmpty() && r.nextDouble() < probArma) {
+            ItemStack arma = sacar(armas, r);
             meter(c, arma, r);
             meter(c, Armas.repuesto(arma), r);
         }
-        if (resto.isEmpty()) return;
-        int n = r.nextIntBetweenInclusive(tipo.minimo, tipo.maximo);
-        for (int i = 0; i < n; i++) {
-            ItemStack s = resto.get(r.nextInt(resto.size())).copy();
+        for (int i = 0; i < cuantos; i++) {
+            ItemStack s = sacar(resto, r);
             if (s.getCount() > 1) s.setCount(r.nextIntBetweenInclusive((s.getCount() + 1) / 2, s.getCount()));
             meter(c, s, r);
         }
@@ -310,15 +304,15 @@ public final class Cofres {
     @SubscribeEvent
     public static void alColocar(BlockEvent.EntityPlaceEvent e) {
         if (!(e.getLevel() instanceof ServerLevel nivel) || !(nivel.getBlockEntity(e.getPos()) instanceof ChestBlockEntity c)) return;
-        String tipo = c.getPersistentData().getString(MARCA);
-        if (tipo.isEmpty()) return;
+        if (!c.getPersistentData().contains(MARCA)) return;
         c.getPersistentData().remove(MARCA);
         if (nivel.dimension() != Arena.DIMENSION) {
             if (e.getEntity() instanceof ServerPlayer p) p.displayClientMessage(Component.translatable("purgatorio.cofre.fuera").withStyle(ChatFormatting.RED), true);
             return;
         }
+        c.setCustomName(null);
         DatosEvento datos = DatosEvento.de(nivel.getServer());
-        datos.cofres.put(e.getPos().immutable(), new Cofre(Tipo.porId(tipo), 0));
+        datos.cofres.put(e.getPos().immutable(), new Cofre(0));
         datos.setDirty();
     }
 

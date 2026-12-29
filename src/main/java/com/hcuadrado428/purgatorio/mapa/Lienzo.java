@@ -45,6 +45,11 @@ final class Lienzo {
         if (!s.isAir() && !s.isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) chunk.markPosForPostprocessing(pos);
     }
 
+    /** Solo si no hay nada: para hojas y copas que no deben comerse el tronco ni el terreno. */
+    void siAire(int x, int y, int z, BlockState s) {
+        if (dentro(x, z) && chunk.getBlockState(pos.set(x, y, z)).isAir()) pon(x, y, z, s);
+    }
+
     void pon(int x, int y, int z, Block b) {
         pon(x, y, z, b.defaultBlockState());
     }

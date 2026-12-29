@@ -32,18 +32,14 @@ public final class Comandos {
                 .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b));
         for (Rol r : Rol.values()) quien.then(literal(r.id).executes(c -> rol(c, r)));
 
-        var herramienta = literal("herramienta");
-        var botin = literal("botin");
-        for (Cofres.Tipo t : Cofres.Tipo.values()) {
-            herramienta.then(literal(t.id).executes(c -> {
-                c.getSource().getPlayerOrException().getInventory().add(Cofres.herramienta(t));
-                return 1;
-            }));
-            botin.then(literal(t.id).executes(c -> {
-                Cofres.editarBotin(c.getSource().getPlayerOrException(), t);
-                return 1;
-            }));
-        }
+        var herramienta = literal("herramienta").executes(c -> {
+            c.getSource().getPlayerOrException().getInventory().add(Cofres.herramienta());
+            return 1;
+        });
+        var botin = literal("botin").executes(c -> {
+            Cofres.editarBotin(c.getSource().getPlayerOrException());
+            return 1;
+        });
 
         var oleada = literal("oleada");
         oleada.then(oleada("mezcla", null));
@@ -54,10 +50,10 @@ public final class Comandos {
             return decir(c, "purgatorio.comando.botin.restaurar");
         }));
 
-        var arena = literal("arena").executes(c -> visitar(c, Mapa.Zona.CENTRO));
+        var arena = literal("arena").executes(c -> visitar(c, Mapa.Zona.CENTRO, false));
         for (Mapa.Zona z : Mapa.Zona.values()) {
             String nombre = z == Mapa.Zona.CENTRO ? "plaza" : z == Mapa.Zona.CENIZA ? "volcan" : z.name().toLowerCase(Locale.ROOT);
-            arena.then(literal(nombre).executes(c -> visitar(c, z)));
+            arena.then(literal(nombre).executes(c -> visitar(c, z, false)).then(literal("cueva").executes(c -> visitar(c, z, true))));
         }
         arena.then(literal("volver").executes(c -> responder(c, Arena.volver(c.getSource().getPlayerOrException()), "arena.volver")));
 
@@ -68,7 +64,7 @@ public final class Comandos {
                         .then(botin)
                         .then(literal("repartir").then(argument("cantidad", IntegerArgumentType.integer(1, 1000)).executes(c -> {
                             int n = IntegerArgumentType.getInteger(c, "cantidad");
-                            Cofres.repartir(n);
+                            Cofres.repartir(c.getSource().getServer(), n);
                             return decir(c, "purgatorio.comando.repartir", n);
                         })))
                         .then(literal("reponer").executes(c -> decir(c, "purgatorio.comando.reponer", Cofres.reponerTodos(c.getSource().getServer()))))
@@ -140,10 +136,10 @@ public final class Comandos {
         return datos.fichas.entrySet().stream().filter(x -> datos.eliminado(x.getKey())).map(x -> x.getValue().nombre);
     }
 
-    private static int visitar(CommandContext<CommandSourceStack> c, Mapa.Zona zona) throws CommandSyntaxException {
+    private static int visitar(CommandContext<CommandSourceStack> c, Mapa.Zona zona, boolean cueva) throws CommandSyntaxException {
         ServerPlayer p = c.getSource().getPlayerOrException();
         if (Arena.participa(p)) return responder(c, false, "arena");
-        Arena.visitar(p, zona);
+        Arena.visitar(p, zona, cueva);
         c.getSource().sendSuccess(() -> Component.translatable("purgatorio.comando.arena"), false);
         if (DatosEvento.de(p.server).cofres.isEmpty()) {
             c.getSource().sendSuccess(() -> Component.translatable("purgatorio.comando.arena.preparar").withStyle(ChatFormatting.YELLOW), false);

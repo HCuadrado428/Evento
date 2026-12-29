@@ -7,10 +7,16 @@
       "biomes": [
         "purgatorio:bosque",
         "purgatorio:cementerio",
-        "purgatorio:ceniza",
         "purgatorio:ciudad",
-        "purgatorio:huesos",
+        "purgatorio:hongos",
         "purgatorio:pantano",
+        "purgatorio:abismo",
+        "purgatorio:hielo",
+        "purgatorio:cristal",
+        "purgatorio:huesos",
+        "purgatorio:desierto",
+        "purgatorio:ceniza",
+        "purgatorio:carmesi",
         "purgatorio:purgatorio"
       ]
     }

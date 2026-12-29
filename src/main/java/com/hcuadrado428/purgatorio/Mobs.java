@@ -73,10 +73,10 @@ public final class Mobs {
         if (jugadores.isEmpty() || pacifico(server)) return 0;
         ServerLevel nivel = Arena.nivel(server);
         int n = 0;
-        for (int i = 0; i < cantidad * 5 && n < cantidad; i++) {
+        for (int i = 0; i < cantidad * 12 && n < cantidad; i++) {
             Vec3 c = jugadores.get(i % jugadores.size()).position();
             double a = nivel.getRandom().nextDouble() * Math.PI * 2, d = 18 + nivel.getRandom().nextDouble() * 16;
-            BlockPos pos = Arena.superficie(nivel, c.x + Math.cos(a) * d, c.z + Math.sin(a) * d);
+            BlockPos pos = Arena.cerca(nivel, c, c.x + Math.cos(a) * d, c.z + Math.sin(a) * d);
             if (pos == null || !nivel.getWorldBorder().isWithinBounds(pos)) continue;
             float r = nivel.getRandom().nextFloat();
             Tipo t = tipo != null ? tipo : r < 0.4F ? Tipo.ZOMBI : r < 0.65F ? Tipo.ESQUELETO : r < 0.82F ? Tipo.ARANA : r < 0.97F ? Tipo.CREEPER : Tipo.ELITE;
@@ -186,9 +186,9 @@ public final class Mobs {
     @SubscribeEvent
     public static void alSoltar(LivingDropsEvent e) {
         if (!es(e.getEntity(), Tipo.ELITE) || !(e.getEntity().level() instanceof ServerLevel nivel)) return;
-        List<ItemStack> botin = Cofres.botin(DatosEvento.de(nivel.getServer()), Cofres.Tipo.RARO).stream().filter(s -> !Armas.esArma(s)).toList();
-        for (int i = 0; i < 2 && !botin.isEmpty(); i++) {
-            e.getDrops().add(new ItemEntity(nivel, e.getEntity().getX(), e.getEntity().getY(), e.getEntity().getZ(), botin.get(nivel.getRandom().nextInt(botin.size())).copy()));
+        List<ItemStack> botin = Cofres.botin(DatosEvento.de(nivel.getServer())).stream().filter(s -> !Armas.esArma(s)).toList();
+        for (int i = 0; i < 3 && !botin.isEmpty(); i++) {
+            e.getDrops().add(new ItemEntity(nivel, e.getEntity().getX(), e.getEntity().getY(), e.getEntity().getZ(), Cofres.sacar(botin, nivel.getRandom())));
         }
     }
 

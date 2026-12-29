@@ -2,6 +2,7 @@ package com.hcuadrado428.purgatorio;
 
 import com.hcuadrado428.purgatorio.DatosEvento.Ficha;
 import com.hcuadrado428.purgatorio.mapa.Mapa;
+import com.mojang.logging.LogUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -30,6 +31,7 @@ import net.minecraft.world.level.block.NetherPortalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.EntityTravelToDimensionEvent;
@@ -40,6 +42,7 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.living.MobEffectEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.Event;
@@ -47,6 +50,9 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -56,9 +62,11 @@ import java.util.UUID;
 
 /** Dimensión del evento: entrada y salida de jugadores, zona que se cierra y puerta final. */
 public final class Arena {
+    private static final org.slf4j.Logger LOG = LogUtils.getLogger();
     public static final ResourceKey<Level> DIMENSION = ResourceKey.create(Registries.DIMENSION, new ResourceLocation(Purgatorio.ID, "arena"));
     private static final UUID VELOCIDAD = UUID.fromString("5b0c1f0e-3f3c-4f1e-9d5a-6f2b7c1d8e90");
 
+    private static final int ANCHO_PUERTA = 6, ALTO_PUERTA = 18;
     private static final String VUELTA = "purgatorio_vuelta";
     private static final ResourceLocation FORMA_FANTASMAL = new ResourceLocation("tombstone", "ghostly_shape");
 
@@ -214,6 +222,29 @@ public final class Arena {
         return libre && suelo.getFluidState().isEmpty() && suelo.isFaceSturdy(nivel, pos.below(), Direction.UP) ? pos : null;
     }
 
+    private static boolean seCabe(ServerLevel nivel, BlockPos pos) {
+        BlockState suelo = nivel.getBlockState(pos.below());
+        return suelo.isFaceSturdy(nivel, pos.below(), Direction.UP) && nivel.getBlockState(pos).getCollisionShape(nivel, pos).isEmpty() && nivel.getFluidState(pos).isEmpty()
+                && nivel.getBlockState(pos.above()).getCollisionShape(nivel, pos.above()).isEmpty();
+    }
+
+    /** El sitio donde se puede estar de pie más cercano en vertical, o null. */
+    private static BlockPos hueco(ServerLevel nivel, BlockPos pos, int margen) {
+        nivel.getChunk(pos);
+        for (int k = 0; k <= margen; k++) {
+            if (seCabe(nivel, pos.below(k))) return pos.below(k);
+            if (seCabe(nivel, pos.above(k))) return pos.above(k);
+        }
+        return null;
+    }
+
+    /** Un sitio junto a alguien: en la superficie, o en la misma cueva si está bajo tierra. */
+    static BlockPos cerca(ServerLevel nivel, Vec3 quien, double x, double z) {
+        BlockPos p = BlockPos.containing(quien);
+        if (p.getY() > nivel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) - 8) return superficie(nivel, x, z);
+        return hueco(nivel, BlockPos.containing(x, quien.y, z), 10);
+    }
+
     /** Xaero tiene un efecto oficial para apagarlo; el resto lo apaga nuestro mod en el cliente. */
     static void minimapa(ServerPlayer p) {
         boolean apagar = participa(p) || visita(p);
@@ -281,23 +312,24 @@ public final class Arena {
         return t.getCompound(Player.PERSISTED_NBT_TAG);
     }
 
-    static void visitar(ServerPlayer p, Mapa.Zona zona) {
+    static void visitar(ServerPlayer p, Mapa.Zona zona, boolean cueva) {
         ServerLevel nivel = nivel(p.server);
         if (p.level().dimension() != DIMENSION) {
             CompoundTag t = new CompoundTag();
             anotarSitio(p, t);
             persistente(p).put(VUELTA, t);
         }
-        BlockPos ideal = Mapa.mirador(zona), sitio = null;
+        BlockPos ideal = cueva ? Mapa.cueva(zona) : Mapa.mirador(zona), sitio = null;
         for (int r = 0; r <= 14 && sitio == null; r++) {
             for (int i = 0; i < 8 && sitio == null; i++) {
                 double a = Math.PI / 4 * i;
-                BlockPos pos = superficie(nivel, ideal.getX() + Math.cos(a) * r, ideal.getZ() + Math.sin(a) * r);
+                BlockPos pos = cueva ? hueco(nivel, BlockPos.containing(ideal.getX() + Math.cos(a) * r, ideal.getY(), ideal.getZ() + Math.sin(a) * r), 3)
+                        : superficie(nivel, ideal.getX() + Math.cos(a) * r, ideal.getZ() + Math.sin(a) * r);
                 // Ni en una copa ni en un tejado.
                 if (pos != null && Math.abs(pos.getY() - ideal.getY()) <= 3) sitio = pos;
             }
         }
-        if (sitio == null) sitio = nivel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, ideal);
+        if (sitio == null) sitio = cueva ? ideal : nivel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, ideal);
         Vec3 v = Vec3.atBottomCenterOf(sitio), d = Vec3.atBottomCenterOf(Mapa.obra(zona)).subtract(v);
         p.teleportTo(nivel, v.x, v.y, v.z, (float) Math.toDegrees(Math.atan2(-d.x, d.z)), -10F);
         p.fallDistance = 0;
@@ -353,9 +385,39 @@ public final class Arena {
         if (p.level().dimension() == DIMENSION) p.connection.send(new ClientboundInitializeBorderPacket(p.serverLevel().getWorldBorder()));
     }
 
+    /** Si la arena se generó con otro diseño, se aparta (no se borra) y se genera la nueva. */
+    @SubscribeEvent
+    public static void antesDeArrancar(ServerAboutToStartEvent e) {
+        Path base = e.getServer().getWorldPath(LevelResource.ROOT).resolve("dimensions").resolve(Purgatorio.ID), arena = base.resolve("arena"), marca = base.resolve("mapa.txt");
+        try {
+            String actual = String.valueOf(Mapa.VERSION);
+            if (Files.exists(marca) && Files.readString(marca).trim().equals(actual)) return;
+            if (Files.isDirectory(arena.resolve("region"))) {
+                int n = 1;
+                while (Files.exists(base.resolve("arena_antigua_" + n))) n++;
+                Files.move(arena, base.resolve("arena_antigua_" + n));
+                LOG.info("Purgatorio: el mapa ha cambiado. La arena anterior queda en {}", base.resolve("arena_antigua_" + n));
+            }
+            Files.createDirectories(base);
+            Files.writeString(marca, actual);
+        } catch (IOException x) {
+            LOG.error("Purgatorio: no se ha podido apartar la arena anterior. Borra {} con el servidor cerrado", arena, x);
+        }
+    }
+
     @SubscribeEvent
     public static void alArrancar(ServerStartedEvent e) {
         DatosEvento datos = DatosEvento.de(e.getServer());
+        if (datos.mapa != Mapa.VERSION) {
+            // Los cofres, la zona y la puerta eran de sitios que ya no existen.
+            datos.mapa = Mapa.VERSION;
+            datos.cofres.clear();
+            datos.puerta = null;
+            datos.zonaX = datos.zonaZ = 0;
+            datos.zonaTam = datos.zonaObjetivo = Mapa.LADO;
+            datos.zonaMs = 0;
+            datos.setDirty();
+        }
         WorldBorder b = nivel(e.getServer()).getWorldBorder();
         b.setCenter(datos.zonaX, datos.zonaZ);
         b.setWarningBlocks(8);
@@ -430,21 +492,35 @@ public final class Arena {
         return true;
     }
 
+    /** La puerta de la plaza no lleva marco propio: llena el hueco del arco. */
+    private static boolean enArco(DatosEvento datos) {
+        return datos.puerta.equals(Mapa.puerta());
+    }
+
+    /** Qué hay en ese punto del plano de la puerta: 0 nada, 1 marco, 2 portal. */
+    private static int pieza(DatosEvento datos, int i, int y) {
+        if (enArco(datos)) return Mapa.huecoArco(i, y) ? 2 : y >= 0 && (Mapa.huecoArco(i - 1, y) || Mapa.huecoArco(i + 1, y) || Mapa.huecoArco(i, y - 1) || Mapa.huecoArco(i, y + 1)) ? 1 : 0;
+        if (Math.abs(i) > 2 || y < 0 || y > 5) return 0;
+        return Math.abs(i) == 2 || y == 0 || y == 5 ? 1 : 2;
+    }
+
     private static void construirPuerta(ServerLevel nivel, DatosEvento datos, boolean abrir) {
         int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         BlockState portal = Blocks.NETHER_PORTAL.defaultBlockState().setValue(NetherPortalBlock.AXIS, datos.puertaEje);
-        for (int i = -2; i <= 2; i++) {
-            for (int y = 0; y <= 5; y++) {
-                BlockPos pos = datos.puerta.relative(datos.puertaEje, i).above(y);
-                boolean marco = Math.abs(i) == 2 || y == 0 || y == 5;
-                nivel.setBlock(pos, !abrir ? Blocks.AIR.defaultBlockState() : marco ? Blocks.OBSIDIAN.defaultBlockState() : portal, flags);
+        for (int i = -ANCHO_PUERTA; i <= ANCHO_PUERTA; i++) {
+            for (int y = 0; y <= ALTO_PUERTA; y++) {
+                int que = pieza(datos, i, y);
+                // El marco del arco es parte de la plaza y se queda donde está.
+                if (que == 0 || que == 1 && enArco(datos)) continue;
+                nivel.setBlock(datos.puerta.relative(datos.puertaEje, i).above(y), !abrir ? Blocks.AIR.defaultBlockState() : que == 1 ? Blocks.OBSIDIAN.defaultBlockState() : portal, flags);
             }
         }
     }
 
     private static AABB huecoPuerta(DatosEvento datos) {
-        BlockPos a = datos.puerta.relative(datos.puertaEje, -1).above();
-        BlockPos b = datos.puerta.relative(datos.puertaEje, 1).above(4);
+        int ancho = enArco(datos) ? 3 : 1, alto = enArco(datos) ? 11 : 4;
+        BlockPos a = datos.puerta.relative(datos.puertaEje, -ancho).above();
+        BlockPos b = datos.puerta.relative(datos.puertaEje, ancho).above(alto);
         return new AABB(a, b.offset(1, 1, 1)).deflate(datos.puertaEje == Direction.Axis.X ? 0 : 0.3, 0, datos.puertaEje == Direction.Axis.X ? 0.3 : 0);
     }
 
@@ -472,7 +548,7 @@ public final class Arena {
         BlockPos d = pos.subtract(datos.puerta);
         int ancho = datos.puertaEje == Direction.Axis.X ? d.getX() : d.getZ();
         int fondo = datos.puertaEje == Direction.Axis.X ? d.getZ() : d.getX();
-        return fondo == 0 && Math.abs(ancho) <= 2 && d.getY() >= 0 && d.getY() <= 5;
+        return fondo == 0 && pieza(datos, ancho, d.getY()) > 0;
     }
 
     // ---------------------------------------------------------------- eventos de Forge

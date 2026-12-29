@@ -16,6 +16,7 @@ public final class Config {
     public static final ForgeConfigSpec.IntValue COMBATE;
     public static final ForgeConfigSpec.IntValue REPOSICION;
     public static final ForgeConfigSpec.IntValue DISTANCIA_REPOSICION;
+    public static final ForgeConfigSpec.IntValue ENTRE_COFRES;
     public static final ForgeConfigSpec.IntValue VIDAS_PUERTA;
     public static final ForgeConfigSpec.BooleanValue PUERTA_NINOS;
 
@@ -24,9 +25,7 @@ public final class Config {
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> FACTORES_ARMAS;
     public static final ForgeConfigSpec.DoubleValue DANO_ARMAS;
     public static final ForgeConfigSpec.DoubleValue CABEZA_MAXIMO;
-    public static final ForgeConfigSpec.DoubleValue ARMA_COMUN;
-    public static final ForgeConfigSpec.DoubleValue ARMA_RARO;
-    public static final ForgeConfigSpec.DoubleValue ARMA_LEGENDARIO;
+    public static final ForgeConfigSpec.DoubleValue ARMA_COFRE;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -40,6 +39,7 @@ public final class Config {
         COMBATE = b.comment("Desconectarse antes de estos segundos tras pelear con otro jugador cuesta una vida (0 = nunca)").defineInRange("combate", 15, 0, 120);
         REPOSICION = b.comment("Segundos entre reposiciones de cada cofre").defineInRange("reposicion", 300, 5, 86400);
         DISTANCIA_REPOSICION = b.comment("Un cofre no se repone con un jugador a menos de estos bloques").defineInRange("distanciaReposicion", 12, 0, 64);
+        ENTRE_COFRES = b.comment("Bloques entre los cofres que se reparten con el comando (si la zona es pequeña se juntan lo justo)").defineInRange("entreCofres", 60, 4, 500);
         VIDAS_PUERTA = b.comment("Vidas exactas que hay que tener para cruzar la puerta (0 = da igual)").defineInRange("vidasPuerta", 1, 0, 10);
         PUERTA_NINOS = b.comment("Si los Niños pueden cruzar la puerta").define("puertaNinos", false);
         MINIMAPAS = b.comment("Mods de mapas que se apagan en el cliente mientras se juega: basta con que su id contenga una de estas palabras")
@@ -49,9 +49,7 @@ public final class Config {
         CABEZA_MAXIMO = b.comment("Multiplicador máximo de un disparo a la cabeza").defineInRange("cabezaMaximo", 1.6, 1, 10);
         FACTORES_ARMAS = b.comment("Parte del daño original que conserva cada arma. * es para las que no están en la lista")
                 .defineList("factoresArmas", List.of("tacz:glock_17=0.50", "tacz:m9a4=0.45", "tacz:m1911=0.38", "tacz:db_short=0.34", "tacz:uzi=0.27", "tacz:hk_mp5a5=0.27", "tacz:ump45=0.24", "tacz:m870=0.25", "tacz:sks_tactical=0.35", "tacz:kar98=0.46", "tacz:ak47=0.29", "tacz:m4a1=0.30", "tacz:scar_l=0.33", "tacz:m700=0.54", "*=0.30"), x -> x instanceof String s && s.contains("="));
-        ARMA_COMUN = b.comment("Probabilidad de que un cofre común traiga un arma de fuego").defineInRange("armaComun", 0.2, 0, 1);
-        ARMA_RARO = b.comment("Lo mismo para el cofre raro").defineInRange("armaRaro", 0.6, 0, 1);
-        ARMA_LEGENDARIO = b.comment("Lo mismo para el legendario").defineInRange("armaLegendario", 1.0, 0, 1);
+        ARMA_COFRE = b.comment("Probabilidad de que un cofre traiga un arma de fuego").defineInRange("armaCofre", 0.35, 0, 1);
         SPEC = b.build();
     }
 

@@ -18,17 +18,17 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio rol <jugador> <rango>` | Cambia el rango |
 | `/purgatorio vidas <jugador> <n>` / `revivir <jugador>` | Cambia las vidas o readmite a un eliminado |
 | `/purgatorio preparar` | Centra la zona, registra los cofres del mapa y genera el terreno |
-| `/purgatorio arena [plaza\|bosque\|cementerio\|volcan\|ciudad\|huesos\|pantano]` | Visita la arena sin empezar partida: los cofres se llenan, se pueden sacar mobs y sale un HUD de muestra |
+| `/purgatorio arena [lugar] [cueva]` | Visita la arena sin empezar partida. Lugares: `plaza`, `bosque`, `cementerio`, `ciudad`, `hongos`, `pantano`, `abismo`, `hielo`, `cristal`, `huesos`, `desierto`, `volcan`, `carmesi`. Con `cueva` detrás, a la caverna que hay debajo |
 | `/purgatorio arena volver` | Te devuelve a donde estabas |
 | `/purgatorio zona centro <tamaño>` | Centra la zona donde estás |
 | `/purgatorio zona cerrar <tamaño> <segundos>` | La cierra poco a poco |
 | `/purgatorio cofres repartir <n>` / `reponer` / `quitar` | Cofres al azar |
-| `/purgatorio cofres herramienta <tipo>` | Cofre para colocar a mano |
-| `/purgatorio cofres botin <tipo>` | Edita lo que puede salir |
+| `/purgatorio cofres herramienta` | Cofres para colocar a mano |
+| `/purgatorio cofres botin` | Edita lo que puede salir. Todos los cofres sacan de la misma lista |
 | `/purgatorio mobs oleada <tipo> <n>` | Lanza `zombi`, `esqueleto`, `arana`, `creeper`, `elite` o `mezcla` |
 | `/purgatorio mobs mantener <n>` / `limpiar` | Mantiene ese número cerca de los jugadores (0 = ninguno) o los quita |
 | `/purgatorio cofres botin restaurar` | Vuelve al botín de serie (hazlo si instalas TaCZ después) |
-| `/purgatorio suministro` | Cofre legendario anunciado |
+| `/purgatorio suministro` | Cofre anunciado, con más cosas y un arma segura |
 | `/purgatorio revelar <segundos>` | Hace brillar a los que juegan |
 | `/purgatorio puerta abrir` / `cerrar` | Puerta final en la plaza central. Con `abrir aqui`, delante de ti |
 
@@ -36,7 +36,7 @@ Todo está también en el panel, en «Controles...».
 
 ## Mapa
 
-La dimensión `purgatorio:arena` tiene un mapa fijo de 940 x 940 bloques: plaza central, bosque muerto, cementerio, volcán, ciudad caída, campo de huesos y pantano. El diseño está en `mapa/Mapa.java` y `mapa/Obras.java`. Para regenerarlo tras un cambio hay que cerrar el servidor y borrar `dimensions/purgatorio` del mundo.
+La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques con 12 biomas alrededor de una plaza, una caverna bajo cada uno y túneles que las unen. El terreno está en `mapa/Mapa.java`, las cuevas en `mapa/Cuevas.java`, lo que crece en `mapa/Flora.java` y los edificios en `mapa/Obras.java`. Al cambiar el diseño hay que subir `Mapa.VERSION`: los mundos con otra versión apartan la arena vieja en `dimensions/purgatorio/arena_antigua_N` y generan la nueva.
 
 `worldgen/noise_settings/arena.json` ya no se usa, pero no se puede borrar: los mundos abiertos con la 0.2 lo nombran en su `level.dat` y sin él no arrancan.
 

@@ -1,6 +1,5 @@
 package com.hcuadrado428.purgatorio.mapa;
 
-import com.hcuadrado428.purgatorio.Cofres.Tipo;
 import com.hcuadrado428.purgatorio.mapa.Mapa.Sitio;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
@@ -16,7 +15,7 @@ import java.util.Random;
 /** Construcciones del mapa. Todas usan solo bloques vanilla. */
 final class Obras {
     interface PonCofre {
-        void en(int x, int y, int z, Tipo tipo);
+        void en(int x, int y, int z);
     }
 
     private static final Block[] PIEDRA = {Blocks.DEEPSLATE_BRICKS, Blocks.DEEPSLATE_BRICKS, Blocks.DEEPSLATE_BRICKS, Blocks.DEEPSLATE_BRICKS, Blocks.CRACKED_DEEPSLATE_BRICKS};
@@ -40,7 +39,7 @@ final class Obras {
                 l.linea(x + 0.5, y + 8.5, z - 6, x + 0.5, y + 6, z - 9, 0.9, 0.9, Blocks.BONE_BLOCK);
                 craneo(l, x, y + 1, z - 12, 0.42);
             }
-            case PICOS -> picos(l, x, z, r);
+            case MONUMENTO -> Flora.monumento(l, x, y, z);
             case CHOZA -> choza(l, x, Mapa.AGUA + 3, z);
             case CAMPAMENTO -> campamento(l, x, y, z);
             case GRAN_ARBOL -> granArbol(l, x, y, z);
@@ -56,50 +55,44 @@ final class Obras {
     /** Mismas posiciones que dejan libres las construcciones de abajo. */
     static void cofres(Sitio s, PonCofre c) {
         int x = s.x(), y = s.y(), z = s.z();
-        Random r = Lienzo.azar(x, z, 33);
         switch (s.obra()) {
-            case RUINA -> c.en(x - 2, y + 1, z - 1, r.nextInt(4) == 0 ? Tipo.RARO : Tipo.COMUN);
+            case RUINA -> c.en(x - 2, y + 1, z - 1);
             case TORRE -> {
-                c.en(x - 2, y + 1, z + 1, Tipo.COMUN);
-                c.en(x + 1, y + 15, z + 1, Tipo.RARO);
+                c.en(x + 1, y + 15, z + 1);
             }
-            case MAUSOLEO -> c.en(x, y + 2, z + 2, r.nextInt(3) == 0 ? Tipo.RARO : Tipo.COMUN);
-            case TUMBAS -> c.en(x, Math.max(Mapa.altura(x, z), Mapa.AGUA) + 1, z, Tipo.COMUN);
-            case SANTUARIO -> c.en(x + 2, y + 2, z, Tipo.COMUN);
-            case COSTILLAS -> c.en(x, y + 1, z, Tipo.COMUN);
-            case PICOS -> c.en(x, Math.max(Mapa.altura(x, z), Mapa.AGUA) + 1, z, Tipo.COMUN);
-            case CHOZA -> c.en(x - 1, Mapa.AGUA + 4, z - 1, r.nextInt(4) == 0 ? Tipo.RARO : Tipo.COMUN);
-            case CAMPAMENTO -> c.en(x + 4, y + 1, z, Tipo.COMUN);
+            case MAUSOLEO -> c.en(x, y + 2, z + 2);
+            case TUMBAS -> c.en(x, Math.max(Mapa.altura(x, z), Mapa.AGUA) + 1, z);
+            case SANTUARIO -> c.en(x + 2, y + 2, z);
+            case COSTILLAS -> c.en(x, y + 1, z);
+            case MONUMENTO -> c.en(x, Mapa.altura(x, z + 17) + 1, z + 17);
+            case CHOZA -> c.en(x - 1, Mapa.AGUA + 4, z - 1);
+            case CAMPAMENTO -> c.en(x + 4, y + 1, z);
             case GRAN_ARBOL -> {
-                c.en(x - 2, y + 1, z, Tipo.RARO);
-                c.en(x + 4, y + 25, z + 4, Tipo.LEGENDARIO);
+                c.en(x + 4, y + 25, z + 4);
+                c.en(x - 2, y + 1, z);
             }
             case CATEDRAL -> {
-                c.en(x, y + 4, z - 19, Tipo.LEGENDARIO);
-                c.en(x - 8, y + 2, z + 4, Tipo.RARO);
-                c.en(x + 8, y + 2, z - 6, Tipo.COMUN);
-                c.en(x + 8, y + 2, z + 14, Tipo.COMUN);
+                c.en(x, y + 4, z - 19);
+                c.en(x - 8, y + 2, z + 4);
+                c.en(x + 8, y + 2, z - 6);
+                c.en(x + 8, y + 2, z + 14);
             }
-            case VOLCAN -> c.en(x, Mapa.nivelLava() + 2, z, Tipo.LEGENDARIO);
+            case VOLCAN -> c.en(x, Mapa.nivelLava() + 2, z);
             case CIUDADELA -> {
-                c.en(x + 3, y + 1, z + 3, Tipo.COMUN);
-                c.en(x - 3, y + 8, z + 3, Tipo.RARO);
-                c.en(x + 3, y + 22, z - 3, Tipo.LEGENDARIO);
-                for (int[] q : CASAS) c.en(x + q[0] - 2, y + 1, z + q[1] - 1, Tipo.COMUN);
+                c.en(x + 3, y + 22, z - 3);
+                for (int[] q : CASAS) c.en(x + q[0] - 2, y + 1, z + q[1] - 1);
             }
             case ESQUELETO -> {
-                c.en(x, y + 9, z - 37, Tipo.LEGENDARIO);
-                c.en(x, y + 1, z - 6, Tipo.RARO);
-                c.en(x, y + 1, z + 14, Tipo.COMUN);
+                c.en(x, y + 9, z - 37);
+                c.en(x, y + 1, z - 6);
+                c.en(x, y + 1, z + 14);
             }
             case ALDEA -> {
-                c.en(x - 1, Mapa.AGUA + 4, z - 1, Tipo.LEGENDARIO);
-                for (int i = 0; i < 5; i++) c.en(aldeaX(x, i) - 1, Mapa.AGUA + 4, aldeaZ(z, i) - 1, i % 2 == 0 ? Tipo.COMUN : Tipo.RARO);
+                c.en(x - 1, Mapa.AGUA + 4, z - 1);
+                for (int i = 0; i < 5; i++) c.en(aldeaX(x, i) - 1, Mapa.AGUA + 4, aldeaZ(z, i) - 1);
             }
             case PLAZA -> {
-                c.en(-14, y + 1, 14, Tipo.RARO);
-                c.en(14, y + 1, -14, Tipo.RARO);
-                c.en(0, y + 1, 17, Tipo.LEGENDARIO);
+                c.en(0, y + 1, 17);
             }
         }
     }
@@ -113,25 +106,6 @@ final class Obras {
     }
 
     private static final BlockState FAROL_COLGADO = Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
-
-    // ---------------------------------------------------------------- vegetación
-
-    static void arbol(Lienzo l, int x, int h, int z, Random r, boolean pantano) {
-        Block tronco = pantano ? Blocks.MANGROVE_LOG : r.nextInt(3) == 0 ? Blocks.STRIPPED_DARK_OAK_LOG : Blocks.DARK_OAK_LOG;
-        int alto = 6 + r.nextInt(7);
-        double ix = (r.nextDouble() - 0.5) * 3, iz = (r.nextDouble() - 0.5) * 3;
-        l.linea(x + 0.5, h, z + 0.5, x + 0.5 + ix, h + alto, z + 0.5 + iz, alto > 9 ? 1 : 0, 0, tronco);
-        int ramas = 3 + r.nextInt(3);
-        for (int i = 0; i < ramas; i++) {
-            double t = 0.45 + 0.5 * i / ramas, a = r.nextDouble() * Math.PI * 2, n = 2.5 + r.nextDouble() * 3.5;
-            double bx = x + 0.5 + ix * t, by = h + alto * t, bz = z + 0.5 + iz * t;
-            l.linea(bx, by, bz, bx + Math.cos(a) * n, by + 1 + r.nextDouble() * 3, bz + Math.sin(a) * n, 0, 0, tronco);
-        }
-        if (pantano) for (int i = 0; i < 4; i++) {
-            double a = i * Math.PI / 2 + 0.6;
-            l.linea(x + 0.5, h + 3, z + 0.5, x + 0.5 + Math.cos(a) * 3, h, z + 0.5 + Math.sin(a) * 3, 0, 0, Blocks.MANGROVE_ROOTS);
-        }
-    }
 
     private static void granArbol(Lienzo l, int cx, int y, int cz) {
         Random r = Lienzo.azar(cx, cz, 77);
@@ -366,15 +340,6 @@ final class Obras {
         l.pon(cx + (int) Math.round(x * e), y + (int) Math.round(k * e), z0 - (int) Math.round(f * e), Blocks.BONE_BLOCK);
     }
 
-    private static void picos(Lienzo l, int cx, int cz, Random r) {
-        for (int i = 0; i < 11; i++) {
-            double a = i * 2.4, d = 4 + i * 0.85;
-            int x = (int) Math.round(cx + Math.cos(a) * d), z = (int) Math.round(cz + Math.sin(a) * d), h = Mapa.altura(x, z), alto = 5 + r.nextInt(13);
-            double grosor = 1.1 + r.nextDouble() * 1.3;
-            l.linea(x, h - 2, z, x + (r.nextDouble() - 0.5) * 5, h + alto, z + (r.nextDouble() - 0.5) * 5, grosor, 0, r.nextInt(3) == 0 ? Blocks.BLACKSTONE : Blocks.BASALT);
-        }
-    }
-
     private static void choza(Lienzo l, int cx, int y, int cz) {
         for (int[] q : new int[][]{{-3, -3}, {3, -3}, {-3, 3}, {3, 3}}) for (int k = Mapa.altura(cx + q[0], cz + q[1]) - 1; k <= y + 4; k++) l.pon(cx + q[0], k, cz + q[1], Blocks.MANGROVE_LOG);
         for (int x = cx - 4; x <= cx + 4; x++) for (int z = cz - 4; z <= cz + 4; z++) {
@@ -492,7 +457,10 @@ final class Obras {
         l.disco(cx, y, cz, 5.4, Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS, Blocks.GILDED_BLACKSTONE);
         for (int k = 1; k <= 6; k++) l.disco(cx, y + k, cz, 5.4, Blocks.AIR);
         for (int lado = -1; lado <= 1; lado += 2) {
-            for (int d = 5; d <= 34; d++) {
+            // El túnel sigue hasta salir por la ladera.
+            int fin = 20;
+            while (fin < 78 && Mapa.altura(cx + lado * fin, cz) > y) fin++;
+            for (int d = 5; d < fin; d++) {
                 int x = cx + lado * d;
                 for (int z = cz - 1; z <= cz + 1; z++) {
                     int h = Mapa.altura(x, z);
@@ -599,6 +567,10 @@ final class Obras {
         }
     }
 
+    static double arcoDentro(int x, int k) {
+        return Math.pow(Math.abs(x) / 3.9, 2.2) + Math.pow(Math.max(0, k - 6) / 5.0, 1.6);
+    }
+
     /** Plaza escalonada con el arco donde se abre la puerta. */
     private static void plaza(Lienzo l, int y) {
         l.disco(0, y, 0, 27, NEGRA);
@@ -614,17 +586,22 @@ final class Obras {
             l.pon(x, y + k, z, peldano(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, lado > 0 ? Direction.NORTH : Direction.SOUTH));
             l.pon(x, y + k, z - lado, Blocks.POLISHED_BLACKSTONE_BRICKS);
         }
-        // Arco apuntado; dentro caben los 5x6 bloques de la puerta.
+        // Arco apuntado: la puerta llena todo su hueco.
         for (int x = -7; x <= 7; x++) for (int k = 1; k <= 17; k++) {
-            double ax = Math.abs(x), fuera = Math.pow(ax / 6.6, 2.2) + Math.pow(Math.max(0, k - 7) / 9.2, 1.6), dentro = Math.pow(ax / 3.9, 2.2) + Math.pow(Math.max(0, k - 6) / 5.0, 1.6);
+            double ax = Math.abs(x), fuera = Math.pow(ax / 6.6, 2.2) + Math.pow(Math.max(0, k - 7) / 9.2, 1.6), dentro = arcoDentro(x, k);
             if (fuera > 1 || dentro <= 1) continue;
-            for (int z = -1; z <= 1; z++) l.pon(x, y + 3 + k, z, z != 0 && (dentro < 1.35) ? Blocks.CHISELED_POLISHED_BLACKSTONE : z != 0 && Mapa.azar(x, k, z) < 0.12 ? Blocks.GILDED_BLACKSTONE : Mapa.elige(x, k, z, NEGRA));
+            // El borde interior del plano de la puerta es obsidiana: hace de marco cuando se abre.
+            if (dentro < 1.9) l.pon(x, y + 3 + k, 0, Mapa.azar(x, k, 5) < 0.3 ? Blocks.CRYING_OBSIDIAN : Blocks.OBSIDIAN);
+            for (int z = -1; z <= 1; z++) if (z != 0 || dentro >= 1.9) l.pon(x, y + 3 + k, z, z != 0 && (dentro < 1.35) ? Blocks.CHISELED_POLISHED_BLACKSTONE : z != 0 && Mapa.azar(x, k, z) < 0.12 ? Blocks.GILDED_BLACKSTONE : Mapa.elige(x, k, z, NEGRA));
         }
         for (int lado = -1; lado <= 1; lado += 2) {
             l.linea(lado * 5, y + 16, 0, lado * 7, y + 23, 0, 0.8, 0, Blocks.POLISHED_BASALT);
-            l.pon(lado * 4, y + 5, 3, Blocks.SOUL_CAMPFIRE);
-            l.pon(lado * 4, y + 5, -3, Blocks.SOUL_CAMPFIRE);
-            for (int z = -3; z <= 3; z += 6) l.pon(lado * 4, y + 4, z, Blocks.CHISELED_POLISHED_BLACKSTONE);
+            for (int z = -3; z <= 3; z += 6) {
+                // Pebeteros con llama, sin la leña de las hogueras.
+                l.pon(lado * 5, y + 4, z, Blocks.POLISHED_BLACKSTONE_WALL);
+                l.pon(lado * 5, y + 5, z, Blocks.SOUL_SOIL);
+                l.pon(lado * 5, y + 6, z, Blocks.SOUL_FIRE);
+            }
         }
         for (int i = 0; i < 12; i++) {
             double a = (i + 0.5) * Math.PI / 6;

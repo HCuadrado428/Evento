@@ -32,24 +32,24 @@ public final class Armas {
     private static final ResourceLocation ARMA = new ResourceLocation("tacz", "modern_kinetic_gun");
     private static final ResourceLocation MUNICION = new ResourceLocation("tacz", "ammo");
 
-    private record Def(Cofres.Tipo tipo, String id, String calibre, int cargador, String modo) {}
+    private record Def(int peso, String id, String calibre, int cargador, String modo) {}
 
     /** Solo siete calibres, para que la munición encontrada sirva a menudo. Fuera quedan ametralladoras, .50 y explosivos. */
     private static final List<Def> ARMAS = List.of(
-            new Def(Cofres.Tipo.COMUN, "glock_17", "9mm", 17, "SEMI"),
-            new Def(Cofres.Tipo.COMUN, "m9a4", "9mm", 17, "SEMI"),
-            new Def(Cofres.Tipo.COMUN, "m1911", "45acp", 7, "SEMI"),
-            new Def(Cofres.Tipo.COMUN, "db_short", "12g", 2, "SEMI"),
-            new Def(Cofres.Tipo.RARO, "uzi", "9mm", 20, "AUTO"),
-            new Def(Cofres.Tipo.RARO, "hk_mp5a5", "9mm", 30, "AUTO"),
-            new Def(Cofres.Tipo.RARO, "ump45", "45acp", 25, "AUTO"),
-            new Def(Cofres.Tipo.RARO, "m870", "12g", 5, "SEMI"),
-            new Def(Cofres.Tipo.RARO, "sks_tactical", "762x39", 10, "SEMI"),
-            new Def(Cofres.Tipo.RARO, "kar98", "792x57", 4, "SEMI"),
-            new Def(Cofres.Tipo.LEGENDARIO, "ak47", "762x39", 30, "AUTO"),
-            new Def(Cofres.Tipo.LEGENDARIO, "m4a1", "556x45", 30, "AUTO"),
-            new Def(Cofres.Tipo.LEGENDARIO, "scar_l", "556x45", 30, "AUTO"),
-            new Def(Cofres.Tipo.LEGENDARIO, "m700", "30_06", 5, "SEMI"));
+            new Def(6, "glock_17", "9mm", 17, "SEMI"),
+            new Def(6, "m9a4", "9mm", 17, "SEMI"),
+            new Def(6, "m1911", "45acp", 7, "SEMI"),
+            new Def(6, "db_short", "12g", 2, "SEMI"),
+            new Def(3, "uzi", "9mm", 20, "AUTO"),
+            new Def(3, "hk_mp5a5", "9mm", 30, "AUTO"),
+            new Def(3, "ump45", "45acp", 25, "AUTO"),
+            new Def(3, "m870", "12g", 5, "SEMI"),
+            new Def(3, "sks_tactical", "762x39", 10, "SEMI"),
+            new Def(3, "kar98", "792x57", 4, "SEMI"),
+            new Def(1, "ak47", "762x39", 30, "AUTO"),
+            new Def(1, "m4a1", "556x45", 30, "AUTO"),
+            new Def(1, "scar_l", "556x45", 30, "AUTO"),
+            new Def(1, "m700", "30_06", 5, "SEMI"));
 
     private Armas() {}
 
@@ -61,30 +61,18 @@ public final class Armas {
         return ARMA.equals(ForgeRegistries.ITEMS.getKey(s.getItem()));
     }
 
-    /** Armas cargadas y munición suelta que puede salir en cada tipo de cofre. */
-    static List<ItemStack> botin(Cofres.Tipo tipo) {
+    /** Armas cargadas y munición suelta que puede salir en los cofres. */
+    static List<ItemStack> botin() {
         List<ItemStack> l = new ArrayList<>();
         if (!hay()) return l;
-        for (Def d : ARMAS) if (d.tipo == tipo) l.add(arma(d));
-        switch (tipo) {
-            case COMUN -> {
-                l.add(municion("9mm", 17));
-                l.add(municion("45acp", 12));
-                l.add(municion("12g", 4));
-            }
-            case RARO -> {
-                l.add(municion("9mm", 30));
-                l.add(municion("45acp", 25));
-                l.add(municion("12g", 8));
-                l.add(municion("762x39", 20));
-                l.add(municion("792x57", 5));
-            }
-            case LEGENDARIO -> {
-                l.add(municion("762x39", 30));
-                l.add(municion("556x45", 30));
-                l.add(municion("30_06", 6));
-            }
-        }
+        for (Def d : ARMAS) l.add(Cofres.conPeso(arma(d), d.peso));
+        l.add(Cofres.conPeso(municion("9mm", 30), 6));
+        l.add(Cofres.conPeso(municion("45acp", 24), 5));
+        l.add(Cofres.conPeso(municion("12g", 8), 5));
+        l.add(Cofres.conPeso(municion("762x39", 24), 4));
+        l.add(Cofres.conPeso(municion("792x57", 6), 3));
+        l.add(Cofres.conPeso(municion("556x45", 30), 3));
+        l.add(Cofres.conPeso(municion("30_06", 6), 2));
         return l;
     }
 
