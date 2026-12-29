@@ -38,7 +38,7 @@ final class Obras {
             case COSTILLAS -> {
                 costillas(l, x, y, z + 2, 4, 8, 6, 0.9);
                 l.linea(x + 0.5, y + 8.5, z - 6, x + 0.5, y + 6, z - 9, 0.9, 0.9, Blocks.BONE_BLOCK);
-                craneoPequeno(l, x, y, z - 14);
+                craneo(l, x, y + 1, z - 12, 0.42);
             }
             case PICOS -> picos(l, x, z, r);
             case CHOZA -> choza(l, x, Mapa.AGUA + 3, z);
@@ -88,7 +88,7 @@ final class Obras {
                 for (int[] q : CASAS) c.en(x + q[0] - 2, y + 1, z + q[1] - 1, Tipo.COMUN);
             }
             case ESQUELETO -> {
-                c.en(x, y + 5, z - 34, Tipo.LEGENDARIO);
+                c.en(x, y + 9, z - 37, Tipo.LEGENDARIO);
                 c.en(x, y + 1, z - 6, Tipo.RARO);
                 c.en(x, y + 1, z + 14, Tipo.COMUN);
             }
@@ -299,74 +299,71 @@ final class Obras {
         }
     }
 
-    /**
-     * Cráneo mirando al norte, por filas de arriba abajo y visto de frente: # hueso, o cuenca, n hueco
-     * de la nariz o entre dientes. La cara manda en las dos primeras capas; detrás va el cráneo redondeado y hueco.
-     */
-    private static final String[] CARA = {
-            "....#######....",
-            "..###########..",
-            ".#############.",
-            "###############",
-            "###############",
-            "###oo#####oo###",
-            "##oooo###oooo##",
-            "##oooo###oooo##",
-            "##oooo###oooo##",
-            "###oo##n##oo###",
-            ".#####nnn#####.",
-            "..####nnn####..",
-            "...#########...",
-            "...#n#n#n#n#...",
-            "...#n#n#n#n#...",
-            "...#########...",
-    };
-
-    private static void craneo(Lienzo l, int cx, int y, int cz) {
-        int filas = CARA.length, frente = cz - 7;
-        for (int f = 0; f < filas; f++) {
-            int py = y + filas - f;
-            for (int c = 0; c < 15; c++) {
-                int px = cx + c - 7;
-                char q = CARA[f].charAt(c);
-                boolean hondo = q == 'o' || q == 'n';
-                if (q != '.') {
-                    // Las cuencas y la nariz se hunden y acaban en negro.
-                    l.pon(px, py, frente, hondo ? Lienzo.AIRE : Blocks.BONE_BLOCK.defaultBlockState());
-                    l.pon(px, py, frente + 1, hondo ? Lienzo.AIRE : Blocks.BONE_BLOCK.defaultBlockState());
-                    if (hondo) l.pon(px, py, frente + 2, Blocks.BLACK_CONCRETE);
-                }
-                // Bóveda: desde la fila de los dientes hacia arriba, cada vez más estrecha por detrás.
-                for (int d = hondo ? 3 : 2; d <= 14; d++) {
-                    double ex = c - 7, ey = (py - y - 9.5) * 1.02, ez = (d - 6.5) * 0.93, r = Math.sqrt(ex * ex + ey * ey + ez * ez);
-                    if (py - y < 4 || r > 7.6) continue;
-                    l.pon(px, py, frente + d, r > 6.3 || py - y == 4 ? Blocks.BONE_BLOCK : Blocks.AIR);
-                }
-            }
-        }
-        // Brasas de alma al fondo de las cuencas, para que se vean de lejos.
-        for (int lado = -1; lado <= 1; lado += 2) l.pon(cx + lado * 4, y + 7, frente + 1, Blocks.SOUL_LANTERN);
-        // Mandíbula y cuello: sostienen el cráneo y dejan paso por debajo hasta la escala.
-        for (int lado = -1; lado <= 1; lado += 2) for (int d = 2; d <= 8; d++) for (int k = 1; k <= (d < 6 ? 2 : 4); k++) l.pon(cx + lado * 4, y + k, frente + d, Blocks.BONE_BLOCK);
-        l.caja(cx - 1, y + 1, frente + 11, cx + 1, y + 4, frente + 12, Blocks.BONE_BLOCK);
-        l.escala(cx, y + 1, y + 4, frente + 10, Direction.NORTH);
-        l.pon(cx, y + 5, frente + 10, Blocks.AIR);
+    private static double elipse(double x, double y, double z, double cx, double cy, double cz, double rx, double ry, double rz) {
+        double a = (x - cx) / rx, b = (y - cy) / ry, c = (z - cz) / rz;
+        return a * a + b * b + c * c;
     }
 
-    /** Cabeza de los esqueletos pequeños, de 7x7. */
-    private static void craneoPequeno(Lienzo l, int cx, int y, int cz) {
-        String[] cara = {".#####.", "#######", "#oo#oo#", "#oo#oo#", "###n###", ".#d#d#.", ".#####."};
-        for (int f = 0; f < 7; f++) for (int c = 0; c < 7; c++) {
-            int px = cx + c - 3, py = y + 7 - f;
-            char q = cara[f].charAt(c);
-            if (q == '.') continue;
-            l.pon(px, py, cz, q == '#' || q == 'd' ? Blocks.BONE_BLOCK : Blocks.AIR);
-            for (int d = 1; d <= 6; d++) {
-                double ex = c - 3, ey = py - y - 4.6, ez = (d - 2.6) * 0.95;
-                if (py - y < 3 && d > 3) continue;
-                if (ex * ex + ey * ey + ez * ez <= 13.5) l.pon(px, py, cz + d, d == 1 && (q == 'o' || q == 'n') ? Blocks.BLACK_CONCRETE : Blocks.BONE_BLOCK);
+    /**
+     * Cráneo de bestia mirando al norte. {@code z0} es la articulación de la mandíbula y {@code f} lo que
+     * avanza hacia el hocico; {@code y} es la primera capa sobre el suelo y {@code e} la escala.
+     */
+    private static void craneo(Lienzo l, int cx, int y, int z0, double e) {
+        boolean grande = e == 1;
+        Block hueso = Blocks.BONE_BLOCK;
+        int n = (int) Math.ceil(11 * e);
+        for (int dx = -n; dx <= n; dx++) for (int dz = (int) Math.floor(-9 * e); dz <= Math.ceil(27 * e); dz++) {
+            if (!l.dentro(cx + dx, z0 - dz)) continue;
+            for (int dy = 0; dy <= 18 * e; dy++) {
+                double a = Math.abs(dx) / e, k = dy / e, f = dz / e, t = Math.max(0, Math.min(1, (f - 4) / 20));
+                double ancho = 6.6 - 3.3 * t, techo = 14.2 - 5.2 * Math.pow(t, 0.8), suelo = 7.2 - 0.6 * t;
+                boolean morro = f >= 4 && f <= 24 && k >= suelo && k <= techo
+                        && Math.pow(a / ancho, 2.6) + Math.pow(Math.max(0, k - suelo - 1.5) / (techo - suelo - 1.2), 2.6) <= 1;
+                boolean boveda = elipse(a, k, f, 0, 12, -1, 7.4, 6, 8.2) < 1;
+                boolean resto = elipse(a, k, f, 0, 7.8, 24, 3.3, 2.1, 2.6) < 1 || elipse(a, k, f, 6, 9.6, 5, 2.5, 1.8, 6.5) < 1
+                        || elipse(a, k + (f - 6) * 0.18, f, 4.9, 14.9, 6, 2.6, 1.2, 5) < 1;
+                boolean cresta = a <= 1 && f <= 16 && f >= -6 && k > 12 - Math.max(0, f) * 0.2
+                        && k <= 15.6 + (dz % 4 == 0 ? 2.2 : 1) * (1 - Math.max(0, f) / 18) - Math.max(0, f - 2) * 0.27;
+                if (!morro && !boveda && !resto && !cresta) continue;
+                boolean cuenca = elipse(a, k, f, 6.4, 11.8, 7, 3.6, 2.5, 3.4) < 1, vacio = cuenca || elipse(a, k, f, 2.1, 10, 24, 1.2, 1.1, 2.6) < 1;
+                if (grande) vacio |= boveda && elipse(a, k, f, 0, 11.6, -1, 5.8, 4.6, 6.6) < 1 || morro && a < ancho - 1.6 && k < techo - 1.8 && f < 22;
+                boolean fondo = grande ? elipse(a, k, f, 3.6, 11.8, 7, 1.2, 2.7, 3.4) < 1 : cuenca && a < 5.2;
+                l.pon(cx + dx, y + dy, z0 - dz, fondo && vacio ? Blocks.BLACK_CONCRETE : vacio ? Blocks.AIR : hueso);
             }
         }
+        for (int lado = -1; lado <= 1; lado += 2) {
+            // Colmillos de arriba; el penúltimo es el largo.
+            for (int f = 7; f <= 23; f += 2) {
+                double w = 6.2 - 3.3 * (f - 4) / 20.0;
+                int largo = f == 21 ? 5 : 2 + (f % 4 == 1 ? 1 : 0);
+                if (grande || f % 4 == 1) for (int k = 0; k < largo; k++) punto(l, cx, y, z0, lado * w, 6 - k, f, e);
+            }
+            for (int k = 0; k < 3; k++) punto(l, cx, y, z0, lado * 2, 6 - k, 26, e);
+            // Mandíbula abierta, apoyada en el suelo.
+            for (int f = -3; f <= 24; f++) {
+                double w = 6.4 - 3.4 * Math.max(0, (f - 2) / 22.0), k = 4.6 - 4.2 * Math.min(1, (f + 3) / 14.0);
+                punto(l, cx, y, z0, lado * w, k, f, e);
+                punto(l, cx, y, z0, lado * (w - 1), k, f, e);
+                if (f < 2 || (f > 8 && f % 3 == 0)) punto(l, cx, y, z0, lado * w, k + 1, f, e);
+                if (f < 2 || (f > 20 && f % 3 == 0)) punto(l, cx, y, z0, lado * w, k + 2, f, e);
+            }
+            for (int x = 0; x < 4; x++) {
+                punto(l, cx, y, z0, lado * x, 0, 24, e);
+                punto(l, cx, y, z0, lado * Math.min(x, 2), 0, 25, e);
+            }
+            double[][] c = {{4.5, 15.5, -3}, {7.5, 19.5, -8}, {10, 21.5, -14}, {11.5, 21, -20}, {12, 19, -25}};
+            for (int i = 0; i < 4; i++) {
+                l.linea(cx + 0.5 + lado * c[i][0] * e, y + 0.5 + c[i][1] * e, z0 + 0.5 - c[i][2] * e, cx + 0.5 + lado * c[i + 1][0] * e, y + 0.5 + c[i + 1][1] * e,
+                        z0 + 0.5 - c[i + 1][2] * e, (2.1 - i * 0.5) * (grande ? 1 : 0.35), (1.6 - i * 0.5) * (grande ? 1 : 0.35), Blocks.POLISHED_BASALT);
+            }
+            if (grande) l.pon(cx + lado * 4, y + 10, z0 - 7, Blocks.SOUL_LANTERN);
+        }
+        // La lengua hace de rampa: por la boca se sube hasta el interior del cráneo.
+        if (grande) for (int f = 4; f <= 18; f++) for (int dx = -1; dx <= 1; dx++) for (int k = 0; k <= (18 - f) / 2; k++) l.pon(cx + dx, y + k, z0 - f, hueso);
+    }
+
+    private static void punto(Lienzo l, int cx, int y, int z0, double x, double k, double f, double e) {
+        l.pon(cx + (int) Math.round(x * e), y + (int) Math.round(k * e), z0 - (int) Math.round(f * e), Blocks.BONE_BLOCK);
     }
 
     private static void picos(Lienzo l, int cx, int cz, Random r) {
@@ -565,7 +562,7 @@ final class Obras {
             l.linea(codo, y + 2, cz - 19, codo - lado * 2, y + 1, cz - 33, 1.1, 0.8, Blocks.BONE_BLOCK);
             for (int d = -2; d <= 2; d++) l.linea(codo - lado * 2, y + 1, cz - 33, codo - lado * 2 + d * 1.6, y + 1, cz - 39 + Math.abs(d), 0, 0, Blocks.BONE_BLOCK);
         }
-        craneo(l, cx, y, cz - 34);
+        craneo(l, cx, y + 1, cz - 38, 1);
     }
 
     private static int aldeaX(int cx, int i) {

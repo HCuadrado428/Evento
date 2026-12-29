@@ -73,6 +73,12 @@ public final class Mapa {
         return (int) Math.round(Math.sin(Math.toRadians(zona * 60)) * DIST_ZONAS);
     }
 
+    /** Distancia al gran edificio de una zona. El esqueleto es alargado: cuenta desde el lomo hasta la cabeza. */
+    private static double distObra(int zona, double x, double z) {
+        double cz = centroZ(zona), pz = zona == 4 ? Math.max(cz - 46, Math.min(cz, z)) : cz;
+        return Math.hypot(x - centroX(zona), z - pz);
+    }
+
     /** Posición angular de 0 a 6, con un poco de ruido para que las fronteras no sean rectas. */
     private static double sector(double x, double z) {
         double a = Math.toDegrees(Math.atan2(z, x)) / 60 + ruido(x + 900, z, 70) * 0.09;
@@ -114,7 +120,7 @@ public final class Mapa {
         }
         double a = Math.atan2(z, x);
         double anillo = Math.abs(r - DIST_ZONAS - 9 * Math.sin(a * 9));
-        for (int i = 0; i < 6; i++) if (Math.hypot(x - centroX(i), z - centroZ(i)) < (i == 2 ? 66 : 30)) anillo = 999;
+        for (int i = 0; i < 6; i++) if (distObra(i, x, z) < (i == 2 ? 66 : 30)) anillo = 999;
         return Math.min(mejor, anillo);
     }
 
@@ -129,7 +135,7 @@ public final class Mapa {
         h *= suave(28, 44, r);
         for (int i = 0; i < 6; i++) {
             if (i == 2) continue;
-            double d = Math.hypot(x - centroX(i), z - centroZ(i));
+            double d = distObra(i, x, z);
             double llano = i == 5 ? -3 : 1;
             h = llano + (h - llano) * suave(26, 52, d);
         }
@@ -151,7 +157,7 @@ public final class Mapa {
         List<Sitio> l = new ArrayList<>();
         l.add(new Sitio(Obra.PLAZA, 0, 0, 32, SUELO));
         Obra[] grandes = {Obra.GRAN_ARBOL, Obra.CATEDRAL, Obra.VOLCAN, Obra.CIUDADELA, Obra.ESQUELETO, Obra.ALDEA};
-        for (int i = 0; i < 6; i++) l.add(new Sitio(grandes[i], centroX(i), centroZ(i), i == 0 ? 34 : 44, altura(centroX(i), centroZ(i))));
+        for (int i = 0; i < 6; i++) l.add(new Sitio(grandes[i], centroX(i), centroZ(i), i == 0 ? 34 : i == 4 ? 66 : 44, altura(centroX(i), centroZ(i))));
         int paso = 52;
         for (int i = -8; i <= 8; i++) {
             for (int j = -8; j <= 8; j++) {
@@ -159,7 +165,7 @@ public final class Mapa {
                 int x = i * paso + r.nextInt(29) - 14, z = j * paso + r.nextInt(29) - 14;
                 if (Math.max(Math.abs(x), Math.abs(z)) > 400 || Math.hypot(x, z) < 62 || camino(x, z) < 13) continue;
                 boolean libre = true;
-                for (int k = 0; k < 6; k++) if (Math.hypot(x - centroX(k), z - centroZ(k)) < (k == 2 ? 76 : 62)) libre = false;
+                for (int k = 0; k < 6; k++) if (distObra(k, x, z) < (k == 2 ? 76 : 62)) libre = false;
                 if (!libre) continue;
                 Obra[] o = switch (zona(x, z)) {
                     case BOSQUE -> new Obra[]{Obra.SANTUARIO, Obra.CAMPAMENTO, Obra.RUINA, Obra.TORRE};
@@ -203,7 +209,7 @@ public final class Mapa {
 
     static void generar(Lienzo l) {
         for (int x = l.x0; x < l.x0 + 16; x++) for (int z = l.z0; z < l.z0 + 16; z++) columna(l, x, z);
-        for (Sitio s : sitios()) if (l.toca(s.x, s.z, s.radio + 6)) Obras.construir(l, s);
+        for (Sitio s : sitios()) if (l.toca(s.x, s.z, s.radio + 10)) Obras.construir(l, s);
         vegetacion(l);
         faroles(l);
     }
