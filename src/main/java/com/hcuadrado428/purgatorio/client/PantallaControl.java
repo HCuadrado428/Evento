@@ -27,7 +27,7 @@ public class PantallaControl extends Screen {
     protected void init() {
         x0 = width / 2 - 155;
         y = 26;
-        fila(b("preparar", "preparar", 152), b("arena", "arena", 152));
+        fila(b("preparar", "preparar", 100), b("arena", "arena", 100), b("volver", "arena volver", 100));
 
         EditBox tam = caja(tamano, "tamano", x0 + 62, 44), seg = caja(segundos, "segundos", x0 + 110, 44);
         tam.setResponder(s -> tamano = s);

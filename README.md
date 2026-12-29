@@ -17,7 +17,8 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio rol <jugador> <rango>` | Cambia el rango |
 | `/purgatorio vidas <jugador> <n>` / `revivir <jugador>` | Cambia las vidas o readmite a un eliminado |
 | `/purgatorio preparar` | Centra la zona, registra los cofres del mapa y genera el terreno |
-| `/purgatorio arena` | Te lleva a la arena |
+| `/purgatorio arena [plaza\|bosque\|cementerio\|volcan\|ciudad\|huesos\|pantano]` | Visita la arena sin empezar partida: los cofres se llenan, se pueden sacar mobs y sale un HUD de muestra |
+| `/purgatorio arena volver` | Te devuelve a donde estabas |
 | `/purgatorio zona centro <tamaño>` | Centra la zona donde estás |
 | `/purgatorio zona cerrar <tamaño> <segundos>` | La cierra poco a poco |
 | `/purgatorio cofres repartir <n>` / `reponer` / `quitar` | Cofres al azar |

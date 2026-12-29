@@ -1,5 +1,6 @@
 package com.hcuadrado428.purgatorio;
 
+import com.hcuadrado428.purgatorio.mapa.Mapa;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -17,6 +18,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.RegisterCommandsEvent;
 
 import java.util.Collection;
+import java.util.Locale;
 
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
@@ -52,14 +54,15 @@ public final class Comandos {
             return decir(c, "purgatorio.comando.botin.restaurar");
         }));
 
+        var arena = literal("arena").executes(c -> visitar(c, Mapa.Zona.CENTRO));
+        for (Mapa.Zona z : Mapa.Zona.values()) {
+            String nombre = z == Mapa.Zona.CENTRO ? "plaza" : z == Mapa.Zona.CENIZA ? "volcan" : z.name().toLowerCase(Locale.ROOT);
+            arena.then(literal(nombre).executes(c -> visitar(c, z)));
+        }
+        arena.then(literal("volver").executes(c -> responder(c, Arena.volver(c.getSource().getPlayerOrException()), "arena.volver")));
+
         e.getDispatcher().register(literal("purgatorio").requires(s -> s.hasPermission(2))
-                .then(literal("arena").executes(c -> {
-                    ServerPlayer p = c.getSource().getPlayerOrException();
-                    if (Arena.participa(p)) return responder(c, false, "arena");
-                    Vec3 v = Vec3.atBottomCenterOf(Arena.sitioAleatorio(Arena.nivel(p.server), 0));
-                    p.teleportTo(Arena.nivel(p.server), v.x, v.y, v.z, 0, 0);
-                    return 1;
-                }))
+                .then(arena)
                 .then(literal("cofres")
                         .then(herramienta)
                         .then(botin)
@@ -133,6 +136,17 @@ public final class Comandos {
     private static java.util.stream.Stream<String> eliminados(MinecraftServer server) {
         DatosEvento datos = DatosEvento.de(server);
         return datos.fichas.entrySet().stream().filter(x -> datos.eliminado(x.getKey())).map(x -> x.getValue().nombre);
+    }
+
+    private static int visitar(CommandContext<CommandSourceStack> c, Mapa.Zona zona) throws CommandSyntaxException {
+        ServerPlayer p = c.getSource().getPlayerOrException();
+        if (Arena.participa(p)) return responder(c, false, "arena");
+        Arena.visitar(p, zona);
+        c.getSource().sendSuccess(() -> Component.translatable("purgatorio.comando.arena"), false);
+        if (DatosEvento.de(p.server).cofres.isEmpty()) {
+            c.getSource().sendSuccess(() -> Component.translatable("purgatorio.comando.arena.preparar").withStyle(ChatFormatting.YELLOW), false);
+        }
+        return 1;
     }
 
     private static int responder(CommandContext<CommandSourceStack> c, boolean bien, String clave) {

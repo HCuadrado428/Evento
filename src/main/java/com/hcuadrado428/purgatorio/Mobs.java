@@ -64,7 +64,7 @@ public final class Mobs {
     }
 
     private static List<ServerPlayer> objetivos(MinecraftServer server) {
-        return Arena.nivel(server).players().stream().filter(p -> Arena.participa(p) && p.isAlive()).toList();
+        return Arena.nivel(server).players().stream().filter(p -> (Arena.participa(p) || Arena.visita(p)) && p.isAlive()).toList();
     }
 
     /** Aparecen repartidos alrededor de quienes juegan, a entre 18 y 34 bloques. Con tipo null, mezclados. */

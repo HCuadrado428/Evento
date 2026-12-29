@@ -22,6 +22,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -58,6 +59,7 @@ public final class Arena {
     public static final ResourceKey<Level> DIMENSION = ResourceKey.create(Registries.DIMENSION, new ResourceLocation(Purgatorio.ID, "arena"));
     private static final UUID VELOCIDAD = UUID.fromString("5b0c1f0e-3f3c-4f1e-9d5a-6f2b7c1d8e90");
 
+    private static final String VUELTA = "purgatorio_vuelta";
     private static final ResourceLocation FORMA_FANTASMAL = new ResourceLocation("tombstone", "ghostly_shape");
 
     private static final List<ResourceLocation> EFECTOS_XAERO = List.of(new ResourceLocation("xaerominimap", "no_minimap"),
@@ -108,8 +110,8 @@ public final class Arena {
     static void ajustar(ServerPlayer p) {
         DatosEvento datos = DatosEvento.de(p.server);
         Ficha f = datos.fichas.get(p.getUUID());
-        if (f == null) return;
         minimapa(p);
+        if (f == null) return;
         if (!p.isAlive()) return;
         if (datos.jugando(p.getUUID())) {
             if (f.guardado == null) entrar(p, f, datos);
@@ -124,11 +126,7 @@ public final class Arena {
         p.stopRiding();
         if (p.isSleeping()) p.stopSleeping();
         CompoundTag t = Inventarios.guardar(p);
-        t.putString("dimension", p.level().dimension().location().toString());
-        t.putDouble("x", p.getX());
-        t.putDouble("y", p.getY());
-        t.putDouble("z", p.getZ());
-        t.putFloat("giro", p.getYRot());
+        anotarSitio(p, t);
         f.guardado = t;
         guardarEnDisco(p.server, datos);
         Inventarios.vaciar(p);
@@ -140,6 +138,24 @@ public final class Arena {
     private static void salir(ServerPlayer p, Ficha f, DatosEvento datos) {
         CompoundTag t = f.guardado;
         p.closeContainer();
+        irASitio(p, t);
+        Inventarios.devolver(p, t);
+        f.guardado = null;
+        velocidad(p);
+        minimapa(p);
+        p.server.getPlayerList().saveAll();
+        guardarEnDisco(p.server, datos);
+    }
+
+    private static void anotarSitio(ServerPlayer p, CompoundTag t) {
+        t.putString("dimension", p.level().dimension().location().toString());
+        t.putDouble("x", p.getX());
+        t.putDouble("y", p.getY());
+        t.putDouble("z", p.getZ());
+        t.putFloat("giro", p.getYRot());
+    }
+
+    private static void irASitio(ServerPlayer p, CompoundTag t) {
         ResourceLocation id = ResourceLocation.tryParse(t.getString("dimension"));
         ServerLevel destino = id == null ? null : p.server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
         if (destino == null) {
@@ -149,12 +165,6 @@ public final class Arena {
             p.teleportTo(destino, t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getFloat("giro"), 0);
         }
         p.fallDistance = 0;
-        Inventarios.devolver(p, t);
-        f.guardado = null;
-        velocidad(p);
-        minimapa(p);
-        p.server.getPlayerList().saveAll();
-        guardarEnDisco(p.server, datos);
     }
 
     /** Se escribe al momento: si el servidor se cae, nadie pierde lo que llevaba. */
@@ -205,19 +215,32 @@ public final class Arena {
     }
 
     /** Xaero tiene un efecto oficial para apagarlo; el resto lo apaga nuestro mod en el cliente. */
-    private static void minimapa(ServerPlayer p) {
-        boolean apagar = participa(p);
+    static void minimapa(ServerPlayer p) {
+        boolean apagar = participa(p) || visita(p);
         if (sinMapa.contains(p.getUUID()) != apagar) {
             if (apagar) sinMapa.add(p.getUUID());
             else sinMapa.remove(p.getUUID());
             Red.enviar(p, new Red.Minimapa(apagar));
+            if (!apagar) quitarEfectosXaero(p);
         }
-        if (!apagar) return;
+        if (!apagar) {
+            // Quien se desconectó de visita puede volver con la partida ya empezada.
+            if (persistente(p).contains(VUELTA)) quitarEfectosXaero(p);
+            return;
+        }
         for (ResourceLocation id : EFECTOS_XAERO) {
             MobEffect efecto = ForgeRegistries.MOB_EFFECTS.getValue(id);
             if (efecto != null && ForgeRegistries.MOB_EFFECTS.containsKey(id) && !p.hasEffect(efecto)) {
                 p.addEffect(new MobEffectInstance(efecto, MobEffectInstance.INFINITE_DURATION, 0, false, false, false));
             }
+        }
+    }
+
+    private static void quitarEfectosXaero(ServerPlayer p) {
+        for (ResourceLocation id : EFECTOS_XAERO) {
+            MobEffect efecto = ForgeRegistries.MOB_EFFECTS.getValue(id);
+            MobEffectInstance puesto = efecto == null ? null : p.getEffect(efecto);
+            if (puesto != null && puesto.isInfiniteDuration()) p.removeEffect(efecto);
         }
     }
 
@@ -238,6 +261,55 @@ public final class Arena {
             n++;
         }
         return n;
+    }
+
+    // ---------------------------------------------------------------- visitas de los admins
+
+    /** Un admin recorriendo la arena sin partida: ve cofres, mobs y HUD como si la hubiera. */
+    static boolean visita(ServerPlayer p) {
+        return !DatosEvento.de(p.server).enMarcha && p.level().dimension() == DIMENSION && persistente(p).contains(VUELTA);
+    }
+
+    static boolean hayVisita(MinecraftServer server) {
+        return nivel(server).players().stream().anyMatch(Arena::visita);
+    }
+
+    /** Esta parte de los datos del jugador sobrevive a morir y a reiniciar. */
+    private static CompoundTag persistente(ServerPlayer p) {
+        CompoundTag t = p.getPersistentData();
+        if (!t.contains(Player.PERSISTED_NBT_TAG)) t.put(Player.PERSISTED_NBT_TAG, new CompoundTag());
+        return t.getCompound(Player.PERSISTED_NBT_TAG);
+    }
+
+    static void visitar(ServerPlayer p, Mapa.Zona zona) {
+        ServerLevel nivel = nivel(p.server);
+        if (p.level().dimension() != DIMENSION) {
+            CompoundTag t = new CompoundTag();
+            anotarSitio(p, t);
+            persistente(p).put(VUELTA, t);
+        }
+        BlockPos ideal = Mapa.mirador(zona), sitio = null;
+        for (int r = 0; r <= 14 && sitio == null; r++) {
+            for (int i = 0; i < 8 && sitio == null; i++) {
+                double a = Math.PI / 4 * i;
+                BlockPos pos = superficie(nivel, ideal.getX() + Math.cos(a) * r, ideal.getZ() + Math.sin(a) * r);
+                // Ni en una copa ni en un tejado.
+                if (pos != null && Math.abs(pos.getY() - ideal.getY()) <= 3) sitio = pos;
+            }
+        }
+        if (sitio == null) sitio = nivel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, ideal);
+        Vec3 v = Vec3.atBottomCenterOf(sitio), d = Vec3.atBottomCenterOf(Mapa.obra(zona)).subtract(v);
+        p.teleportTo(nivel, v.x, v.y, v.z, (float) Math.toDegrees(Math.atan2(-d.x, d.z)), -10F);
+        p.fallDistance = 0;
+        Evento.sincronizar(p);
+    }
+
+    static boolean volver(ServerPlayer p) {
+        if (participa(p) || p.level().dimension() != DIMENSION || !persistente(p).contains(VUELTA)) return false;
+        irASitio(p, persistente(p).getCompound(VUELTA));
+        persistente(p).remove(VUELTA);
+        Evento.sincronizar(p);
+        return true;
     }
 
     // ---------------------------------------------------------------- zona
@@ -486,6 +558,7 @@ public final class Arena {
             minimapa(p);
         }
         enviarZona(p);
+        Evento.sincronizar(p);
     }
 
     @SubscribeEvent
@@ -495,7 +568,9 @@ public final class Arena {
 
     @SubscribeEvent
     public static void alCambiarDimension(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) enviarZona(p);
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        enviarZona(p);
+        Evento.sincronizar(p);
     }
 
     @SubscribeEvent

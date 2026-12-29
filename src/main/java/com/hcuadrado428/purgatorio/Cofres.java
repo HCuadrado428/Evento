@@ -247,7 +247,7 @@ public final class Cofres {
             else repartirUno(nivel);
         }
         DatosEvento datos = DatosEvento.de(server);
-        if (!datos.enMarcha || server.getTickCount() % 20 != 0) return;
+        if (server.getTickCount() % 20 != 0 || !datos.enMarcha && !Arena.hayVisita(server)) return;
         long ahora = server.overworld().getGameTime();
         for (Iterator<Map.Entry<BlockPos, Cofre>> it = datos.cofres.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<BlockPos, Cofre> x = it.next();

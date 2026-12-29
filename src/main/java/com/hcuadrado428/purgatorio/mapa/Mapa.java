@@ -201,6 +201,18 @@ public final class Mapa {
     }
 
     /** Arco de la plaza: aquí se abre la puerta final. */
+    /** Desde dónde se ve bien cada zona: a pie de calle, entre la plaza y su gran edificio. */
+    public static BlockPos mirador(Zona zona) {
+        double a = Math.toRadians(zona.ordinal() * 60), d = DIST_ZONAS - 78;
+        int x = zona == Zona.CENTRO ? 0 : (int) Math.round(Math.cos(a) * d), z = zona == Zona.CENTRO ? 16 : (int) Math.round(Math.sin(a) * d);
+        return new BlockPos(x, altura(x, z) + 1, z);
+    }
+
+    /** Lo que se mira desde el mirador. */
+    public static BlockPos obra(Zona zona) {
+        return zona == Zona.CENTRO ? puerta() : new BlockPos(centroX(zona.ordinal()), 0, centroZ(zona.ordinal()));
+    }
+
     public static BlockPos puerta() {
         return new BlockPos(0, SUELO + 4, 0);
     }

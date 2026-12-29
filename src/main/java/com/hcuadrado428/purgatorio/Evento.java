@@ -70,6 +70,8 @@ public final class Evento {
             f.vidas = f.rol.vidasMaximas();
             f.salvado = false;
         });
+        // Todos empiezan con cofres recién llenos, aunque alguien los haya abierto antes de visita.
+        Cofres.reponerTodos(server);
         datos.setDirty();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             ficha(server, p.getGameProfile());
@@ -316,24 +318,28 @@ public final class Evento {
      * Las vidas ocupan una barra de jefe que el cliente dibuja a su manera. Así se colocan solas
      * respecto a las barras de otros mods y a Jade, en vez de pintarse encima.
      */
-    private static void sincronizar(ServerPlayer p) {
+    static void sincronizar(ServerPlayer p) {
         DatosEvento datos = DatosEvento.de(p.server);
         Ficha f = datos.fichas.get(p.getUUID());
         ServerBossEvent barra = barras.get(p.getUUID());
         Arena.velocidad(p);
-        if (!datos.enMarcha || f == null || !f.rol.afectado() || f.salvado) {
+        // De visita se ve una muestra: 3 vidas de 5, para comprobar los dos tipos de corazón.
+        boolean muestra = Arena.visita(p);
+        Arena.minimapa(p);
+        if (!muestra && (!datos.enMarcha || f == null || !f.rol.afectado() || f.salvado)) {
             if (barra != null) barra.removeAllPlayers();
             barras.remove(p.getUUID());
             return;
         }
-        Component nombre = Component.translatable("purgatorio.hud", f.vidas, f.rol.vidasMaximas());
+        int vidas = muestra ? 3 : f.vidas, maximo = muestra ? 5 : f.rol.vidasMaximas();
+        Component nombre = Component.translatable("purgatorio.hud", vidas, maximo);
         if (barra == null) {
             barra = new ServerBossEvent(nombre, BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
             barras.put(p.getUUID(), barra);
         }
-        Red.enviar(p, new Red.Hud(barra.getId(), f.vidas, f.rol.vidasMaximas()));
+        Red.enviar(p, new Red.Hud(barra.getId(), vidas, maximo));
         barra.setName(nombre);
-        barra.setProgress(Math.min(1F, (float) f.vidas / f.rol.vidasMaximas()));
+        barra.setProgress(Math.min(1F, (float) vidas / maximo));
         barra.addPlayer(p);
     }
 
