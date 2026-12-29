@@ -1,0 +1,388 @@
+package com.hcuadrado428.purgatorio;
+
+import com.hcuadrado428.purgatorio.DatosEvento.Ficha;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerLoginPacketListenerImpl;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.BossEvent;
+import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerNegotiationEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.server.ServerLifecycleHooks;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/** Reglas del evento. Todo corre en el hilo del servidor. */
+public final class Evento {
+    /** Ticks que faltan para empezar; -1 si no hay cuenta atrás. */
+    private static int cuentaAtras = -1;
+    private static final Set<ServerPlayer> muertesPendientes = new HashSet<>();
+    private static final Map<UUID, Integer> expulsiones = new HashMap<>();
+    private static final Map<UUID, ServerBossEvent> barras = new HashMap<>();
+    private static final Set<UUID> mirandoPanel = new HashSet<>();
+
+    private Evento() {}
+
+    // ---------------------------------------------------------------- inicio y fin
+
+    public static boolean enCuentaAtras() {
+        return cuentaAtras >= 0;
+    }
+
+    public static boolean iniciar(MinecraftServer server) {
+        if (DatosEvento.de(server).enMarcha || enCuentaAtras()) return false;
+        cuentaAtras = Config.CUENTA_ATRAS.get() * 20;
+        if (cuentaAtras == 0) comenzar(server);
+        refrescarPaneles(server);
+        return true;
+    }
+
+    private static void comenzar(MinecraftServer server) {
+        cuentaAtras = -1;
+        muertesPendientes.clear();
+        expulsiones.clear();
+        DatosEvento datos = DatosEvento.de(server);
+        datos.enMarcha = true;
+        datos.fichas.values().forEach(f -> {
+            f.vidas = f.rol.vidasMaximas();
+            f.salvado = false;
+        });
+        datos.setDirty();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            ficha(server, p.getGameProfile());
+            sincronizar(p);
+        }
+        titulo(server, Component.translatable("purgatorio.titulo.inicio").withStyle(ChatFormatting.DARK_RED),
+                Component.translatable("purgatorio.titulo.inicio.sub").withStyle(ChatFormatting.GRAY));
+        sonido(server, SoundEvents.WITHER_SPAWN, 0.6F, 0.6F);
+        refrescarPaneles(server);
+    }
+
+    public static boolean detener(MinecraftServer server) {
+        DatosEvento datos = DatosEvento.de(server);
+        if (!datos.enMarcha && !enCuentaAtras()) return false;
+        boolean estabaEnMarcha = datos.enMarcha;
+        cuentaAtras = -1;
+        datos.enMarcha = false;
+        datos.setDirty();
+        muertesPendientes.clear();
+        expulsiones.clear();
+        Arena.olvidar();
+        server.getPlayerList().getPlayers().forEach(Evento::sincronizar);
+        server.getPlayerList().broadcastSystemMessage(Component.translatable(
+                estabaEnMarcha ? "purgatorio.fin" : "purgatorio.cancelado").withStyle(ChatFormatting.GRAY), false);
+        refrescarPaneles(server);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- rangos y vidas
+
+    /** Rango de quien aún no tiene uno puesto: los operadores quedan fuera del evento. */
+    public static Rol rolPorDefecto(MinecraftServer server, GameProfile perfil) {
+        return server.getProfilePermissions(perfil) >= 2 ? Rol.NO_AFECTADO : Rol.JUGADOR;
+    }
+
+    /** Devuelve la ficha del jugador y la crea si no existe. */
+    public static Ficha ficha(MinecraftServer server, GameProfile perfil) {
+        DatosEvento datos = DatosEvento.de(server);
+        Ficha f = datos.fichas.get(perfil.getId());
+        if (f == null) {
+            Rol rol = rolPorDefecto(server, perfil);
+            f = new Ficha(perfil.getName(), rol, rol.vidasMaximas());
+            datos.fichas.put(perfil.getId(), f);
+            datos.setDirty();
+        } else if (perfil.getName() != null && !perfil.getName().equals(f.nombre)) {
+            f.nombre = perfil.getName();
+            datos.setDirty();
+        }
+        return f;
+    }
+
+    public static void ponerRol(MinecraftServer server, GameProfile perfil, Rol rol) {
+        Ficha f = ficha(server, perfil);
+        if (f.rol == rol) return;
+        // Cambiar entre Jugador y Niño a mitad del evento no regala vidas ni revive.
+        boolean conserva = DatosEvento.de(server).enMarcha && f.rol.afectado() && rol.afectado();
+        f.vidas = conserva ? Math.min(f.vidas, rol.vidasMaximas()) : rol.vidasMaximas();
+        f.rol = rol;
+        f.salvado = false;
+        cambiado(server, perfil.getId());
+    }
+
+    /** Pone las vidas exactas, entre 0 y el máximo del rango. Con 0 queda eliminado. */
+    public static int ponerVidas(MinecraftServer server, GameProfile perfil, int vidas) {
+        Ficha f = ficha(server, perfil);
+        boolean estabaEliminado = DatosEvento.de(server).eliminado(perfil.getId());
+        f.vidas = Math.max(0, Math.min(vidas, f.rol.vidasMaximas()));
+        if (!estabaEliminado && DatosEvento.de(server).eliminado(perfil.getId())) eliminar(server, perfil.getId(), f);
+        cambiado(server, perfil.getId());
+        return f.vidas;
+    }
+
+    private static void cambiado(MinecraftServer server, UUID id) {
+        DatosEvento datos = DatosEvento.de(server);
+        datos.setDirty();
+        if (!datos.eliminado(id)) expulsiones.remove(id);
+        ServerPlayer p = server.getPlayerList().getPlayer(id);
+        if (p != null) sincronizar(p);
+        refrescarPaneles(server);
+    }
+
+    // ---------------------------------------------------------------- muertes
+
+    /*
+     * Otros mods pueden salvar al jugador (Incapacitated lo deja abatido, un tótem...). Por eso aquí
+     * solo se apunta la muerte, y la vida se resta al final del tick si de verdad ha muerto.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void alMorir(LivingDeathEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p && !(p instanceof FakePlayer) && DatosEvento.de(p.server).enMarcha) {
+            muertesPendientes.add(p);
+            if (Arena.participa(p)) Inventarios.soltar(p);
+        }
+    }
+
+    static void contarMuerte(ServerPlayer p) {
+        MinecraftServer server = p.server;
+        DatosEvento datos = DatosEvento.de(server);
+        Ficha f = ficha(server, p.getGameProfile());
+        if (!datos.jugando(p.getUUID())) return;
+        f.vidas--;
+        if (f.vidas == 0) {
+            eliminar(server, p.getUUID(), f);
+        } else {
+            server.getPlayerList().broadcastSystemMessage(Component.translatable(
+                    f.vidas == 1 ? "purgatorio.muerte.ultima" : "purgatorio.muerte", f.nombre, f.vidas)
+                    .withStyle(ChatFormatting.RED), false);
+        }
+        cambiado(server, p.getUUID());
+    }
+
+    private static void eliminar(MinecraftServer server, UUID id, Ficha f) {
+        titulo(server, Component.literal(f.nombre).withStyle(ChatFormatting.DARK_RED),
+                Component.translatable("purgatorio.eliminado.sub").withStyle(ChatFormatting.GRAY));
+        sonido(server, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.7F, 0.7F);
+        expulsiones.put(id, server.getTickCount() + Config.ESPERA_EXPULSION.get() * 20);
+        avisarUltimo(server);
+    }
+
+    /** Solo informa: el evento lo cierra siempre un admin. */
+    private static void avisarUltimo(MinecraftServer server) {
+        DatosEvento datos = DatosEvento.de(server);
+        List<UUID> quedan = datos.fichas.keySet().stream().filter(datos::jugando).toList();
+        if (quedan.size() == 1 && datos.fichas.values().stream().filter(f -> f.rol.afectado()).count() > 1) {
+            server.getPlayerList().broadcastSystemMessage(Component.translatable("purgatorio.ultimo",
+                    datos.fichas.get(quedan.get(0)).nombre).withStyle(ChatFormatting.GOLD), false);
+        }
+    }
+
+    /** Cruza la puerta: queda a salvo y sale de la arena. */
+    static void salvar(ServerPlayer p) {
+        DatosEvento datos = DatosEvento.de(p.server);
+        Ficha f = datos.fichas.get(p.getUUID());
+        f.salvado = true;
+        titulo(p.server, Component.literal(f.nombre).withStyle(ChatFormatting.LIGHT_PURPLE),
+                Component.translatable("purgatorio.puerta.cruza").withStyle(ChatFormatting.GRAY));
+        sonido(p.server, SoundEvents.PORTAL_TRAVEL, 0.4F, 1.2F);
+        cambiado(p.server, p.getUUID());
+        avisarUltimo(p.server);
+    }
+
+    private static Component motivoExpulsion() {
+        return Component.translatable("purgatorio.expulsado");
+    }
+
+    // ---------------------------------------------------------------- eventos de Forge
+
+    @SubscribeEvent
+    public static void alTick(TickEvent.ServerTickEvent e) {
+        if (e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = e.getServer();
+
+        if (!muertesPendientes.isEmpty()) {
+            List<ServerPlayer> muertes = new ArrayList<>(muertesPendientes);
+            muertesPendientes.clear();
+            for (ServerPlayer p : muertes) if (p.isDeadOrDying()) contarMuerte(p);
+        }
+
+        if (cuentaAtras > 0) {
+            if (cuentaAtras % 20 == 0) {
+                int s = cuentaAtras / 20;
+                if (s <= 10 || s % 10 == 0) {
+                    titulo(server, Component.literal(String.valueOf(s)).withStyle(ChatFormatting.RED),
+                            Component.translatable("purgatorio.titulo.cuenta").withStyle(ChatFormatting.GRAY));
+                    sonido(server, SoundEvents.NOTE_BLOCK_BASEDRUM.value(), 1F, 0.5F);
+                }
+                refrescarPaneles(server);
+            }
+            if (--cuentaAtras == 0) comenzar(server);
+        }
+
+        Arena.alTick(server);
+        Cofres.alTick(server);
+
+        if (!expulsiones.isEmpty()) {
+            for (Map.Entry<UUID, Integer> x : new ArrayList<>(expulsiones.entrySet())) {
+                if (server.getTickCount() < x.getValue()) continue;
+                expulsiones.remove(x.getKey());
+                ServerPlayer p = server.getPlayerList().getPlayer(x.getKey());
+                if (p != null && DatosEvento.de(server).eliminado(x.getKey())) p.connection.disconnect(motivoExpulsion());
+            }
+        }
+    }
+
+    /** Rechaza a los eliminados antes de que lleguen a entrar en el mundo. */
+    @SubscribeEvent
+    public static void alConectar(PlayerNegotiationEvent e) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server != null && DatosEvento.de(server).eliminado(e.getProfile().getId())
+                && e.getConnection().getPacketListener() instanceof ServerLoginPacketListenerImpl login) {
+            login.disconnect(motivoExpulsion());
+        }
+    }
+
+    @SubscribeEvent
+    public static void alEntrar(PlayerEvent.PlayerLoggedInEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        DatosEvento datos = DatosEvento.de(p.server);
+        if (datos.enMarcha) ficha(p.server, p.getGameProfile());
+        if (datos.eliminado(p.getUUID())) expulsiones.put(p.getUUID(), 0);
+        sincronizar(p);
+        refrescarPaneles(p.server);
+    }
+
+    @SubscribeEvent
+    public static void alSalir(PlayerEvent.PlayerLoggedOutEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        if (muertesPendientes.remove(p) && p.isDeadOrDying()) contarMuerte(p);
+        else Arena.alSalirEnCombate(p);
+        ServerBossEvent barra = barras.remove(p.getUUID());
+        if (barra != null) barra.removeAllPlayers();
+        mirandoPanel.remove(p.getUUID());
+        expulsiones.remove(p.getUUID());
+        // En este momento todavía figura como conectado: el panel se refresca en el siguiente tick.
+        p.server.tell(new net.minecraft.server.TickTask(p.server.getTickCount(), () -> refrescarPaneles(p.server)));
+    }
+
+    /** Si reaparece antes de que acabe el tick en que murió, la muerte también cuenta. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void alClonar(PlayerEvent.Clone e) {
+        if (e.isWasDeath() && e.getOriginal() instanceof ServerPlayer p && muertesPendientes.remove(p)) contarMuerte(p);
+    }
+
+    @SubscribeEvent
+    public static void alReaparecer(PlayerEvent.PlayerRespawnEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p && DatosEvento.de(p.server).eliminado(p.getUUID())) {
+            expulsiones.put(p.getUUID(), 0);
+        }
+    }
+
+    @SubscribeEvent
+    public static void alCerrar(ServerStoppedEvent e) {
+        cuentaAtras = -1;
+        muertesPendientes.clear();
+        expulsiones.clear();
+        barras.clear();
+        mirandoPanel.clear();
+    }
+
+    // ---------------------------------------------------------------- HUD y panel
+
+    /**
+     * Las vidas ocupan una barra de jefe que el cliente dibuja a su manera. Así se colocan solas
+     * respecto a las barras de otros mods y a Jade, en vez de pintarse encima.
+     */
+    private static void sincronizar(ServerPlayer p) {
+        DatosEvento datos = DatosEvento.de(p.server);
+        Ficha f = datos.fichas.get(p.getUUID());
+        ServerBossEvent barra = barras.get(p.getUUID());
+        Arena.velocidad(p);
+        if (!datos.enMarcha || f == null || !f.rol.afectado() || f.salvado) {
+            if (barra != null) barra.removeAllPlayers();
+            barras.remove(p.getUUID());
+            return;
+        }
+        Component nombre = Component.translatable("purgatorio.hud", f.vidas, f.rol.vidasMaximas());
+        if (barra == null) {
+            barra = new ServerBossEvent(nombre, BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
+            barras.put(p.getUUID(), barra);
+        }
+        Red.enviar(p, new Red.Hud(barra.getId(), f.vidas, f.rol.vidasMaximas()));
+        barra.setName(nombre);
+        barra.setProgress(Math.min(1F, (float) f.vidas / f.rol.vidasMaximas()));
+        barra.addPlayer(p);
+    }
+
+    public static Red.Panel datosPanel(MinecraftServer server, boolean abrir) {
+        DatosEvento datos = DatosEvento.de(server);
+        List<Red.Fila> filas = new ArrayList<>();
+        Set<UUID> vistos = new HashSet<>();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            vistos.add(p.getUUID());
+            Ficha f = datos.fichas.get(p.getUUID());
+            Rol rol = f != null ? f.rol : rolPorDefecto(server, p.getGameProfile());
+            filas.add(new Red.Fila(p.getUUID(), p.getGameProfile().getName(), true, rol,
+                    f != null && datos.enMarcha ? f.vidas : rol.vidasMaximas(), rol.vidasMaximas()));
+        }
+        datos.fichas.forEach((id, f) -> {
+            if (vistos.add(id)) filas.add(new Red.Fila(id, f.nombre, false, f.rol,
+                    datos.enMarcha ? f.vidas : f.rol.vidasMaximas(), f.rol.vidasMaximas()));
+        });
+        filas.sort((a, b) -> a.conectado() != b.conectado() ? (a.conectado() ? -1 : 1) : a.nombre().compareToIgnoreCase(b.nombre()));
+        return new Red.Panel(abrir, datos.enMarcha, enCuentaAtras() ? (cuentaAtras + 19) / 20 : -1, filas);
+    }
+
+    public static void mirarPanel(ServerPlayer p, boolean mira) {
+        if (mira) {
+            mirandoPanel.add(p.getUUID());
+            Red.enviar(p, datosPanel(p.server, false));
+        } else {
+            mirandoPanel.remove(p.getUUID());
+        }
+    }
+
+    private static void refrescarPaneles(MinecraftServer server) {
+        if (mirandoPanel.isEmpty()) return;
+        Red.Panel datos = datosPanel(server, false);
+        for (UUID id : mirandoPanel) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p != null) Red.enviar(p, datos);
+        }
+    }
+
+    static void titulo(MinecraftServer server, Component titulo, Component sub) {
+        server.getPlayerList().broadcastAll(new ClientboundSetTitlesAnimationPacket(5, 50, 15));
+        server.getPlayerList().broadcastAll(new ClientboundSetSubtitleTextPacket(sub));
+        server.getPlayerList().broadcastAll(new ClientboundSetTitleTextPacket(titulo));
+    }
+
+    static void sonido(MinecraftServer server, SoundEvent sonido, float volumen, float tono) {
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            p.connection.send(new ClientboundSoundPacket(Holder.direct(sonido), SoundSource.MASTER,
+                    p.getX(), p.getY(), p.getZ(), volumen, tono, p.getRandom().nextLong()));
+        }
+    }
+}

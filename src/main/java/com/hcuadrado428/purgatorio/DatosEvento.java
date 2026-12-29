@@ -1,0 +1,140 @@
+package com.hcuadrado428.purgatorio;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.saveddata.SavedData;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Estado del evento. Se guarda con el mundo, así que sobrevive a un reinicio del servidor. */
+public class DatosEvento extends SavedData {
+    public static class Ficha {
+        public String nombre;
+        public Rol rol;
+        public int vidas;
+        /** Ha cruzado la puerta: ya no participa y conserva lo que tenía fuera. */
+        public boolean salvado;
+        /** Lo que llevaba antes de entrar en la arena, o null si no está dentro. */
+        public CompoundTag guardado;
+
+        Ficha(String nombre, Rol rol, int vidas) {
+            this.nombre = nombre;
+            this.rol = rol;
+            this.vidas = vidas;
+        }
+    }
+
+    public boolean enMarcha;
+    public final Map<UUID, Ficha> fichas = new LinkedHashMap<>();
+    public final Map<BlockPos, Cofres.Cofre> cofres = new LinkedHashMap<>();
+    public final Map<Cofres.Tipo, List<ItemStack>> botin = new EnumMap<>(Cofres.Tipo.class);
+    public double zonaX, zonaZ, zonaTam = 1000, zonaObjetivo = 1000;
+    public long zonaMs;
+    /** Base central de la puerta, o null si está cerrada. */
+    public BlockPos puerta;
+    public Direction.Axis puertaEje = Direction.Axis.X;
+
+    public static DatosEvento de(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(DatosEvento::cargar, DatosEvento::new, "purgatorio");
+    }
+
+    public boolean eliminado(UUID id) {
+        Ficha f = fichas.get(id);
+        return enMarcha && f != null && f.rol.afectado() && !f.salvado && f.vidas <= 0;
+    }
+
+    /** Sigue jugando: participa, le quedan vidas y no ha cruzado la puerta. */
+    public boolean jugando(UUID id) {
+        Ficha f = fichas.get(id);
+        return enMarcha && f != null && f.rol.afectado() && !f.salvado && f.vidas > 0;
+    }
+
+    private static DatosEvento cargar(CompoundTag tag) {
+        DatosEvento d = new DatosEvento();
+        d.enMarcha = tag.getBoolean("enMarcha");
+        for (Tag t : tag.getList("fichas", Tag.TAG_COMPOUND)) {
+            CompoundTag c = (CompoundTag) t;
+            Ficha f = new Ficha(c.getString("nombre"), Rol.porId(c.getString("rol")), c.getInt("vidas"));
+            f.salvado = c.getBoolean("salvado");
+            if (c.contains("guardado")) f.guardado = c.getCompound("guardado");
+            d.fichas.put(c.getUUID("id"), f);
+        }
+        for (Tag t : tag.getList("cofres", Tag.TAG_COMPOUND)) {
+            CompoundTag c = (CompoundTag) t;
+            d.cofres.put(BlockPos.of(c.getLong("pos")), new Cofres.Cofre(Cofres.Tipo.porId(c.getString("tipo")), c.getLong("proxima")));
+        }
+        CompoundTag botin = tag.getCompound("botin");
+        for (Cofres.Tipo tipo : Cofres.Tipo.values()) {
+            if (!botin.contains(tipo.id)) continue;
+            List<ItemStack> lista = new ArrayList<>();
+            for (Tag t : botin.getList(tipo.id, Tag.TAG_COMPOUND)) lista.add(ItemStack.of((CompoundTag) t));
+            lista.removeIf(ItemStack::isEmpty);
+            d.botin.put(tipo, lista);
+        }
+        if (tag.contains("zonaTam")) {
+            d.zonaX = tag.getDouble("zonaX");
+            d.zonaZ = tag.getDouble("zonaZ");
+            d.zonaTam = tag.getDouble("zonaTam");
+            d.zonaObjetivo = tag.getDouble("zonaObjetivo");
+            d.zonaMs = tag.getLong("zonaMs");
+        }
+        if (tag.contains("puerta")) {
+            d.puerta = BlockPos.of(tag.getLong("puerta"));
+            d.puertaEje = tag.getBoolean("puertaEjeZ") ? Direction.Axis.Z : Direction.Axis.X;
+        }
+        return d;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag) {
+        tag.putBoolean("enMarcha", enMarcha);
+        ListTag lista = new ListTag();
+        fichas.forEach((id, f) -> {
+            CompoundTag c = new CompoundTag();
+            c.putUUID("id", id);
+            c.putString("nombre", f.nombre);
+            c.putString("rol", f.rol.id);
+            c.putInt("vidas", f.vidas);
+            c.putBoolean("salvado", f.salvado);
+            if (f.guardado != null) c.put("guardado", f.guardado);
+            lista.add(c);
+        });
+        tag.put("fichas", lista);
+        ListTag cofresNbt = new ListTag();
+        cofres.forEach((pos, cofre) -> {
+            CompoundTag c = new CompoundTag();
+            c.putLong("pos", pos.asLong());
+            c.putString("tipo", cofre.tipo.id);
+            c.putLong("proxima", cofre.proxima);
+            cofresNbt.add(c);
+        });
+        tag.put("cofres", cofresNbt);
+        CompoundTag botinNbt = new CompoundTag();
+        botin.forEach((tipo, objetos) -> {
+            ListTag l = new ListTag();
+            for (ItemStack s : objetos) l.add(s.save(new CompoundTag()));
+            botinNbt.put(tipo.id, l);
+        });
+        tag.put("botin", botinNbt);
+        tag.putDouble("zonaX", zonaX);
+        tag.putDouble("zonaZ", zonaZ);
+        tag.putDouble("zonaTam", zonaTam);
+        tag.putDouble("zonaObjetivo", zonaObjetivo);
+        tag.putLong("zonaMs", zonaMs);
+        if (puerta != null) {
+            tag.putLong("puerta", puerta.asLong());
+            tag.putBoolean("puertaEjeZ", puertaEje == Direction.Axis.Z);
+        }
+        return tag;
+    }
+}

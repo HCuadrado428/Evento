@@ -1,0 +1,433 @@
+package com.hcuadrado428.purgatorio;
+
+import com.hcuadrado428.purgatorio.DatosEvento.Ficha;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.NetherPortalBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.entity.EntityTravelToDimensionEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.living.MobEffectEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Dimensión del evento: entrada y salida de jugadores, zona que se cierra y puerta final. */
+public final class Arena {
+    public static final ResourceKey<Level> DIMENSION = ResourceKey.create(Registries.DIMENSION, new ResourceLocation(Purgatorio.ID, "arena"));
+    private static final UUID VELOCIDAD = UUID.fromString("5b0c1f0e-3f3c-4f1e-9d5a-6f2b7c1d8e90");
+
+    private static final ResourceLocation FORMA_FANTASMAL = new ResourceLocation("tombstone", "ghostly_shape");
+
+    private static final Map<UUID, Integer> protegidos = new HashMap<>();
+    private static final Map<UUID, Integer> combate = new HashMap<>();
+
+    private Arena() {}
+
+    public static ServerLevel nivel(MinecraftServer server) {
+        return server.getLevel(DIMENSION);
+    }
+
+    /** Está jugando y ya se le ha guardado lo que llevaba. */
+    static boolean participa(ServerPlayer p) {
+        DatosEvento datos = DatosEvento.de(p.server);
+        return datos.jugando(p.getUUID()) && datos.fichas.get(p.getUUID()).guardado != null;
+    }
+
+    static void olvidar() {
+        protegidos.clear();
+        combate.clear();
+    }
+
+    // ---------------------------------------------------------------- entrar y salir
+
+    static void alTick(MinecraftServer server) {
+        DatosEvento datos = DatosEvento.de(server);
+        List<ServerPlayer> jugadores = server.getPlayerList().getPlayers();
+        int tick = server.getTickCount();
+        // Uno por tick: aparecer puede generar terreno y no conviene hacerlo con todos a la vez.
+        if (!jugadores.isEmpty()) ajustar(jugadores.get(tick % jugadores.size()));
+        if (datos.puerta != null) {
+            AABB hueco = huecoPuerta(datos);
+            for (ServerPlayer p : List.copyOf(jugadores)) {
+                if (p.level().dimension() == DIMENSION && participa(p) && p.isAlive() && p.getBoundingBox().intersects(hueco)) probarPuerta(p, datos);
+            }
+        }
+        if (tick % 20 == 0 && datos.zonaTam != datos.zonaObjetivo) recordarZona(server);
+    }
+
+    /** Lleva al jugador a donde le toca según su estado. Se puede llamar las veces que haga falta. */
+    static void ajustar(ServerPlayer p) {
+        DatosEvento datos = DatosEvento.de(p.server);
+        Ficha f = datos.fichas.get(p.getUUID());
+        if (f == null || !p.isAlive()) return;
+        if (datos.jugando(p.getUUID())) {
+            if (f.guardado == null) entrar(p, f, datos);
+            else if (p.level().dimension() != DIMENSION) aparecer(p);
+        } else if (f.guardado != null && !datos.eliminado(p.getUUID())) {
+            salir(p, f, datos);
+        }
+    }
+
+    private static void entrar(ServerPlayer p, Ficha f, DatosEvento datos) {
+        p.closeContainer();
+        p.stopRiding();
+        if (p.isSleeping()) p.stopSleeping();
+        CompoundTag t = Inventarios.guardar(p);
+        t.putString("dimension", p.level().dimension().location().toString());
+        t.putDouble("x", p.getX());
+        t.putDouble("y", p.getY());
+        t.putDouble("z", p.getZ());
+        t.putFloat("giro", p.getYRot());
+        f.guardado = t;
+        guardarEnDisco(p.server, datos);
+        Inventarios.vaciar(p);
+        aparecer(p);
+        p.server.getPlayerList().saveAll();
+    }
+
+    private static void salir(ServerPlayer p, Ficha f, DatosEvento datos) {
+        CompoundTag t = f.guardado;
+        p.closeContainer();
+        ResourceLocation id = ResourceLocation.tryParse(t.getString("dimension"));
+        ServerLevel destino = id == null ? null : p.server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
+        if (destino == null) {
+            BlockPos s = p.server.overworld().getSharedSpawnPos();
+            p.teleportTo(p.server.overworld(), s.getX() + 0.5, s.getY(), s.getZ() + 0.5, 0, 0);
+        } else {
+            p.teleportTo(destino, t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getFloat("giro"), 0);
+        }
+        p.fallDistance = 0;
+        Inventarios.devolver(p, t);
+        f.guardado = null;
+        velocidad(p);
+        p.server.getPlayerList().saveAll();
+        guardarEnDisco(p.server, datos);
+    }
+
+    /** Se escribe al momento: si el servidor se cae, nadie pierde lo que llevaba. */
+    private static void guardarEnDisco(MinecraftServer server, DatosEvento datos) {
+        datos.setDirty();
+        server.overworld().getDataStorage().save();
+    }
+
+    static void aparecer(ServerPlayer p) {
+        ServerLevel nivel = nivel(p.server);
+        Vec3 v = Vec3.atBottomCenterOf(sitioAleatorio(nivel, 30));
+        p.teleportTo(nivel, v.x, v.y, v.z, p.getRandom().nextFloat() * 360F, 0F);
+        p.fallDistance = 0;
+        protegidos.put(p.getUUID(), p.server.getTickCount() + Config.PROTECCION.get() * 20);
+        velocidad(p);
+    }
+
+    /** Un punto en la superficie, dentro de la zona, fuera del agua y, si se puede, lejos de otros. */
+    static BlockPos sitioAleatorio(ServerLevel nivel, int separacion) {
+        WorldBorder b = nivel.getWorldBorder();
+        RandomSource r = nivel.getRandom();
+        double radio = Math.max(0, b.getSize() / 2 * 0.85 - 1);
+        for (int i = 0; i < 40; i++) {
+            BlockPos pos = superficie(nivel, b.getCenterX() + (r.nextDouble() * 2 - 1) * radio, b.getCenterZ() + (r.nextDouble() * 2 - 1) * radio);
+            if (pos == null) continue;
+            if (i < 15 && nivel.getNearestPlayer(pos.getX(), pos.getY(), pos.getZ(), separacion, false) != null) continue;
+            return pos;
+        }
+        BlockPos centro = BlockPos.containing(b.getCenterX(), 0, b.getCenterZ());
+        nivel.getChunk(centro);
+        int y = nivel.getHeight(Heightmap.Types.MOTION_BLOCKING, centro.getX(), centro.getZ());
+        if (y <= nivel.getMinBuildHeight()) {
+            y = 65;
+            nivel.setBlockAndUpdate(centro.atY(64), Blocks.OBSIDIAN.defaultBlockState());
+        }
+        return centro.atY(y);
+    }
+
+    private static BlockPos superficie(ServerLevel nivel, double x, double z) {
+        BlockPos pos = BlockPos.containing(x, 0, z);
+        nivel.getChunk(pos);
+        pos = pos.atY(nivel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ()));
+        if (pos.getY() <= nivel.getMinBuildHeight()) return null;
+        BlockState suelo = nivel.getBlockState(pos.below());
+        boolean libre = nivel.getBlockState(pos).getCollisionShape(nivel, pos).isEmpty()
+                && nivel.getBlockState(pos.above()).getCollisionShape(nivel, pos.above()).isEmpty();
+        return libre && suelo.getFluidState().isEmpty() && suelo.isFaceSturdy(nivel, pos.below(), Direction.UP) ? pos : null;
+    }
+
+    static void velocidad(ServerPlayer p) {
+        AttributeInstance a = p.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (a == null) return;
+        a.removeModifier(VELOCIDAD);
+        if (participa(p) && DatosEvento.de(p.server).fichas.get(p.getUUID()).rol == Rol.NINO) {
+            a.addTransientModifier(new AttributeModifier(VELOCIDAD, "Purgatorio: Niño", Config.VELOCIDAD_NINO.get(), AttributeModifier.Operation.MULTIPLY_TOTAL));
+        }
+    }
+
+    static int revelar(MinecraftServer server, int segundos) {
+        int n = 0;
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (!participa(p)) continue;
+            p.addEffect(new MobEffectInstance(MobEffects.GLOWING, segundos * 20, 0, false, false));
+            n++;
+        }
+        return n;
+    }
+
+    // ---------------------------------------------------------------- zona
+
+    static void ponerZona(MinecraftServer server, double x, double z, double tam) {
+        WorldBorder b = nivel(server).getWorldBorder();
+        b.setCenter(x, z);
+        b.setSize(tam);
+        b.setWarningBlocks(8);
+        recordarZona(server);
+        enviarZona(server);
+    }
+
+    static void cerrarZona(MinecraftServer server, double tam, int segundos) {
+        WorldBorder b = nivel(server).getWorldBorder();
+        if (segundos <= 0) b.setSize(tam);
+        else b.lerpSizeBetween(b.getSize(), tam, segundos * 1000L);
+        recordarZona(server);
+        enviarZona(server);
+    }
+
+    private static void recordarZona(MinecraftServer server) {
+        WorldBorder b = nivel(server).getWorldBorder();
+        DatosEvento datos = DatosEvento.de(server);
+        datos.zonaX = b.getCenterX();
+        datos.zonaZ = b.getCenterZ();
+        datos.zonaTam = b.getSize();
+        datos.zonaObjetivo = b.getLerpTarget();
+        datos.zonaMs = b.getLerpRemainingTime();
+        datos.setDirty();
+    }
+
+    private static void enviarZona(MinecraftServer server) {
+        ServerLevel nivel = nivel(server);
+        ClientboundInitializeBorderPacket m = new ClientboundInitializeBorderPacket(nivel.getWorldBorder());
+        for (ServerPlayer p : nivel.players()) p.connection.send(m);
+    }
+
+    /** Vanilla manda siempre el borde del mundo principal; en la arena hay que corregirlo. */
+    private static void enviarZona(ServerPlayer p) {
+        if (p.level().dimension() == DIMENSION) p.connection.send(new ClientboundInitializeBorderPacket(p.serverLevel().getWorldBorder()));
+    }
+
+    @SubscribeEvent
+    public static void alArrancar(ServerStartedEvent e) {
+        DatosEvento datos = DatosEvento.de(e.getServer());
+        WorldBorder b = nivel(e.getServer()).getWorldBorder();
+        b.setCenter(datos.zonaX, datos.zonaZ);
+        b.setWarningBlocks(8);
+        if (datos.zonaMs > 0 && datos.zonaTam != datos.zonaObjetivo) b.lerpSizeBetween(datos.zonaTam, datos.zonaObjetivo, datos.zonaMs);
+        else b.setSize(datos.zonaTam);
+    }
+
+    // ---------------------------------------------------------------- puerta
+
+    /** La levanta delante de quien mira, cerrándole el paso de frente. */
+    static void abrirPuerta(ServerPlayer admin) {
+        cerrarPuerta(admin.server);
+        DatosEvento datos = DatosEvento.de(admin.server);
+        Direction frente = admin.getDirection();
+        datos.puerta = admin.blockPosition().relative(frente, 4);
+        datos.puertaEje = frente.getClockWise().getAxis();
+        datos.setDirty();
+        construirPuerta(nivel(admin.server), datos, true);
+        Evento.titulo(admin.server, Component.translatable("purgatorio.puerta.abierta").withStyle(ChatFormatting.LIGHT_PURPLE),
+                Component.translatable("purgatorio.puerta.donde", datos.puerta.getX(), datos.puerta.getY(), datos.puerta.getZ()).withStyle(ChatFormatting.GRAY));
+        Evento.sonido(admin.server, net.minecraft.sounds.SoundEvents.END_PORTAL_SPAWN, 0.7F, 0.8F);
+    }
+
+    static boolean cerrarPuerta(MinecraftServer server) {
+        DatosEvento datos = DatosEvento.de(server);
+        if (datos.puerta == null) return false;
+        construirPuerta(nivel(server), datos, false);
+        datos.puerta = null;
+        datos.setDirty();
+        return true;
+    }
+
+    private static void construirPuerta(ServerLevel nivel, DatosEvento datos, boolean abrir) {
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        BlockState portal = Blocks.NETHER_PORTAL.defaultBlockState().setValue(NetherPortalBlock.AXIS, datos.puertaEje);
+        for (int i = -2; i <= 2; i++) {
+            for (int y = 0; y <= 5; y++) {
+                BlockPos pos = datos.puerta.relative(datos.puertaEje, i).above(y);
+                boolean marco = Math.abs(i) == 2 || y == 0 || y == 5;
+                nivel.setBlock(pos, !abrir ? Blocks.AIR.defaultBlockState() : marco ? Blocks.OBSIDIAN.defaultBlockState() : portal, flags);
+            }
+        }
+    }
+
+    private static AABB huecoPuerta(DatosEvento datos) {
+        BlockPos a = datos.puerta.relative(datos.puertaEje, -1).above();
+        BlockPos b = datos.puerta.relative(datos.puertaEje, 1).above(4);
+        return new AABB(a, b.offset(1, 1, 1)).deflate(datos.puertaEje == Direction.Axis.X ? 0 : 0.3, 0, datos.puertaEje == Direction.Axis.X ? 0.3 : 0);
+    }
+
+    private static void probarPuerta(ServerPlayer p, DatosEvento datos) {
+        Ficha f = datos.fichas.get(p.getUUID());
+        int pide = Config.VIDAS_PUERTA.get();
+        Component rechazo = f.rol == Rol.NINO && !Config.PUERTA_NINOS.get() ? Component.translatable("purgatorio.puerta.nino")
+                : pide > 0 && f.vidas != pide ? Component.translatable("purgatorio.puerta.vidas", pide, f.vidas) : null;
+        if (rechazo == null) {
+            Evento.salvar(p);
+            ajustar(p);
+            return;
+        }
+        p.displayClientMessage(rechazo.copy().withStyle(ChatFormatting.RED), true);
+        Vec3 fuera = p.position().subtract(Vec3.atCenterOf(datos.puerta));
+        boolean ejeX = datos.puertaEje == Direction.Axis.X;
+        double lado = Math.signum(ejeX ? fuera.z : fuera.x);
+        if (lado == 0) lado = 1;
+        p.setDeltaMovement(ejeX ? 0 : lado * 0.8, 0.3, ejeX ? lado * 0.8 : 0);
+        p.hurtMarked = true;
+    }
+
+    private static boolean esPuerta(DatosEvento datos, BlockPos pos) {
+        if (datos.puerta == null) return false;
+        BlockPos d = pos.subtract(datos.puerta);
+        int ancho = datos.puertaEje == Direction.Axis.X ? d.getX() : d.getZ();
+        int fondo = datos.puertaEje == Direction.Axis.X ? d.getZ() : d.getX();
+        return fondo == 0 && Math.abs(ancho) <= 2 && d.getY() >= 0 && d.getY() <= 5;
+    }
+
+    // ---------------------------------------------------------------- eventos de Forge
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void antesDeMorir(LivingDeathEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p && participa(p)) Inventarios.impedirAbatido(p);
+    }
+
+    /** Tombstone vuelve inmune durante minutos a quien reaparece; en el evento solo vale nuestra protección. */
+    @SubscribeEvent
+    public static void alRecibirEfecto(MobEffectEvent.Applicable e) {
+        if (e.getEntity() instanceof ServerPlayer p && FORMA_FANTASMAL.equals(ForgeRegistries.MOB_EFFECTS.getKey(e.getEffectInstance().getEffect()))
+                && participa(p)) e.setResult(Event.Result.DENY);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void alAtacar(LivingAttackEvent e) {
+        if (e.getSource().getEntity() instanceof ServerPlayer atacante && atacante != e.getEntity()) protegidos.remove(atacante.getUUID());
+        if (!(e.getEntity() instanceof ServerPlayer p) || p.level().dimension() != DIMENSION) return;
+        if (e.getSource().is(DamageTypes.OUTSIDE_BORDER)) {
+            // La zona solo hace daño a quien juega: los admins se mueven libres.
+            if (!participa(p)) e.setCanceled(true);
+            return;
+        }
+        Integer hasta = protegidos.get(p.getUUID());
+        if (hasta == null || e.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        if (p.server.getTickCount() < hasta) e.setCanceled(true);
+        else protegidos.remove(p.getUUID());
+    }
+
+    /**
+     * Tombstone rescata a quien va a morir fuera del borde y lo devuelve curado. Aquí la zona tiene que
+     * poder matar: se deja la vida a 0 y vanilla sigue con la muerte (tótem incluido).
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void alDanarFueraDeZona(LivingDamageEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p && participa(p) && !p.level().getWorldBorder().isWithinBounds(p.blockPosition())
+                && e.getAmount() >= p.getHealth() + p.getAbsorptionAmount()) {
+            e.setCanceled(true);
+            p.setHealth(0F);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void alGolpear(LivingHurtEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p && e.getSource().getEntity() instanceof ServerPlayer atacante && p != atacante
+                && participa(p) && participa(atacante)) {
+            int hasta = p.server.getTickCount() + Config.COMBATE.get() * 20;
+            combate.put(p.getUUID(), hasta);
+            combate.put(atacante.getUUID(), hasta);
+        }
+    }
+
+    /** Huir desconectándose en plena pelea cuenta como morir. */
+    static void alSalirEnCombate(ServerPlayer p) {
+        protegidos.remove(p.getUUID());
+        Integer hasta = combate.remove(p.getUUID());
+        if (hasta == null || p.server.getTickCount() >= hasta || !p.server.isRunning() || !participa(p) || !p.isAlive()) return;
+        Inventarios.soltar(p);
+        Evento.contarMuerte(p);
+        p.setHealth(p.getMaxHealth());
+        BlockPos sitio = sitioAleatorio(nivel(p.server), 30);
+        p.setPos(Vec3.atBottomCenterOf(sitio));
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void alReaparecer(PlayerEvent.PlayerRespawnEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        combate.remove(p.getUUID());
+        if (participa(p)) {
+            // Por si keepInventory o una tumba han devuelto algo.
+            Inventarios.vaciar(p);
+            aparecer(p);
+        }
+        enviarZona(p);
+    }
+
+    @SubscribeEvent
+    public static void alEntrar(PlayerEvent.PlayerLoggedInEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) enviarZona(p);
+    }
+
+    @SubscribeEvent
+    public static void alCambiarDimension(PlayerEvent.PlayerChangedDimensionEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) enviarZona(p);
+    }
+
+    @SubscribeEvent
+    public static void alViajar(EntityTravelToDimensionEvent e) {
+        if (e.getEntity().level().dimension() != DIMENSION || e.getDimension() == DIMENSION) return;
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        DatosEvento datos = DatosEvento.de(p.server);
+        // Nadie sale jugando (Waystones, portales...) y la puerta no lleva a nadie al Nether.
+        if (participa(p) || (e.getDimension() == Level.NETHER && datos.puerta != null && p.getBoundingBox().inflate(1).intersects(huecoPuerta(datos)))) {
+            e.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void alRomper(BlockEvent.BreakEvent e) {
+        if (e.getPlayer() instanceof ServerPlayer p && p.level().dimension() == DIMENSION
+                && participa(p) && esPuerta(DatosEvento.de(p.server), e.getPos())) e.setCanceled(true);
+    }
+}

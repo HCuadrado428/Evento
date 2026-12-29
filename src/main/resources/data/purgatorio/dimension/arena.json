@@ -1,0 +1,11 @@
+{
+  "type": "purgatorio:arena",
+  "generator": {
+    "type": "minecraft:noise",
+    "settings": "purgatorio:arena",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "purgatorio:purgatorio"
+    }
+  }
+}
