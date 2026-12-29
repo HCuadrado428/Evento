@@ -21,6 +21,13 @@ public final class Config {
 
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> MINIMAPAS;
 
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> FACTORES_ARMAS;
+    public static final ForgeConfigSpec.DoubleValue DANO_ARMAS;
+    public static final ForgeConfigSpec.DoubleValue CABEZA_MAXIMO;
+    public static final ForgeConfigSpec.DoubleValue ARMA_COMUN;
+    public static final ForgeConfigSpec.DoubleValue ARMA_RARO;
+    public static final ForgeConfigSpec.DoubleValue ARMA_LEGENDARIO;
+
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
         VIDAS_JUGADOR = b.comment("Vidas del rango Jugador").defineInRange("vidasJugador", 5, 1, 10);
@@ -37,6 +44,13 @@ public final class Config {
         MINIMAPAS = b.comment("Mods de mapas que se apagan en el cliente mientras se juega: basta con que su id contenga una de estas palabras")
                 .defineList("minimapas", List.of("minimap", "worldmap", "world_map", "journeymap", "voxelmap", "ftbchunks", "mapatlases", "map_atlases",
                         "antiqueatlas", "antique_atlas", "mapfrontiers", "justmap", "atlasmap"), x -> x instanceof String s && !s.isBlank());
+        DANO_ARMAS = b.comment("Daño general de las armas de fuego contra jugadores (1 = equilibrado, 1.2 = un 20 % más letal)").defineInRange("danoArmas", 1.0, 0, 10);
+        CABEZA_MAXIMO = b.comment("Multiplicador máximo de un disparo a la cabeza").defineInRange("cabezaMaximo", 1.6, 1, 10);
+        FACTORES_ARMAS = b.comment("Parte del daño original que conserva cada arma. * es para las que no están en la lista")
+                .defineList("factoresArmas", List.of("tacz:glock_17=0.50", "tacz:m9a4=0.45", "tacz:m1911=0.38", "tacz:db_short=0.34", "tacz:uzi=0.27", "tacz:hk_mp5a5=0.27", "tacz:ump45=0.24", "tacz:m870=0.25", "tacz:sks_tactical=0.35", "tacz:kar98=0.46", "tacz:ak47=0.29", "tacz:m4a1=0.30", "tacz:scar_l=0.33", "tacz:m700=0.54", "*=0.30"), x -> x instanceof String s && s.contains("="));
+        ARMA_COMUN = b.comment("Probabilidad de que un cofre común traiga un arma de fuego").defineInRange("armaComun", 0.2, 0, 1);
+        ARMA_RARO = b.comment("Lo mismo para el cofre raro").defineInRange("armaRaro", 0.6, 0, 1);
+        ARMA_LEGENDARIO = b.comment("Lo mismo para el legendario").defineInRange("armaLegendario", 1.0, 0, 1);
         SPEC = b.build();
     }
 

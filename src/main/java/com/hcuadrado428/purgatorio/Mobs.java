@@ -186,7 +186,7 @@ public final class Mobs {
     @SubscribeEvent
     public static void alSoltar(LivingDropsEvent e) {
         if (!es(e.getEntity(), Tipo.ELITE) || !(e.getEntity().level() instanceof ServerLevel nivel)) return;
-        List<ItemStack> botin = Cofres.botin(DatosEvento.de(nivel.getServer()), Cofres.Tipo.RARO);
+        List<ItemStack> botin = Cofres.botin(DatosEvento.de(nivel.getServer()), Cofres.Tipo.RARO).stream().filter(s -> !Armas.esArma(s)).toList();
         for (int i = 0; i < 2 && !botin.isEmpty(); i++) {
             e.getDrops().add(new ItemEntity(nivel, e.getEntity().getX(), e.getEntity().getY(), e.getEntity().getZ(), botin.get(nivel.getRandom().nextInt(botin.size())).copy()));
         }

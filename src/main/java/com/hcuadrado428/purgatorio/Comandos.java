@@ -47,6 +47,11 @@ public final class Comandos {
         oleada.then(oleada("mezcla", null));
         for (Mobs.Tipo t : Mobs.Tipo.values()) oleada.then(oleada(t.id, t));
 
+        botin.then(literal("restaurar").executes(c -> {
+            Cofres.restaurarBotin(c.getSource().getServer());
+            return decir(c, "purgatorio.comando.botin.restaurar");
+        }));
+
         e.getDispatcher().register(literal("purgatorio").requires(s -> s.hasPermission(2))
                 .then(literal("arena").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();

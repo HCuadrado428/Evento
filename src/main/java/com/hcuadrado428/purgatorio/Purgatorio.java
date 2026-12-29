@@ -5,6 +5,8 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
 @Mod(Purgatorio.ID)
@@ -18,6 +20,9 @@ public class Purgatorio {
         MinecraftForge.EVENT_BUS.register(Arena.class);
         MinecraftForge.EVENT_BUS.register(Cofres.class);
         MinecraftForge.EVENT_BUS.register(Mobs.class);
+        MinecraftForge.EVENT_BUS.register(Armas.class);
+        FMLJavaModLoadingContext.get().getModEventBus().addListener((FMLCommonSetupEvent e) -> e.enqueueWork(Armas::enganchar));
+        FMLJavaModLoadingContext.get().getModEventBus().addListener((ModConfigEvent.Reloading e) -> Armas.olvidarFactores());
         Generador.registrar(FMLJavaModLoadingContext.get().getModEventBus());
         MinecraftForge.EVENT_BUS.addListener(Comandos::registrar);
     }

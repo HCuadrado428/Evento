@@ -25,6 +25,7 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio cofres botin <tipo>` | Edita lo que puede salir |
 | `/purgatorio mobs oleada <tipo> <n>` | Lanza `zombi`, `esqueleto`, `arana`, `creeper`, `elite` o `mezcla` |
 | `/purgatorio mobs mantener <n>` / `limpiar` | Mantiene ese número cerca de los jugadores (0 = ninguno) o los quita |
+| `/purgatorio cofres botin restaurar` | Vuelve al botín de serie (hazlo si instalas TaCZ después) |
 | `/purgatorio suministro` | Cofre legendario anunciado |
 | `/purgatorio revelar <segundos>` | Hace brillar a los que juegan |
 | `/purgatorio puerta abrir` / `cerrar` | Puerta final en la plaza central. Con `abrir aqui`, delante de ti |
@@ -36,6 +37,10 @@ Todo está también en el panel, en «Controles...».
 La dimensión `purgatorio:arena` tiene un mapa fijo de 940 x 940 bloques: plaza central, bosque muerto, cementerio, volcán, ciudad caída, campo de huesos y pantano. El diseño está en `mapa/Mapa.java` y `mapa/Obras.java`. Para regenerarlo tras un cambio hay que cerrar el servidor y borrar `dimensions/purgatorio` del mundo.
 
 `worldgen/noise_settings/arena.json` ya no se usa, pero no se puede borrar: los mundos abiertos con la 0.2 lo nombran en su `level.dat` y sin él no arrancan.
+
+## Armas de fuego
+
+Si está TaCZ, los cofres traen 14 de sus armas y siete calibres. Contra jugadores, cada arma conserva solo la parte de daño indicada en `factoresArmas`; `danoArmas` las sube o baja todas a la vez. El texto del arma sigue mostrando el daño original. En el evento no se pueden usar sus mesas de fabricación.
 
 ## Minimapas
 

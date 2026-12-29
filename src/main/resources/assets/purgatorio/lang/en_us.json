@@ -91,5 +91,6 @@
   "purgatorio.comando.mobs.error": "No hay nadie jugando en la arena",
   "purgatorio.comando.mobs.pacifico.error": "La dificultad está en pacífico: no pueden salir mobs",
   "purgatorio.comando.mobs.mantener": "Se mantendrán %s mobs cerca de los jugadores",
-  "purgatorio.comando.mobs.limpiar": "Quitados %s mobs"
+  "purgatorio.comando.mobs.limpiar": "Quitados %s mobs",
+  "purgatorio.comando.botin.restaurar": "Botín de serie restaurado"
 }

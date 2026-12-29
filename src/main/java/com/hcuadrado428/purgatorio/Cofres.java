@@ -20,6 +20,8 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -66,6 +68,14 @@ public final class Cofres {
             return Component.translatable("purgatorio.cofre." + id).withStyle(s -> s.withColor(color).withItalic(false));
         }
 
+        double probabilidadArma() {
+            return switch (this) {
+                case COMUN -> Config.ARMA_COMUN.get();
+                case RARO -> Config.ARMA_RARO.get();
+                case LEGENDARIO -> Config.ARMA_LEGENDARIO.get();
+            };
+        }
+
         static Tipo porId(String id) {
             for (Tipo t : values()) if (t.id.equals(id)) return t;
             return COMUN;
@@ -90,32 +100,44 @@ public final class Cofres {
     }
 
     private static List<ItemStack> botinInicial(Tipo tipo) {
-        List<ItemStack> l = new ArrayList<>();
+        List<ItemStack> l = new ArrayList<>(Armas.botin(tipo));
         switch (tipo) {
             case COMUN -> {
-                for (Item i : List.of(Items.WOODEN_SWORD, Items.STONE_SWORD, Items.STONE_AXE, Items.STONE_PICKAXE, Items.LEATHER_HELMET,
-                        Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS, Items.FISHING_ROD)) l.add(new ItemStack(i));
+                for (Item i : List.of(Items.WOODEN_SWORD, Items.STONE_SWORD, Items.STONE_AXE, Items.STONE_PICKAXE, Items.BOW, Items.LEATHER_HELMET,
+                        Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS, Items.CHAINMAIL_BOOTS)) l.add(new ItemStack(i));
+                l.add(new ItemStack(Items.ARROW, 8));
                 l.add(new ItemStack(Items.BREAD, 4));
                 l.add(new ItemStack(Items.APPLE, 4));
-                l.add(new ItemStack(Items.ARROW, 8));
-                l.add(new ItemStack(Items.OAK_PLANKS, 16));
+                l.add(new ItemStack(Items.COOKED_BEEF, 2));
                 l.add(new ItemStack(Items.TORCH, 8));
             }
             case RARO -> {
-                for (Item i : List.of(Items.IRON_SWORD, Items.IRON_AXE, Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS,
-                        Items.IRON_BOOTS, Items.SHIELD, Items.BOW, Items.GOLDEN_APPLE, Items.ENDER_PEARL)) l.add(new ItemStack(i));
+                for (Item i : List.of(Items.IRON_SWORD, Items.IRON_AXE, Items.CROSSBOW, Items.SHIELD, Items.CHAINMAIL_HELMET, Items.CHAINMAIL_CHESTPLATE,
+                        Items.CHAINMAIL_LEGGINGS, Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS)) l.add(new ItemStack(i));
+                l.add(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.HEALING));
+                l.add(PotionUtils.setPotion(new ItemStack(Items.SPLASH_POTION), Potions.HEALING));
+                l.add(new ItemStack(Items.GOLDEN_APPLE));
                 l.add(new ItemStack(Items.ARROW, 16));
                 l.add(new ItemStack(Items.COOKED_BEEF, 6));
-                l.add(new ItemStack(Items.COBWEB, 4));
+                l.add(new ItemStack(Items.COBWEB, 3));
             }
             case LEGENDARIO -> {
-                for (Item i : List.of(Items.DIAMOND_SWORD, Items.DIAMOND_AXE, Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE,
-                        Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS, Items.CROSSBOW, Items.TOTEM_OF_UNDYING)) l.add(new ItemStack(i));
-                l.add(new ItemStack(Items.GOLDEN_APPLE, 3));
-                l.add(new ItemStack(Items.ENDER_PEARL, 4));
+                // Como mucho dos piezas de diamante: el conjunto completo casi triplica lo que aguanta un jugador.
+                for (Item i : List.of(Items.DIAMOND_SWORD, Items.DIAMOND_HELMET, Items.DIAMOND_BOOTS, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS,
+                        Items.ENDER_PEARL)) l.add(new ItemStack(i));
+                l.add(new ItemStack(Items.GOLDEN_APPLE, 2));
+                l.add(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.STRONG_HEALING));
             }
         }
         return l;
+    }
+
+    /** Vuelve al botín de serie, por ejemplo tras instalar TaCZ en un mundo que ya tenía el evento. */
+    static void restaurarBotin(MinecraftServer server) {
+        DatosEvento datos = DatosEvento.de(server);
+        datos.botin.clear();
+        for (Tipo t : Tipo.values()) botin(datos, t);
+        datos.setDirty();
     }
 
     /** Un cofre grande donde el admin deja lo que puede salir. Repetir un objeto lo hace más probable. */
@@ -256,15 +278,27 @@ public final class Cofres {
 
     private static void llenar(ChestBlockEntity c, List<ItemStack> opciones, Tipo tipo, RandomSource r) {
         c.clearContent();
-        if (opciones.isEmpty()) return;
+        List<ItemStack> armas = opciones.stream().filter(Armas::esArma).toList(), resto = opciones.stream().filter(s -> !Armas.esArma(s)).toList();
+        // El arma va aparte, con su propia probabilidad, y siempre con munición de repuesto.
+        if (!armas.isEmpty() && r.nextDouble() < tipo.probabilidadArma()) {
+            ItemStack arma = armas.get(r.nextInt(armas.size())).copy();
+            meter(c, arma, r);
+            meter(c, Armas.repuesto(arma), r);
+        }
+        if (resto.isEmpty()) return;
         int n = r.nextIntBetweenInclusive(tipo.minimo, tipo.maximo);
         for (int i = 0; i < n; i++) {
-            ItemStack s = opciones.get(r.nextInt(opciones.size())).copy();
+            ItemStack s = resto.get(r.nextInt(resto.size())).copy();
             if (s.getCount() > 1) s.setCount(r.nextIntBetweenInclusive((s.getCount() + 1) / 2, s.getCount()));
-            int hueco = r.nextInt(c.getContainerSize());
-            while (!c.getItem(hueco).isEmpty()) hueco = (hueco + 1) % c.getContainerSize();
-            c.setItem(hueco, s);
+            meter(c, s, r);
         }
+    }
+
+    private static void meter(ChestBlockEntity c, ItemStack s, RandomSource r) {
+        if (s.isEmpty()) return;
+        int hueco = r.nextInt(c.getContainerSize());
+        while (!c.getItem(hueco).isEmpty()) hueco = (hueco + 1) % c.getContainerSize();
+        c.setItem(hueco, s);
     }
 
     // ---------------------------------------------------------------- eventos de Forge
