@@ -42,6 +42,7 @@ public final class Evento {
     private static final Set<ServerPlayer> muertesPendientes = new HashSet<>();
     private static final Map<UUID, Integer> expulsiones = new HashMap<>();
     private static final Map<UUID, ServerBossEvent> barras = new HashMap<>();
+    private static ServerBossEvent barraGracia;
     private static final Set<UUID> mirandoPanel = new HashSet<>();
 
     private Evento() {}
@@ -66,6 +67,7 @@ public final class Evento {
         expulsiones.clear();
         DatosEvento datos = DatosEvento.de(server);
         datos.enMarcha = true;
+        datos.gracia = Config.GRACIA.get() * 1200;
         datos.fichas.values().forEach(f -> {
             f.vidas = f.rol.vidasMaximas();
             f.salvado = false;
@@ -78,7 +80,7 @@ public final class Evento {
             sincronizar(p);
         }
         titulo(server, Component.translatable("purgatorio.titulo.inicio").withStyle(ChatFormatting.DARK_RED),
-                Component.translatable("purgatorio.titulo.inicio.sub").withStyle(ChatFormatting.GRAY));
+                (datos.gracia > 0 ? Component.translatable("purgatorio.gracia.inicio", datos.gracia / 1200) : Component.translatable("purgatorio.titulo.inicio.sub")).withStyle(ChatFormatting.GRAY));
         sonido(server, SoundEvents.WITHER_SPAWN, 0.6F, 0.6F);
         refrescarPaneles(server);
     }
@@ -89,6 +91,8 @@ public final class Evento {
         boolean estabaEnMarcha = datos.enMarcha;
         cuentaAtras = -1;
         datos.enMarcha = false;
+        datos.gracia = 0;
+        quitarBarraGracia();
         datos.setDirty();
         muertesPendientes.clear();
         expulsiones.clear();
@@ -98,6 +102,61 @@ public final class Evento {
                 estabaEnMarcha ? "purgatorio.fin" : "purgatorio.cancelado").withStyle(ChatFormatting.GRAY), false);
         refrescarPaneles(server);
         return true;
+    }
+
+    // ---------------------------------------------------------------- tregua
+
+    static boolean enGracia(MinecraftServer server) {
+        DatosEvento datos = DatosEvento.de(server);
+        return datos.enMarcha && datos.gracia > 0;
+    }
+
+    /** Alarga, acorta o termina (0) la tregua de la partida en marcha. */
+    static boolean ponerGracia(MinecraftServer server, int minutos) {
+        DatosEvento datos = DatosEvento.de(server);
+        if (!datos.enMarcha || minutos == 0 && datos.gracia == 0) return false;
+        datos.gracia = minutos * 1200;
+        datos.setDirty();
+        if (minutos == 0) acabarGracia(server);
+        else server.getPlayerList().broadcastSystemMessage(Component.translatable("purgatorio.gracia.quedan", minutos).withStyle(ChatFormatting.GREEN), false);
+        return true;
+    }
+
+    private static void acabarGracia(MinecraftServer server) {
+        quitarBarraGracia();
+        titulo(server, Component.translatable("purgatorio.gracia.fin").withStyle(ChatFormatting.DARK_RED),
+                Component.translatable("purgatorio.gracia.fin.sub").withStyle(ChatFormatting.GRAY));
+        sonido(server, SoundEvents.ENDER_DRAGON_GROWL, 0.7F, 0.8F);
+    }
+
+    private static void quitarBarraGracia() {
+        if (barraGracia != null) barraGracia.removeAllPlayers();
+        barraGracia = null;
+    }
+
+    private static void tickGracia(MinecraftServer server) {
+        if (!enGracia(server)) return;
+        DatosEvento datos = DatosEvento.de(server);
+        datos.gracia--;
+        if (datos.gracia == 0) {
+            datos.setDirty();
+            acabarGracia(server);
+            return;
+        }
+        if (datos.gracia % 20 != 0) return;
+        datos.setDirty();
+        int s = datos.gracia / 20;
+        if (s == 600 || s == 300 || s == 60) {
+            server.getPlayerList().broadcastSystemMessage(Component.translatable("purgatorio.gracia.quedan", s / 60).withStyle(ChatFormatting.YELLOW), false);
+        } else if (s <= 5) {
+            sonido(server, SoundEvents.NOTE_BLOCK_BASEDRUM.value(), 1F, 0.5F);
+        }
+        Component nombre = Component.translatable("purgatorio.gracia.barra", String.format("%d:%02d", s / 60, s % 60));
+        if (barraGracia == null) barraGracia = new ServerBossEvent(nombre, BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.PROGRESS);
+        barraGracia.setName(nombre);
+        barraGracia.setProgress(Math.min(1F, datos.gracia / (float) Math.max(1200, Config.GRACIA.get() * 1200)));
+        // Quien acaba de entrar o de reaparecer se suma aquí.
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) barraGracia.addPlayer(p);
     }
 
     // ---------------------------------------------------------------- rangos y vidas
@@ -243,6 +302,7 @@ public final class Evento {
             if (--cuentaAtras == 0) comenzar(server);
         }
 
+        tickGracia(server);
         Arena.alTick(server);
         Cofres.alTick(server);
         Mobs.alTick(server);
@@ -282,6 +342,7 @@ public final class Evento {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         if (muertesPendientes.remove(p) && p.isDeadOrDying()) contarMuerte(p);
         else Arena.alSalirEnCombate(p);
+        if (barraGracia != null) barraGracia.removePlayer(p);
         ServerBossEvent barra = barras.remove(p.getUUID());
         if (barra != null) barra.removeAllPlayers();
         mirandoPanel.remove(p.getUUID());
@@ -309,6 +370,7 @@ public final class Evento {
         muertesPendientes.clear();
         expulsiones.clear();
         barras.clear();
+        barraGracia = null;
         mirandoPanel.clear();
     }
 

@@ -122,6 +122,8 @@ public final class Comandos {
                 }))
                 .then(literal("iniciar").executes(c -> responder(c, Evento.iniciar(c.getSource().getServer()), "iniciar")))
                 .then(literal("detener").executes(c -> responder(c, Evento.detener(c.getSource().getServer()), "detener")))
+                .then(literal("gracia").then(argument("minutos", IntegerArgumentType.integer(0, 600)).executes(c ->
+                        responder(c, Evento.ponerGracia(c.getSource().getServer(), IntegerArgumentType.getInteger(c, "minutos")), "gracia"))))
                 .then(literal("estado").executes(Comandos::estado))
                 .then(rol.then(quien))
                 .then(literal("vidas").then(argument("jugador", GameProfileArgument.gameProfile())

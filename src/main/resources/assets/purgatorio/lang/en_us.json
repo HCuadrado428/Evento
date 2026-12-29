@@ -97,5 +97,14 @@
   "purgatorio.comando.mobs.pacifico.error": "La dificultad está en pacífico: no pueden salir mobs",
   "purgatorio.comando.mobs.mantener": "Se mantendrán %s mobs cerca de los jugadores",
   "purgatorio.comando.mobs.limpiar": "Quitados %s mobs",
-  "purgatorio.comando.botin.restaurar": "Botín de serie restaurado"
+  "purgatorio.comando.botin.restaurar": "Botín de serie restaurado",
+  "purgatorio.gracia.inicio": "Tregua de %s minutos: no podéis haceros daño",
+  "purgatorio.gracia.quedan": "Tregua sin PvP: quedan %s min",
+  "purgatorio.gracia.fin": "SE ACABÓ LA TREGUA",
+  "purgatorio.gracia.fin.sub": "Ya podéis mataros",
+  "purgatorio.gracia.barra": "Tregua: %s",
+  "purgatorio.gracia.golpe": "Hay tregua: todavía no puedes hacerle daño",
+  "purgatorio.comando.gracia": "Tregua cambiada",
+  "purgatorio.comando.gracia.error": "No hay ninguna tregua que cambiar",
+  "purgatorio.control.gracia": "Acabar tregua"
 }

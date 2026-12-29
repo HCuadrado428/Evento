@@ -498,6 +498,13 @@ public final class Arena {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void alAtacar(LivingAttackEvent e) {
+        // Durante la tregua ni golpes, ni flechas, ni balas entre jugadores. Los mobs, las caídas y la zona sí hacen daño.
+        if (e.getEntity() instanceof ServerPlayer victima && e.getSource().getEntity() instanceof ServerPlayer otro && otro != victima
+                && Evento.enGracia(victima.server) && participa(victima) && participa(otro)) {
+            e.setCanceled(true);
+            otro.displayClientMessage(Component.translatable("purgatorio.gracia.golpe").withStyle(ChatFormatting.GREEN), true);
+            return;
+        }
         if (e.getSource().getEntity() instanceof ServerPlayer atacante && atacante != e.getEntity()) protegidos.remove(atacante.getUUID());
         if (!(e.getEntity() instanceof ServerPlayer p) || p.level().dimension() != DIMENSION) return;
         if (e.getSource().is(DamageTypes.OUTSIDE_BORDER)) {

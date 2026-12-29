@@ -49,7 +49,7 @@ public class PantallaControl extends Screen {
         addRenderableWidget(accion("mobs_limpiar", () -> "mobs limpiar", x0 + 270, 40));
         y += ALTO;
 
-        fila(b("suministro", "suministro", 152), b("revelar", "revelar 10", 152));
+        fila(b("suministro", "suministro", 100), b("revelar", "revelar 10", 100), b("gracia", "gracia 0", 100));
         fila(b("puerta_abrir", "puerta abrir", 152), b("puerta_cerrar", "puerta cerrar", 152));
         addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, b -> onClose()).bounds(width / 2 - 75, Math.min(y + 8, height - 24), 150, 20).build());
     }

@@ -8,7 +8,7 @@ public final class Config {
     public static final ForgeConfigSpec SPEC;
     public static final ForgeConfigSpec.IntValue VIDAS_JUGADOR;
     public static final ForgeConfigSpec.IntValue VIDAS_NINO;
-    public static final ForgeConfigSpec.IntValue CUENTA_ATRAS;
+    public static final ForgeConfigSpec.IntValue CUENTA_ATRAS, GRACIA;
     public static final ForgeConfigSpec.IntValue ESPERA_EXPULSION;
 
     public static final ForgeConfigSpec.DoubleValue VELOCIDAD_NINO;
@@ -33,6 +33,7 @@ public final class Config {
         VIDAS_JUGADOR = b.comment("Vidas del rango Jugador").defineInRange("vidasJugador", 5, 1, 10);
         VIDAS_NINO = b.comment("Vidas del rango Niño").defineInRange("vidasNino", 3, 1, 10);
         CUENTA_ATRAS = b.comment("Segundos de cuenta atrás al iniciar (0 = empieza al momento)").defineInRange("cuentaAtras", 10, 0, 300);
+        GRACIA = b.comment("Minutos de tregua al empezar: los jugadores no pueden hacerse daño entre ellos (0 = sin tregua)").defineInRange("gracia", 30, 0, 600);
         ESPERA_EXPULSION = b.comment("Segundos entre la última muerte y la expulsión").defineInRange("esperaExpulsion", 5, 0, 60);
         VELOCIDAD_NINO = b.comment("Velocidad extra del Niño (0.2 = 20 % más rápido)").defineInRange("velocidadNino", 0.2, 0, 2);
         PROTECCION = b.comment("Segundos sin recibir daño al aparecer. Se pierde al atacar").defineInRange("proteccion", 5, 0, 60);

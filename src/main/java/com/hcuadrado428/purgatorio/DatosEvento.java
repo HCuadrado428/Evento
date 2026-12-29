@@ -35,6 +35,8 @@ public class DatosEvento extends SavedData {
     }
 
     public boolean enMarcha;
+    /** Ticks que quedan de tregua. Con el servidor apagado no corre. */
+    public int gracia;
     public final Map<UUID, Ficha> fichas = new LinkedHashMap<>();
     public final Map<BlockPos, Cofres.Cofre> cofres = new LinkedHashMap<>();
     public final Map<Cofres.Tipo, List<ItemStack>> botin = new EnumMap<>(Cofres.Tipo.class);
@@ -62,6 +64,7 @@ public class DatosEvento extends SavedData {
     private static DatosEvento cargar(CompoundTag tag) {
         DatosEvento d = new DatosEvento();
         d.enMarcha = tag.getBoolean("enMarcha");
+        d.gracia = tag.getInt("gracia");
         for (Tag t : tag.getList("fichas", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;
             Ficha f = new Ficha(c.getString("nombre"), Rol.porId(c.getString("rol")), c.getInt("vidas"));
@@ -98,6 +101,7 @@ public class DatosEvento extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag) {
         tag.putBoolean("enMarcha", enMarcha);
+        tag.putInt("gracia", gracia);
         ListTag lista = new ListTag();
         fichas.forEach((id, f) -> {
             CompoundTag c = new CompoundTag();
