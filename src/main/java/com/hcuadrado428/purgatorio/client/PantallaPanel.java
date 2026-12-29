@@ -42,9 +42,11 @@ public class PantallaPanel extends Screen {
         double scroll = lista == null ? 0 : lista.getScrollAmount();
         lista = addRenderableWidget(new Lista());
         principal = addRenderableWidget(Button.builder(Component.empty(), b -> pulsarPrincipal())
-                .bounds(width / 2 - 154, height - 28, 150, 20).build());
+                .bounds(width / 2 - 154, height - 28, 100, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("purgatorio.panel.control"), b -> minecraft.setScreen(new PantallaControl(this)))
+                .bounds(width / 2 - 50, height - 28, 100, 20).build());
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
-                .bounds(width / 2 + 4, height - 28, 150, 20).build());
+                .bounds(width / 2 + 54, height - 28, 100, 20).build());
         actualizar(datos);
         lista.setScrollAmount(scroll);
         Red.alServidor(new Accion(Tipo.MIRAR));

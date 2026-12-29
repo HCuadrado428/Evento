@@ -1,6 +1,7 @@
 package com.hcuadrado428.purgatorio;
 
 import com.hcuadrado428.purgatorio.DatosEvento.Ficha;
+import com.hcuadrado428.purgatorio.mapa.Mapa;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -15,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -38,14 +40,17 @@ import net.minecraftforge.event.entity.living.MobEffectEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Dimensión del evento: entrada y salida de jugadores, zona que se cierra y puerta final. */
@@ -55,8 +60,14 @@ public final class Arena {
 
     private static final ResourceLocation FORMA_FANTASMAL = new ResourceLocation("tombstone", "ghostly_shape");
 
+    private static final List<ResourceLocation> EFECTOS_XAERO = List.of(new ResourceLocation("xaerominimap", "no_minimap"),
+            new ResourceLocation("xaerominimap", "no_radar"), new ResourceLocation("xaerominimap", "no_waypoints"), new ResourceLocation("xaeroworldmap", "no_world_map"));
+
+    private static final Set<UUID> sinMapa = new HashSet<>();
     private static final Map<UUID, Integer> protegidos = new HashMap<>();
     private static final Map<UUID, Integer> combate = new HashMap<>();
+
+    private static int chunksPendientes;
 
     private Arena() {}
 
@@ -89,6 +100,7 @@ public final class Arena {
                 if (p.level().dimension() == DIMENSION && participa(p) && p.isAlive() && p.getBoundingBox().intersects(hueco)) probarPuerta(p, datos);
             }
         }
+        pregenerar(server);
         if (tick % 20 == 0 && datos.zonaTam != datos.zonaObjetivo) recordarZona(server);
     }
 
@@ -96,7 +108,9 @@ public final class Arena {
     static void ajustar(ServerPlayer p) {
         DatosEvento datos = DatosEvento.de(p.server);
         Ficha f = datos.fichas.get(p.getUUID());
-        if (f == null || !p.isAlive()) return;
+        if (f == null) return;
+        minimapa(p);
+        if (!p.isAlive()) return;
         if (datos.jugando(p.getUUID())) {
             if (f.guardado == null) entrar(p, f, datos);
             else if (p.level().dimension() != DIMENSION) aparecer(p);
@@ -119,6 +133,7 @@ public final class Arena {
         guardarEnDisco(p.server, datos);
         Inventarios.vaciar(p);
         aparecer(p);
+        minimapa(p);
         p.server.getPlayerList().saveAll();
     }
 
@@ -137,6 +152,7 @@ public final class Arena {
         Inventarios.devolver(p, t);
         f.guardado = null;
         velocidad(p);
+        minimapa(p);
         p.server.getPlayerList().saveAll();
         guardarEnDisco(p.server, datos);
     }
@@ -177,7 +193,7 @@ public final class Arena {
         return centro.atY(y);
     }
 
-    private static BlockPos superficie(ServerLevel nivel, double x, double z) {
+    static BlockPos superficie(ServerLevel nivel, double x, double z) {
         BlockPos pos = BlockPos.containing(x, 0, z);
         nivel.getChunk(pos);
         pos = pos.atY(nivel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ()));
@@ -186,6 +202,23 @@ public final class Arena {
         boolean libre = nivel.getBlockState(pos).getCollisionShape(nivel, pos).isEmpty()
                 && nivel.getBlockState(pos.above()).getCollisionShape(nivel, pos.above()).isEmpty();
         return libre && suelo.getFluidState().isEmpty() && suelo.isFaceSturdy(nivel, pos.below(), Direction.UP) ? pos : null;
+    }
+
+    /** Xaero tiene un efecto oficial para apagarlo; el resto lo apaga nuestro mod en el cliente. */
+    private static void minimapa(ServerPlayer p) {
+        boolean apagar = participa(p);
+        if (sinMapa.contains(p.getUUID()) != apagar) {
+            if (apagar) sinMapa.add(p.getUUID());
+            else sinMapa.remove(p.getUUID());
+            Red.enviar(p, new Red.Minimapa(apagar));
+        }
+        if (!apagar) return;
+        for (ResourceLocation id : EFECTOS_XAERO) {
+            MobEffect efecto = ForgeRegistries.MOB_EFFECTS.getValue(id);
+            if (efecto != null && ForgeRegistries.MOB_EFFECTS.containsKey(id) && !p.hasEffect(efecto)) {
+                p.addEffect(new MobEffectInstance(efecto, MobEffectInstance.INFINITE_DURATION, 0, false, false, false));
+            }
+        }
     }
 
     static void velocidad(ServerPlayer p) {
@@ -258,20 +291,62 @@ public final class Arena {
         else b.setSize(datos.zonaTam);
     }
 
+    // ---------------------------------------------------------------- preparar el mapa
+
+    /** Centra la zona, registra los cofres del mapa y genera todo el terreno poco a poco. */
+    static int preparar(MinecraftServer server) {
+        ponerZona(server, 0.5, 0.5, Mapa.LADO);
+        int cofres = Cofres.registrarMapa(server);
+        int r = Mapa.LADO / 32 + 2;
+        chunksPendientes = (2 * r + 1) * (2 * r + 1);
+        return cofres;
+    }
+
+    /** Como mucho 25 ms por tick, para no dejar tieso el servidor. */
+    private static void pregenerar(MinecraftServer server) {
+        if (chunksPendientes <= 0) return;
+        ServerLevel nivel = nivel(server);
+        int lado = 2 * (Mapa.LADO / 32 + 2) + 1, total = lado * lado;
+        long fin = System.nanoTime() + 25_000_000L;
+        while (chunksPendientes > 0 && System.nanoTime() < fin) {
+            int i = total - chunksPendientes--;
+            nivel.getChunk(i % lado - lado / 2, i / lado - lado / 2);
+            if (chunksPendientes % (total / 4) == 0) {
+                avisarAdmins(server, chunksPendientes == 0 ? Component.translatable("purgatorio.mapa.listo")
+                        : Component.translatable("purgatorio.mapa.progreso", 100 - 100 * chunksPendientes / total));
+            }
+        }
+    }
+
+    private static void avisarAdmins(MinecraftServer server, Component texto) {
+        server.sendSystemMessage(texto);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) if (p.hasPermissions(2)) p.sendSystemMessage(texto);
+    }
+
     // ---------------------------------------------------------------- puerta
 
     /** La levanta delante de quien mira, cerrándole el paso de frente. */
     static void abrirPuerta(ServerPlayer admin) {
         cerrarPuerta(admin.server);
-        DatosEvento datos = DatosEvento.de(admin.server);
         Direction frente = admin.getDirection();
-        datos.puerta = admin.blockPosition().relative(frente, 4);
-        datos.puertaEje = frente.getClockWise().getAxis();
+        levantarPuerta(admin.server, admin.blockPosition().relative(frente, 4), frente.getClockWise().getAxis());
+    }
+
+    /** En el arco de la plaza central. */
+    static void abrirPuertaCentral(MinecraftServer server) {
+        cerrarPuerta(server);
+        levantarPuerta(server, Mapa.puerta(), Direction.Axis.X);
+    }
+
+    private static void levantarPuerta(MinecraftServer server, BlockPos base, Direction.Axis eje) {
+        DatosEvento datos = DatosEvento.de(server);
+        datos.puerta = base;
+        datos.puertaEje = eje;
         datos.setDirty();
-        construirPuerta(nivel(admin.server), datos, true);
-        Evento.titulo(admin.server, Component.translatable("purgatorio.puerta.abierta").withStyle(ChatFormatting.LIGHT_PURPLE),
+        construirPuerta(nivel(server), datos, true);
+        Evento.titulo(server, Component.translatable("purgatorio.puerta.abierta").withStyle(ChatFormatting.LIGHT_PURPLE),
                 Component.translatable("purgatorio.puerta.donde", datos.puerta.getX(), datos.puerta.getY(), datos.puerta.getZ()).withStyle(ChatFormatting.GRAY));
-        Evento.sonido(admin.server, net.minecraft.sounds.SoundEvents.END_PORTAL_SPAWN, 0.7F, 0.8F);
+        Evento.sonido(server, net.minecraft.sounds.SoundEvents.END_PORTAL_SPAWN, 0.7F, 0.8F);
     }
 
     static boolean cerrarPuerta(MinecraftServer server) {
@@ -330,6 +405,13 @@ public final class Arena {
 
     // ---------------------------------------------------------------- eventos de Forge
 
+    @SubscribeEvent
+    public static void alCerrar(ServerStoppedEvent e) {
+        chunksPendientes = 0;
+        sinMapa.clear();
+        olvidar();
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void antesDeMorir(LivingDeathEvent e) {
         if (e.getEntity() instanceof ServerPlayer p && participa(p)) Inventarios.impedirAbatido(p);
@@ -383,6 +465,7 @@ public final class Arena {
     /** Huir desconectándose en plena pelea cuenta como morir. */
     static void alSalirEnCombate(ServerPlayer p) {
         protegidos.remove(p.getUUID());
+        sinMapa.remove(p.getUUID());
         Integer hasta = combate.remove(p.getUUID());
         if (hasta == null || p.server.getTickCount() >= hasta || !p.server.isRunning() || !participa(p) || !p.isAlive()) return;
         Inventarios.soltar(p);
@@ -400,6 +483,7 @@ public final class Arena {
             // Por si keepInventory o una tumba han devuelto algo.
             Inventarios.vaciar(p);
             aparecer(p);
+            minimapa(p);
         }
         enviarZona(p);
     }

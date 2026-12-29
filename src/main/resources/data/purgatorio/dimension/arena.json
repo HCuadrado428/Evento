@@ -1,11 +1,18 @@
 {
   "type": "purgatorio:arena",
   "generator": {
-    "type": "minecraft:noise",
-    "settings": "purgatorio:arena",
+    "type": "purgatorio:mapa",
     "biome_source": {
-      "type": "minecraft:fixed",
-      "biome": "purgatorio:purgatorio"
+      "type": "purgatorio:mapa",
+      "biomes": [
+        "purgatorio:bosque",
+        "purgatorio:cementerio",
+        "purgatorio:ceniza",
+        "purgatorio:ciudad",
+        "purgatorio:huesos",
+        "purgatorio:pantano",
+        "purgatorio:purgatorio"
+      ]
     }
   }
 }

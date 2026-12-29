@@ -43,6 +43,10 @@ public final class Comandos {
             }));
         }
 
+        var oleada = literal("oleada");
+        oleada.then(oleada("mezcla", null));
+        for (Mobs.Tipo t : Mobs.Tipo.values()) oleada.then(oleada(t.id, t));
+
         e.getDispatcher().register(literal("purgatorio").requires(s -> s.hasPermission(2))
                 .then(literal("arena").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
@@ -61,6 +65,16 @@ public final class Comandos {
                         })))
                         .then(literal("reponer").executes(c -> decir(c, "purgatorio.comando.reponer", Cofres.reponerTodos(c.getSource().getServer()))))
                         .then(literal("quitar").executes(c -> decir(c, "purgatorio.comando.quitar", Cofres.quitarTodos(c.getSource().getServer())))))
+                .then(literal("preparar").executes(c -> decir(c, "purgatorio.comando.preparar", Arena.preparar(c.getSource().getServer()))))
+                .then(literal("mobs")
+                        .then(oleada)
+                        .then(literal("mantener").then(argument("cantidad", IntegerArgumentType.integer(0, 200)).executes(c -> {
+                            int n = IntegerArgumentType.getInteger(c, "cantidad");
+                            if (n > 0 && Mobs.pacifico(c.getSource().getServer())) return responder(c, false, "mobs.pacifico");
+                            Mobs.mantener(n);
+                            return decir(c, "purgatorio.comando.mobs.mantener", n);
+                        })))
+                        .then(literal("limpiar").executes(c -> decir(c, "purgatorio.comando.mobs.limpiar", Mobs.limpiar(c.getSource().getServer())))))
                 .then(literal("suministro").executes(c -> {
                     BlockPos pos = Cofres.suministro(c.getSource().getServer());
                     return decir(c, "purgatorio.puerta.donde", pos.getX(), pos.getY(), pos.getZ());
@@ -85,11 +99,14 @@ public final class Comandos {
                         decir(c, "purgatorio.comando.revelar", Arena.revelar(c.getSource().getServer(), IntegerArgumentType.getInteger(c, "segundos"))))))
                 .then(literal("puerta")
                         .then(literal("abrir").executes(c -> {
+                            Arena.abrirPuertaCentral(c.getSource().getServer());
+                            return 1;
+                        }).then(literal("aqui").executes(c -> {
                             ServerPlayer p = c.getSource().getPlayerOrException();
                             if (p.level().dimension() != Arena.DIMENSION) return responder(c, false, "puerta");
                             Arena.abrirPuerta(p);
                             return 1;
-                        }))
+                        })))
                         .then(literal("cerrar").executes(c -> responder(c, Arena.cerrarPuerta(c.getSource().getServer()), "puerta.cerrar"))))
                 .then(literal("panel").executes(c -> {
                     Red.enviar(c.getSource().getPlayerOrException(), Evento.datosPanel(c.getSource().getServer(), true));
@@ -118,6 +135,15 @@ public final class Comandos {
         if (bien) c.getSource().sendSuccess(() -> texto, true);
         else c.getSource().sendFailure(texto);
         return bien ? 1 : 0;
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> oleada(String nombre, Mobs.Tipo tipo) {
+        return literal(nombre).then(argument("cantidad", IntegerArgumentType.integer(1, 200)).executes(c -> {
+            MinecraftServer server = c.getSource().getServer();
+            if (Mobs.pacifico(server)) return responder(c, false, "mobs.pacifico");
+            int n = Mobs.oleada(server, tipo, IntegerArgumentType.getInteger(c, "cantidad"));
+            return n == 0 ? responder(c, false, "mobs") : decir(c, "purgatorio.comando.mobs", n);
+        }));
     }
 
     private static int decir(CommandContext<CommandSourceStack> c, String clave, Object... datos) {

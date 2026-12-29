@@ -16,15 +16,30 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio iniciar` / `detener` / `estado` | Control del evento |
 | `/purgatorio rol <jugador> <rango>` | Cambia el rango |
 | `/purgatorio vidas <jugador> <n>` / `revivir <jugador>` | Cambia las vidas o readmite a un eliminado |
+| `/purgatorio preparar` | Centra la zona, registra los cofres del mapa y genera el terreno |
 | `/purgatorio arena` | Te lleva a la arena |
 | `/purgatorio zona centro <tamaño>` | Centra la zona donde estás |
 | `/purgatorio zona cerrar <tamaño> <segundos>` | La cierra poco a poco |
 | `/purgatorio cofres repartir <n>` / `reponer` / `quitar` | Cofres al azar |
 | `/purgatorio cofres herramienta <tipo>` | Cofre para colocar a mano |
 | `/purgatorio cofres botin <tipo>` | Edita lo que puede salir |
+| `/purgatorio mobs oleada <tipo> <n>` | Lanza `zombi`, `esqueleto`, `arana`, `creeper`, `elite` o `mezcla` |
+| `/purgatorio mobs mantener <n>` / `limpiar` | Mantiene ese número cerca de los jugadores (0 = ninguno) o los quita |
 | `/purgatorio suministro` | Cofre legendario anunciado |
 | `/purgatorio revelar <segundos>` | Hace brillar a los que juegan |
-| `/purgatorio puerta abrir` / `cerrar` | Puerta final, delante de ti |
+| `/purgatorio puerta abrir` / `cerrar` | Puerta final en la plaza central. Con `abrir aqui`, delante de ti |
+
+Todo está también en el panel, en «Controles...».
+
+## Mapa
+
+La dimensión `purgatorio:arena` tiene un mapa fijo de 940 x 940 bloques: plaza central, bosque muerto, cementerio, volcán, ciudad caída, campo de huesos y pantano. El diseño está en `mapa/Mapa.java` y `mapa/Obras.java`. Para regenerarlo tras un cambio hay que cerrar el servidor y borrar `dimensions/purgatorio` del mundo.
+
+`worldgen/noise_settings/arena.json` ya no se usa, pero no se puede borrar: los mundos abiertos con la 0.2 lo nombran en su `level.dat` y sin él no arrancan.
+
+## Minimapas
+
+Mientras se juega, el mod los apaga en el cliente y los devuelve al salir. La lista está en `minimapas` del config y se compara con el id de cada mod.
 
 Los tiempos y límites se ajustan en `config/purgatorio-common.toml`.
 

@@ -1,5 +1,6 @@
 package com.hcuadrado428.purgatorio;
 
+import com.hcuadrado428.purgatorio.mapa.Mapa;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -146,13 +147,29 @@ public final class Cofres {
         return s;
     }
 
-    private static void colocar(ServerLevel nivel, BlockPos pos, Tipo tipo) {
-        Direction lado = Direction.Plane.HORIZONTAL.getRandomDirection(nivel.getRandom());
+    private static void ponerBloque(ServerLevel nivel, BlockPos pos, Tipo tipo) {
+        // Mirando a un lado libre, para que se pueda abrir de frente.
+        Direction lado = Direction.Plane.HORIZONTAL.stream().filter(d -> nivel.getBlockState(pos.relative(d)).isAir()).findFirst().orElse(Direction.NORTH);
         nivel.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, lado));
         if (nivel.getBlockEntity(pos) instanceof ChestBlockEntity c) c.setCustomName(tipo.nombre());
+    }
+
+    private static void colocar(ServerLevel nivel, BlockPos pos, Tipo tipo) {
+        ponerBloque(nivel, pos, tipo);
         DatosEvento datos = DatosEvento.de(nivel.getServer());
         datos.cofres.put(pos.immutable(), new Cofre(tipo, 0));
         datos.setDirty();
+    }
+
+    /** Los cofres del diseño del mapa. El bloque se coloca solo cuando alguien se acerca. */
+    static int registrarMapa(MinecraftServer server) {
+        DatosEvento datos = DatosEvento.de(server);
+        int n = 0;
+        for (Map.Entry<BlockPos, Tipo> x : Mapa.cofres().entrySet()) {
+            if (datos.cofres.putIfAbsent(x.getKey(), new Cofre(x.getValue(), 0)) == null) n++;
+        }
+        datos.setDirty();
+        return n;
     }
 
     static void repartir(int cantidad) {
@@ -218,6 +235,7 @@ public final class Cofres {
             int d = Config.DISTANCIA_REPOSICION.get();
             // La primera vez se llena aunque haya alguien al lado.
             if (cofre.proxima > 0 && d > 0 && nivel.players().stream().anyMatch(p -> Arena.participa(p) && p.blockPosition().closerThan(pos, d))) continue;
+            if (cofre.proxima == 0 && nivel.getBlockState(pos).canBeReplaced()) ponerBloque(nivel, pos, cofre.tipo);
             if (nivel.getBlockEntity(pos) instanceof ChestBlockEntity c) {
                 llenar(c, botin(datos, cofre.tipo), cofre.tipo, nivel.getRandom());
                 cofre.proxima = ahora + Config.REPOSICION.get() * 20L;

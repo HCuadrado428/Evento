@@ -2,6 +2,8 @@ package com.hcuadrado428.purgatorio;
 
 import net.minecraftforge.common.ForgeConfigSpec;
 
+import java.util.List;
+
 public final class Config {
     public static final ForgeConfigSpec SPEC;
     public static final ForgeConfigSpec.IntValue VIDAS_JUGADOR;
@@ -17,6 +19,8 @@ public final class Config {
     public static final ForgeConfigSpec.IntValue VIDAS_PUERTA;
     public static final ForgeConfigSpec.BooleanValue PUERTA_NINOS;
 
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> MINIMAPAS;
+
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
         VIDAS_JUGADOR = b.comment("Vidas del rango Jugador").defineInRange("vidasJugador", 5, 1, 10);
@@ -30,6 +34,9 @@ public final class Config {
         DISTANCIA_REPOSICION = b.comment("Un cofre no se repone con un jugador a menos de estos bloques").defineInRange("distanciaReposicion", 12, 0, 64);
         VIDAS_PUERTA = b.comment("Vidas exactas que hay que tener para cruzar la puerta (0 = da igual)").defineInRange("vidasPuerta", 1, 0, 10);
         PUERTA_NINOS = b.comment("Si los Niños pueden cruzar la puerta").define("puertaNinos", false);
+        MINIMAPAS = b.comment("Mods de mapas que se apagan en el cliente mientras se juega: basta con que su id contenga una de estas palabras")
+                .defineList("minimapas", List.of("minimap", "worldmap", "world_map", "journeymap", "voxelmap", "ftbchunks", "mapatlases", "map_atlases",
+                        "antiqueatlas", "antique_atlas", "mapfrontiers", "justmap", "atlasmap"), x -> x instanceof String s && !s.isBlank());
         SPEC = b.build();
     }
 

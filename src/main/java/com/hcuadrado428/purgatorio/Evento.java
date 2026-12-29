@@ -243,6 +243,7 @@ public final class Evento {
 
         Arena.alTick(server);
         Cofres.alTick(server);
+        Mobs.alTick(server);
 
         if (!expulsiones.isEmpty()) {
             for (Map.Entry<UUID, Integer> x : new ArrayList<>(expulsiones.entrySet())) {
