@@ -267,9 +267,9 @@ public final class Cofres {
         ServerLevel nivel = Arena.nivel(server);
         BlockPos pos = Arena.sitioAleatorio(nivel, 40);
         colocar(nivel, pos);
-        // Mismo botín que los demás, pero más cantidad y con arma segura.
+        // Mismo botín que los demás, pero más cantidad: con la munición escasa, es lo que merece una pelea.
         if (nivel.getBlockEntity(pos) instanceof ChestBlockEntity c) {
-            llenar(c, botin(DatosEvento.de(server)), 7, 1, nivel.getRandom());
+            llenarSuministro(c, botin(DatosEvento.de(server)), nivel.getRandom());
             DatosEvento.de(server).cofres.get(pos).proxima = server.overworld().getGameTime() + Config.REPOSICION.get() * 20L;
         }
         LightningBolt rayo = EntityType.LIGHTNING_BOLT.create(nivel);
@@ -315,7 +315,7 @@ public final class Cofres {
             }
             if (cofre.proxima == 0 && nivel.getBlockState(pos).canBeReplaced()) ponerBloque(nivel, pos);
             if (nivel.getBlockEntity(pos) instanceof ChestBlockEntity c) {
-                llenar(c, botin(datos), nivel.getRandom().nextIntBetweenInclusive(3, 5), Config.ARMA_COFRE.get(), nivel.getRandom());
+                llenar(c, botin(datos), nivel.getRandom());
                 cofre.proxima = ahora + Config.REPOSICION.get() * 20L;
             } else {
                 it.remove();
@@ -332,20 +332,41 @@ public final class Cofres {
         porRepartir--;
     }
 
-    private static void llenar(ChestBlockEntity c, List<ItemStack> opciones, int cuantos, double probArma, RandomSource r) {
+    /** Lo normal de un cofre: pocas armas, a medio cargar, y munición contada. */
+    private static void llenar(ChestBlockEntity c, List<ItemStack> opciones, RandomSource r) {
         c.clearContent();
-        List<ItemStack> armas = opciones.stream().filter(Armas::esArma).toList(), resto = opciones.stream().filter(s -> !Armas.esArma(s)).toList();
-        // El arma va aparte, con su propia probabilidad, y siempre con munición de repuesto.
-        if (!armas.isEmpty() && r.nextDouble() < probArma) {
-            ItemStack arma = sacar(armas, r);
+        if (r.nextDouble() < Config.ARMA_COFRE.get()) {
+            ItemStack arma = sacar(opciones.stream().filter(Armas::esArma).toList(), r);
+            Armas.vaciarAMedias(arma, r);
             meter(c, arma, r);
-            meter(c, Armas.repuesto(arma), r);
         }
-        for (int i = 0; i < cuantos; i++) {
-            ItemStack s = sacar(resto, r);
-            if (s.getCount() > 1) s.setCount(r.nextIntBetweenInclusive((s.getCount() + 1) / 2, s.getCount()));
-            meter(c, s, r);
+        if (r.nextDouble() < Config.MUNICION_COFRE.get()) {
+            ItemStack balas = sacar(opciones.stream().filter(Armas::esMunicion).toList(), r);
+            if (!balas.isEmpty()) balas.setCount(Math.max(1, (int) Math.round(balas.getCount() * Config.MUNICION_CANTIDAD.get())));
+            meter(c, algunos(balas, r), r);
         }
+        enseres(c, opciones, r.nextIntBetweenInclusive(3, 5), r);
+    }
+
+    /** El del suministro: arma segura, cargada del todo, con repuesto y otro montón entero de munición. */
+    private static void llenarSuministro(ChestBlockEntity c, List<ItemStack> opciones, RandomSource r) {
+        c.clearContent();
+        ItemStack arma = sacar(opciones.stream().filter(Armas::esArma).toList(), r);
+        meter(c, arma, r);
+        meter(c, Armas.repuesto(arma), r);
+        meter(c, sacar(opciones.stream().filter(Armas::esMunicion).toList(), r), r);
+        enseres(c, opciones, 7, r);
+    }
+
+    private static void enseres(ChestBlockEntity c, List<ItemStack> opciones, int cuantos, RandomSource r) {
+        List<ItemStack> resto = opciones.stream().filter(s -> !Armas.esArma(s) && !Armas.esMunicion(s)).toList();
+        for (int i = 0; i < cuantos; i++) meter(c, algunos(sacar(resto, r), r), r);
+    }
+
+    /** Entre la mitad y todos los que hay. */
+    private static ItemStack algunos(ItemStack s, RandomSource r) {
+        if (s.getCount() > 1) s.setCount(r.nextIntBetweenInclusive((s.getCount() + 1) / 2, s.getCount()));
+        return s;
     }
 
     private static void meter(ChestBlockEntity c, ItemStack s, RandomSource r) {

@@ -26,7 +26,7 @@ public final class Config {
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> FACTORES_ARMAS;
     public static final ForgeConfigSpec.DoubleValue DANO_ARMAS;
     public static final ForgeConfigSpec.DoubleValue CABEZA_MAXIMO;
-    public static final ForgeConfigSpec.DoubleValue ARMA_COFRE;
+    public static final ForgeConfigSpec.DoubleValue ARMA_COFRE, MUNICION_COFRE, MUNICION_CANTIDAD;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -52,7 +52,10 @@ public final class Config {
         CABEZA_MAXIMO = b.comment("Multiplicador máximo de un disparo a la cabeza").defineInRange("cabezaMaximo", 1.6, 1, 10);
         FACTORES_ARMAS = b.comment("Parte del daño original que conserva cada arma. * es para las que no están en la lista")
                 .defineList("factoresArmas", List.of("tacz:glock_17=0.50", "tacz:m9a4=0.45", "tacz:m1911=0.38", "tacz:db_short=0.34", "tacz:uzi=0.27", "tacz:hk_mp5a5=0.27", "tacz:ump45=0.24", "tacz:m870=0.25", "tacz:sks_tactical=0.35", "tacz:kar98=0.46", "tacz:ak47=0.29", "tacz:m4a1=0.30", "tacz:scar_l=0.33", "tacz:m700=0.54", "*=0.30"), x -> x instanceof String s && s.contains("="));
-        ARMA_COFRE = b.comment("Probabilidad de que un cofre traiga un arma de fuego").defineInRange("armaCofre", 0.35, 0, 1);
+        // Se llamaba armaCofre: con otro nombre, los servidores que ya tenían el archivo estrenan el valor nuevo.
+        ARMA_COFRE = b.comment("Probabilidad de que un cofre traiga un arma de fuego. Sale con el cargador a medias y sin repuesto").defineInRange("probabilidadArma", 0.12, 0, 1);
+        MUNICION_COFRE = b.comment("Probabilidad de que un cofre traiga munición suelta").defineInRange("probabilidadMunicion", 0.25, 0, 1);
+        MUNICION_CANTIDAD = b.comment("Cuánta munición trae cada montón respecto a la que se ve en /purgatorio cofres botin (1 = toda)").defineInRange("cantidadMunicion", 0.35, 0.05, 1);
         SPEC = b.build();
     }
 

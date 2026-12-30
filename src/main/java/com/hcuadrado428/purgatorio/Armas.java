@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
@@ -59,6 +60,17 @@ public final class Armas {
 
     static boolean esArma(ItemStack s) {
         return ARMA.equals(ForgeRegistries.ITEMS.getKey(s.getItem()));
+    }
+
+    static boolean esMunicion(ItemStack s) {
+        return MUNICION.equals(ForgeRegistries.ITEMS.getKey(s.getItem()));
+    }
+
+    /** Deja el cargador entre un tercio y dos tercios, con una bala como mínimo. */
+    static void vaciarAMedias(ItemStack arma, RandomSource r) {
+        CompoundTag t = arma.getTag();
+        if (t == null || !t.contains("GunCurrentAmmoCount")) return;
+        t.putInt("GunCurrentAmmoCount", Math.max(1, (int) Math.round(t.getInt("GunCurrentAmmoCount") * (0.33 + r.nextDouble() * 0.33))));
     }
 
     /** Armas cargadas y munición suelta que puede salir en los cofres. */

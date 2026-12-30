@@ -46,7 +46,7 @@ La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques: 12 b
 
 ## Armas de fuego
 
-Si está TaCZ, los cofres traen 14 de sus armas y siete calibres. Contra jugadores, cada arma conserva solo la parte de daño indicada en `factoresArmas`; `danoArmas` las sube o baja todas a la vez. El texto del arma sigue mostrando el daño original. En el evento no se pueden usar sus mesas de fabricación.
+Si está TaCZ, los cofres traen 14 de sus armas y siete calibres. Las armas son raras (`probabilidadArma`, 12 % de los cofres), salen a medio cargar y sin repuesto; la munición suelta va aparte (`probabilidadMunicion`, 25 %, y `cantidadMunicion`). El suministro sí trae un arma llena, repuesto y otro montón. Contra jugadores, cada arma conserva solo la parte de daño indicada en `factoresArmas`; `danoArmas` las sube o baja todas a la vez. El texto del arma sigue mostrando el daño original. En el evento no se pueden usar sus mesas de fabricación.
 
 ## Minimapas
 
