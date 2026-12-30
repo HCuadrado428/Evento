@@ -74,7 +74,6 @@ public final class Evento {
         });
         // Todos empiezan con cofres recién llenos, aunque alguien los haya abierto antes de visita.
         Cofres.reponerTodos(server);
-        Desafios.olvidar();
         datos.setDirty();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             ficha(server, p.getGameProfile());
@@ -305,7 +304,6 @@ public final class Evento {
 
         tickGracia(server);
         Arena.alTick(server);
-        Desafios.alTick(server);
         Cofres.alTick(server);
         Mobs.alTick(server);
 
@@ -344,7 +342,6 @@ public final class Evento {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         if (muertesPendientes.remove(p) && p.isDeadOrDying()) contarMuerte(p);
         else Arena.alSalirEnCombate(p);
-        Desafios.alSalir(p);
         if (barraGracia != null) barraGracia.removePlayer(p);
         ServerBossEvent barra = barras.remove(p.getUUID());
         if (barra != null) barra.removeAllPlayers();

@@ -253,7 +253,7 @@ final class Obras {
     }
 
     /** Costillar tumbado a lo largo de Z: cada costilla sale de la columna, baja en arco y se cierra al llegar al suelo. */
-    private static void costillas(Lienzo l, int cx, int y, int cz, int pares, double alto, double ancho, double grosor) {
+    static void costillas(Lienzo l, int cx, int y, int cz, int pares, double alto, double ancho, double grosor) {
         double largo = pares * 2;
         l.linea(cx + 0.5, y + alto + 0.5, cz - largo, cx + 0.5, y + alto + 0.5, cz + largo, grosor, grosor, Blocks.BONE_BLOCK);
         for (int i = 0; i < pares; i++) {

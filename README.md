@@ -15,8 +15,6 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio panel` | Rangos, vidas e inicio o fin del evento |
 | `/purgatorio iniciar` / `detener` / `estado` | Control del evento |
 | `/purgatorio gracia <minutos>` | Alarga o acorta la tregua sin PvP del principio (30 minutos, `gracia` en la configuración); 0 la termina |
-| `/purgatorio desafios` | Lista la regla de cada bioma y si está activa |
-| `/purgatorio desafios <lugar\|todos> <si\|no>` | Activa o apaga esa regla |
 | `/purgatorio rol <jugador> <rango>` | Cambia el rango |
 | `/purgatorio vidas <jugador> <n>` / `revivir <jugador>` | Cambia las vidas o readmite a un eliminado |
 | `/purgatorio preparar` | Centra la zona, registra los cofres del mapa y genera el terreno |
@@ -39,7 +37,7 @@ Todo está también en el panel, en «Controles...».
 
 ## Mapa
 
-La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques con 12 biomas alrededor de una plaza, una caverna bajo cada uno y túneles que las unen. El terreno está en `mapa/Mapa.java`, las cuevas en `mapa/Cuevas.java`, lo que crece en `mapa/Flora.java` y los edificios en `mapa/Obras.java`. Al cambiar el diseño hay que subir `Mapa.VERSION`: los mundos con otra versión apartan la arena vieja en `dimensions/purgatorio/arena_antigua_N` y generan la nueva.
+La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques con 12 biomas alrededor de una plaza, una caverna bajo cada uno y túneles que las unen. El terreno está en `mapa/Mapa.java`, las cuevas en `mapa/Cuevas.java`, lo que crece en `mapa/Flora.java`, las coberturas y formas de combate de cada zona en `mapa/Frentes.java` y los edificios en `mapa/Obras.java`. Al cambiar el diseño hay que subir `Mapa.VERSION`: los mundos con otra versión apartan la arena vieja en `dimensions/purgatorio/arena_antigua_N` y generan la nueva.
 
 `worldgen/noise_settings/arena.json` ya no se usa, pero no se puede borrar: los mundos abiertos con la 0.2 lo nombran en su `level.dat` y sin él no arrancan.
 

@@ -20,7 +20,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class Red {
-    private static final String VERSION = "3";
+    private static final String VERSION = "4";
     private static final SimpleChannel CANAL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Purgatorio.ID, "principal"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -70,17 +70,6 @@ public final class Red {
         }
     }
 
-    /** Cerrar o abrir la niebla del bosque. */
-    public record Niebla(boolean cerrada) {
-        void escribir(FriendlyByteBuf b) {
-            b.writeBoolean(cerrada);
-        }
-
-        static Niebla leer(FriendlyByteBuf b) {
-            return new Niebla(b.readBoolean());
-        }
-    }
-
     public enum Tipo { MIRAR, CERRAR, INICIAR, DETENER, ROL, VIDAS }
 
     public record Accion(Tipo tipo, UUID id, int valor) {
@@ -106,7 +95,6 @@ public final class Red {
         CANAL.registerMessage(0, Hud.class, Hud::escribir, Hud::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
         CANAL.registerMessage(1, Panel.class, Panel::escribir, Panel::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
         CANAL.registerMessage(3, Minimapa.class, Minimapa::escribir, Minimapa::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
-        CANAL.registerMessage(4, Niebla.class, Niebla::escribir, Niebla::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
         CANAL.registerMessage(2, Accion.class, Accion::escribir, Accion::leer, (m, c) -> {
             ServerPlayer emisor = c.get().getSender();
             c.get().enqueueWork(() -> atender(emisor, m));

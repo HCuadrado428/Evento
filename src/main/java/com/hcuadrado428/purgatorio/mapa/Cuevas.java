@@ -40,7 +40,8 @@ final class Cuevas {
         }
 
         int suelo(double px, double pz, double d) {
-            return (int) Math.round(y + 9 * d * d * d * d + Mapa.ruido(px + 700, pz, 19) * 3.2);
+            // Casi plano: el desnivel lo pone la forma propia de cada caverna, no el azar.
+            return (int) Math.round(y + 7 * Math.pow(d, 6) + Mapa.ruido(px + 700, pz, 24) * 0.9 + Frentes.relieveCueva(zona, px - x, pz - z, d, radio));
         }
 
         int techo(double px, double pz, double d) {
@@ -49,8 +50,8 @@ final class Cuevas {
 
         Block liquido() {
             return switch (zona) {
-                case BOSQUE, PANTANO, HONGOS -> Blocks.WATER;
-                case CENIZA, CARMESI -> Blocks.LAVA;
+                case BOSQUE, PANTANO -> Blocks.WATER;
+                case CENIZA -> Blocks.LAVA;
                 default -> null;
             };
         }
@@ -65,6 +66,8 @@ final class Cuevas {
         final List<Caverna> cavernas = new ArrayList<>();
         final List<Nodo> salas = new ArrayList<>();
         final List<Bola> bocas = new ArrayList<>();
+        /** Columnas de los túneles que llevan farol, y si es de los que indican la salida. */
+        final Map<Long, Boolean> luces = new HashMap<>();
         final List<Boca> entradas = new ArrayList<>();
         final Map<Long, List<Bola>> porChunk = new HashMap<>();
     }
@@ -144,7 +147,7 @@ final class Cuevas {
     }
 
     private static void unir(Red red, List<Nodo> nodos, int a, int b, Set<Long> hechas, Random r) {
-        if (hechas.add((long) Math.min(a, b) << 32 | Math.max(a, b))) tunel(red, borde(nodos.get(a), nodos.get(b)), borde(nodos.get(b), nodos.get(a)), 3.3, false, r);
+        if (hechas.add((long) Math.min(a, b) << 32 | Math.max(a, b))) tunel(red, borde(nodos.get(a), nodos.get(b)), borde(nodos.get(b), nodos.get(a)), 3.9, false, r);
     }
 
     /** En las cavernas el túnel llega hasta la orilla, por encima del lago. */
@@ -170,6 +173,8 @@ final class Cuevas {
                 abierta = y + ancho > h - 7 && (h > Mapa.AGUA + 1 || Mapa.zona(px, pz) != Zona.PANTANO) && Mapa.camino(px, pz) > 7;
             }
             bola(red, x, y, z, ancho, Math.max(2.7, ancho * 0.95), abierta);
+            // Luz cada pocos pasos. Las naranjas solo están en los túneles que suben a la calle.
+            if (i % 11 == 5) red.luces.put(clave((int) Math.floor(x), (int) Math.floor(z)), boca);
         }
     }
 
@@ -231,7 +236,7 @@ final class Cuevas {
         }
         if (hasta == null) return false;
         // Empieza a ras de suelo, no como un pozo.
-        tunel(red, new double[]{x, h + (sima ? 2 : 5.2), z}, hasta, 3.3, true, r);
+        tunel(red, new double[]{x, h + (sima ? 2 : 5.2), z}, hasta, 3.7, true, r);
         red.entradas.add(new Boca(q, x, z, (hasta[0] - x) / cerca, (hasta[2] - z) / cerca));
         return true;
     }
@@ -283,11 +288,11 @@ final class Cuevas {
 
     /** Un punto seco y despejado de la caverna. */
     static BlockPos orilla(Caverna c) {
-        for (int k = 0; k < 200; k++) {
+        for (int k = 0; k < 260; k++) {
             double a = k * 2.4, n = 8 + k * 0.17;
             int x = c.x + (int) Math.round(Math.cos(a) * n), z = c.z + (int) Math.round(Math.sin(a) * n);
             int y = c.suelo(x, z, c.d(x, z));
-            boolean llano = y >= c.y;
+            boolean llano = y >= c.y && (c.zona != Zona.HUESOS || Math.abs(x - c.x) > 14) && (c.zona != Zona.CIUDAD || Math.min(Math.abs(x - c.x), Math.abs(z - c.z)) > 5);
             for (int i = -3; i <= 3 && llano; i++) for (int j = -3; j <= 3 && llano; j++) if (Math.abs(c.suelo(x + i, z + j, c.d(x + i, z + j)) - y) > 1) llano = false;
             if (llano) return new BlockPos(x, y + 1, z);
         }
@@ -357,17 +362,25 @@ final class Cuevas {
                 int t = y;
                 while (t <= h && m[indice(x, t, z)]) t++;
                 // A cielo abierto se queda como la superficie.
-                if (t <= h && y < h - 5) columna(l, q, x, z, y - 1, t);
+                if (t <= h && y < h - 5) {
+                    columna(l, q, x, z, y - 1, t);
+                    Boolean salida = Unica.RED.luces.get(clave(x, z));
+                    if (salida != null && t - y < 12 && t - y > 3) {
+                        l.pon(x, t, z, Blocks.POLISHED_DEEPSLATE);
+                        l.pon(x, t - 1, z, salida ? FAROL_SALIDA : FAROL);
+                    }
+                }
                 y = t;
             }
         }
         for (Caverna c : Unica.RED.cavernas) {
             if (!l.toca(c.x, c.z, (int) (c.radio * 1.7) + 9)) continue;
             if (c.liquido() != null) lago(l, c, m);
-            adornos(l, c);
+            Frentes.cueva(l, c);
         }
     }
 
+    private static final BlockState FAROL_SALIDA = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
     private static final BlockState FAROL = Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
 
     /** Suelo {@code s} y techo {@code t} macizos, con aire entre medias. */
@@ -388,7 +401,6 @@ final class Cuevas {
             case CEMENTERIO -> {
                 l.pon(x, s, z, mancha > 0.35 ? Blocks.SOUL_SAND : mancha < -0.4 ? Blocks.DEEPSLATE : Blocks.SOUL_SOIL);
                 if (a < 0.006) l.pon(x, s + 1, z, Blocks.SKELETON_SKULL);
-                else if (a < 0.02) l.pon(x, s + 1, z, Blocks.BONE_BLOCK);
                 if (b < 0.02) l.pon(x, t - 1, z, Blocks.COBWEB);
                 luzColgada(l, x, t, z, b, cabe);
             }
@@ -415,9 +427,9 @@ final class Cuevas {
                 }
             }
             case ABISMO -> {
-                l.pon(x, s, z, mancha > -0.35 ? Blocks.SCULK : Blocks.COBBLED_DEEPSLATE);
+                l.pon(x, s, z, mancha > 0.35 ? Blocks.SCULK : Blocks.TUFF);
                 if (a < 0.008) l.pon(x, s, z, Blocks.SCULK_CATALYST);
-                if (b < 0.5) l.pon(x, t, z, Blocks.SCULK);
+                if (mancha > 0) l.pon(x, t, z, Blocks.SCULK);
                 luzColgada(l, x, t, z, b, cabe);
             }
             case HIELO -> {
@@ -485,7 +497,7 @@ final class Cuevas {
         int alto = t - s - 1;
         if (alto < 5) return;
         if (b < prob) punta(l, x, t, z, Direction.DOWN, 1 + (int) (Mapa.azar(x, 4, z) * Math.min(6, alto - 4)));
-        else if (a < prob * 0.8) punta(l, x, s, z, Direction.UP, 1 + (int) (Mapa.azar(x, 5, z) * 3));
+        else if (a < prob * 0.25) punta(l, x, s, z, Direction.UP, 1 + (int) (Mapa.azar(x, 5, z) * 3));
     }
 
     private static void punta(Lienzo l, int x, int y, int z, Direction d, int n) {
@@ -512,21 +524,6 @@ final class Cuevas {
             for (int y = s + 1; y < c.y; y++) l.pon(x, y, z, c.liquido());
             // Lo que se plantó en la orilla no puede quedar flotando sobre el agua.
             l.pon(x, c.y, z, Lienzo.AIRE);
-        }
-    }
-
-    /** Setas, cristales, columnas... grandes, dentro de cada caverna. */
-    private static void adornos(Lienzo l, Caverna c) {
-        BlockPos claro = orilla(c);
-        int celda = 11;
-        for (int i = -10; i <= 10; i++) for (int j = -10; j <= 10; j++) {
-            Random r = Lienzo.azar(c.x + i, c.z + j, 61);
-            int x = c.x + i * celda + r.nextInt(8) - 4, z = c.z + j * celda + r.nextInt(8) - 4;
-            double d = c.d(x, z);
-            if (d > 0.78 || r.nextInt(5) < 2 || Math.hypot(x - claro.getX(), z - claro.getZ()) < 9 || !l.toca(x, z, 9)) continue;
-            int s = c.suelo(x, z, d), t = Math.min(c.techo(x, z, d), Mapa.altura(x, z) - 8), alto = t - s - 1;
-            if (alto < 9 || s < c.y - 2) continue;
-            Flora.deCueva(l, c.zona, x, s, z, t, r);
         }
     }
 }

@@ -5,18 +5,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /** Estado del evento. Se guarda con el mundo, así que sobrevive a un reinicio del servidor. */
@@ -46,8 +43,6 @@ public class DatosEvento extends SavedData {
     public List<ItemStack> botin;
     /** Diseño del mapa al que corresponden los cofres, la zona y la puerta. */
     public int mapa = Mapa.VERSION;
-    /** Biomas con la regla apagada. */
-    public final Set<String> sinDesafio = new HashSet<>();
     public double zonaX, zonaZ, zonaTam = Mapa.LADO, zonaObjetivo = Mapa.LADO;
     public long zonaMs;
     /** Base central de la puerta, o null si está cerrada. */
@@ -90,7 +85,6 @@ public class DatosEvento extends SavedData {
             d.botin.removeIf(ItemStack::isEmpty);
         }
         d.mapa = tag.getInt("mapa");
-        for (Tag t : tag.getList("sinDesafio", Tag.TAG_STRING)) d.sinDesafio.add(t.getAsString());
         if (tag.contains("zonaTam")) {
             d.zonaX = tag.getDouble("zonaX");
             d.zonaZ = tag.getDouble("zonaZ");
@@ -135,9 +129,6 @@ public class DatosEvento extends SavedData {
             tag.put("botin", l);
         }
         tag.putInt("mapa", mapa);
-        ListTag apagados = new ListTag();
-        for (String s : sinDesafio) apagados.add(StringTag.valueOf(s));
-        tag.put("sinDesafio", apagados);
         tag.putDouble("zonaX", zonaX);
         tag.putDouble("zonaZ", zonaZ);
         tag.putDouble("zonaTam", zonaTam);
