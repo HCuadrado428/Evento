@@ -5,13 +5,23 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,8 +29,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Estado del evento. Se guarda con el mundo, así que sobrevive a un reinicio del servidor. */
+/**
+ * Estado del evento. Se guarda con el mundo, así que sobrevive a un reinicio del servidor. Todo lo que tenga que seguir
+ * igual al volver a abrir va aquí, no en variables estáticas: una partida dura varios días.
+ */
 public class DatosEvento extends SavedData {
+    private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
+    private static final String NOMBRE = "purgatorio";
+
     public static class Ficha {
         public String nombre;
         public Rol rol;
@@ -29,6 +45,10 @@ public class DatosEvento extends SavedData {
         public boolean salvado;
         /** Lo que llevaba antes de entrar en la arena, o null si no está dentro. */
         public CompoundTag guardado;
+        /** La última vez que se le vio ya estaba fuera de la zona o en una cueva hundida: al volver no se le mueve. */
+        public boolean fuera;
+        /** Al volver hay que buscarle sitio, porque el mapa ha cambiado, o vaciarlo, porque la partida es otra. */
+        public boolean recolocar, deCero;
 
         Ficha(String nombre, Rol rol, int vidas) {
             this.nombre = nombre;
@@ -65,6 +85,10 @@ public class DatosEvento extends SavedData {
     public long zonaMs;
     /** Las puertas verdes de las backrooms, una por cuadrante. Las que no estén puestas, null. */
     public final BlockPos[] salidas = new BlockPos[4];
+    /** Segundos que lleva en las backrooms quien está dentro, conectado o no. */
+    public final Map<UUID, Integer> abajo = new HashMap<>();
+    /** Trozos de mapa que quedan por generar de {@code /purgatorio preparar}, y mobs que un admin quiere mantener. */
+    public int chunksPendientes, mantener;
     /** Premios gordos que ya han salido en esta partida en los cofres de las backrooms. */
     public int gordos;
     /** Base central de la puerta, o null si está cerrada. */
@@ -72,8 +96,88 @@ public class DatosEvento extends SavedData {
     public Direction.Axis puertaEje = Direction.Axis.X;
 
     public static DatosEvento de(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(DatosEvento::cargar, DatosEvento::new, "purgatorio");
+        return server.overworld().getDataStorage().computeIfAbsent(DatosEvento::cargar, DatosEvento::new, NOMBRE);
     }
+
+    /** Lo escribe ya, sin esperar al guardado de cada cinco minutos: si el servidor se cae, no se pierde. */
+    static void escribir(MinecraftServer server) {
+        de(server).setDirty();
+        server.overworld().getDataStorage().save();
+    }
+
+    // ---------------------------------------------------------------- el archivo
+
+    /**
+     * Vanilla escribe encima del archivo que ya hay: si el servidor muere en ese momento queda a medias y se pierde el evento.
+     * Aquí se escribe aparte y se cambia de golpe, y se conserva el anterior.
+     */
+    @Override
+    public void save(File archivo) {
+        if (!isDirty()) return;
+        CompoundTag t = new CompoundTag();
+        t.put("data", save(new CompoundTag()));
+        NbtUtils.addCurrentDataVersion(t);
+        Path bueno = archivo.toPath(), nuevo = bueno.resolveSibling(NOMBRE + ".dat_nuevo");
+        try {
+            NbtIo.writeCompressed(t, nuevo.toFile());
+            try (FileChannel c = FileChannel.open(nuevo, StandardOpenOption.WRITE)) {
+                c.force(true);
+            }
+            if (Files.exists(bueno)) Files.copy(bueno, copia(bueno), StandardCopyOption.REPLACE_EXISTING);
+            cambiar(nuevo, bueno);
+            setDirty(false);
+        } catch (IOException x) {
+            LOG.error("Purgatorio: no se ha podido guardar el evento en {}. Se volverá a intentar", bueno, x);
+        }
+    }
+
+    /** En Windows un antivirus puede tenerlo cogido un momento: se insiste un poco. */
+    private static void cambiar(Path nuevo, Path bueno) throws IOException {
+        for (int k = 0; ; k++) {
+            try {
+                Files.move(nuevo, bueno, StandardCopyOption.REPLACE_EXISTING);
+                return;
+            } catch (IOException x) {
+                if (k == 9) throw x;
+                java.util.concurrent.locks.LockSupport.parkNanos(20_000_000L);
+            }
+        }
+    }
+
+    private static Path copia(Path bueno) {
+        return bueno.resolveSibling(NOMBRE + ".dat_copia");
+    }
+
+    private static boolean seLee(Path p) {
+        try {
+            CompoundTag t = NbtIo.readCompressed(p.toFile());
+            if (!t.contains("data", Tag.TAG_COMPOUND)) return false;
+            cargar(t.getCompound("data"));
+            return true;
+        } catch (IOException | RuntimeException x) {
+            LOG.error("Purgatorio: {} no se puede leer", p, x);
+            return false;
+        }
+    }
+
+    /** Antes de abrir el mundo: con el archivo roto, vanilla empezaría un evento vacío sin avisar. */
+    static void revisar(Path datos) {
+        Path bueno = datos.resolve(NOMBRE + ".dat"), copia = copia(bueno);
+        if (!Files.exists(bueno) || seLee(bueno)) return;
+        try {
+            Files.copy(bueno, bueno.resolveSibling(NOMBRE + ".dat_roto"), StandardCopyOption.REPLACE_EXISTING);
+            if (!Files.exists(copia) || !seLee(copia)) {
+                LOG.error("Purgatorio: tampoco hay una copia que sirva. El evento empieza de cero");
+                return;
+            }
+            Files.copy(copia, bueno, StandardCopyOption.REPLACE_EXISTING);
+            LOG.warn("Purgatorio: el archivo del evento estaba roto. Se ha recuperado la copia anterior");
+        } catch (IOException x) {
+            LOG.error("Purgatorio: no se ha podido recuperar la copia del evento", x);
+        }
+    }
+
+    // ---------------------------------------------------------------- lo que contiene
 
     public boolean eliminado(UUID id) {
         Ficha f = fichas.get(id);
@@ -95,6 +199,10 @@ public class DatosEvento extends SavedData {
             Ficha f = new Ficha(c.getString("nombre"), Rol.porId(c.getString("rol")), c.getInt("vidas"));
             f.salvado = c.getBoolean("salvado");
             if (c.contains("guardado")) f.guardado = c.getCompound("guardado");
+            f.fuera = c.getBoolean("fuera");
+            f.recolocar = c.getBoolean("recolocar");
+            f.deCero = c.getBoolean("deCero");
+            if (c.contains("abajo")) d.abajo.put(c.getUUID("id"), c.getInt("abajo"));
             d.fichas.put(c.getUUID("id"), f);
         }
         for (Tag t : tag.getList("cofres", Tag.TAG_COMPOUND)) {
@@ -133,6 +241,8 @@ public class DatosEvento extends SavedData {
         }
         for (int i = 0; i < d.salidas.length; i++) if (tag.contains("salida" + i)) d.salidas[i] = BlockPos.of(tag.getLong("salida" + i));
         d.gordos = tag.getInt("gordos");
+        d.chunksPendientes = tag.getInt("chunksPendientes");
+        d.mantener = tag.getInt("mantener");
         if (tag.contains("puerta")) {
             d.puerta = BlockPos.of(tag.getLong("puerta"));
             d.puertaEje = tag.getBoolean("puertaEjeZ") ? Direction.Axis.Z : Direction.Axis.X;
@@ -153,6 +263,10 @@ public class DatosEvento extends SavedData {
             c.putInt("vidas", f.vidas);
             c.putBoolean("salvado", f.salvado);
             if (f.guardado != null) c.put("guardado", f.guardado);
+            if (f.fuera) c.putBoolean("fuera", true);
+            if (f.recolocar) c.putBoolean("recolocar", true);
+            if (f.deCero) c.putBoolean("deCero", true);
+            if (abajo.containsKey(id)) c.putInt("abajo", abajo.get(id));
             lista.add(c);
         });
         tag.put("fichas", lista);
@@ -180,6 +294,8 @@ public class DatosEvento extends SavedData {
         tag.putInt("mapa", mapa);
         for (int i = 0; i < salidas.length; i++) if (salidas[i] != null) tag.putLong("salida" + i, salidas[i].asLong());
         tag.putInt("gordos", gordos);
+        tag.putInt("chunksPendientes", chunksPendientes);
+        tag.putInt("mantener", mantener);
         tag.putInt("cuevas", cuevas);
         if (caliente != null) tag.putString("caliente", caliente);
         tag.putInt("calienteTicks", calienteTicks);

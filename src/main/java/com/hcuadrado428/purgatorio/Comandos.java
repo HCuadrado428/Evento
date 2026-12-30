@@ -93,7 +93,7 @@ public final class Comandos {
                         .then(literal("mantener").then(argument("cantidad", IntegerArgumentType.integer(0, 200)).executes(c -> {
                             int n = IntegerArgumentType.getInteger(c, "cantidad");
                             if (n > 0 && Mobs.pacifico(c.getSource().getServer())) return responder(c, false, "mobs.pacifico");
-                            Mobs.mantener(n);
+                            Mobs.mantener(c.getSource().getServer(), n);
                             return decir(c, "purgatorio.comando.mobs.mantener", n);
                         })))
                         .then(naturales)
@@ -266,6 +266,12 @@ public final class Comandos {
         Red.Panel datos = Evento.datosPanel(c.getSource().getServer(), false);
         c.getSource().sendSuccess(() -> Component.translatable(datos.enMarcha() ? "purgatorio.estado.en_marcha"
                 : datos.cuentaAtras() >= 0 ? "purgatorio.estado.cuenta" : "purgatorio.estado.parado", datos.cuentaAtras()), false);
+        DatosEvento d = DatosEvento.de(c.getSource().getServer());
+        if (d.enMarcha) {
+            if (d.gracia > 0) c.getSource().sendSuccess(() -> Component.translatable("purgatorio.gracia.barra", Minieventos.reloj(d.gracia / 20)), false);
+            c.getSource().sendSuccess(() -> d.zonaTam == d.zonaObjetivo ? Component.translatable("purgatorio.estado.zona", (int) d.zonaTam)
+                    : Component.translatable("purgatorio.estado.zona.cierra", (int) d.zonaTam, (int) d.zonaObjetivo, Minieventos.reloj((int) (d.zonaMs / 1000))), false);
+        }
         for (Red.Fila f : datos.filas()) {
             c.getSource().sendSuccess(() -> f.rol().afectado()
                     ? Component.translatable("purgatorio.estado.fila", f.nombre(), f.rol().nombre(), f.vidas(), f.maximo())

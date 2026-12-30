@@ -32,7 +32,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 
@@ -42,9 +41,6 @@ import java.util.List;
 /** Mobs vanilla retocados, que solo salen cuando lo pide un admin. Los que aparecen solos están en {@link Fauna}. */
 public final class Mobs {
     private static final String MARCA = "purgatorio_mob";
-    /** Cuántos mantener cerca de los jugadores; 0 = ninguno. */
-    private static int mantener;
-
     private Mobs() {}
 
     public enum Tipo {
@@ -153,19 +149,23 @@ public final class Mobs {
     }
 
     static int limpiar(MinecraftServer server) {
-        mantener = 0;
+        mantener(server, 0);
         List<Entity> l = vivos(server);
         l.forEach(Entity::discard);
         return l.size() + Fauna.parar(server);
     }
 
-    static void mantener(int cantidad) {
-        mantener = cantidad;
+    /** Cuántos mantener cerca de los jugadores; 0 = ninguno. */
+    static void mantener(MinecraftServer server, int cantidad) {
+        DatosEvento datos = DatosEvento.de(server);
+        datos.mantener = cantidad;
+        datos.setDirty();
     }
 
     static void alTick(MinecraftServer server) {
-        if (mantener <= 0 || server.getTickCount() % 100 != 0 || !DatosEvento.de(server).enMarcha) return;
-        int faltan = mantener - vivos(server).size();
+        DatosEvento datos = DatosEvento.de(server);
+        if (datos.mantener <= 0 || server.getTickCount() % 100 != 0 || !datos.enMarcha) return;
+        int faltan = datos.mantener - vivos(server).size();
         if (faltan > 0) oleada(server, null, Math.min(faltan, 6));
     }
 
@@ -213,10 +213,5 @@ public final class Mobs {
         for (int i = 0; i < 3 && !botin.isEmpty(); i++) {
             e.getDrops().add(new ItemEntity(nivel, e.getEntity().getX(), e.getEntity().getY(), e.getEntity().getZ(), Cofres.sacar(botin, nivel.getRandom())));
         }
-    }
-
-    @SubscribeEvent
-    public static void alCerrar(ServerStoppedEvent e) {
-        mantener = 0;
     }
 }

@@ -12,7 +12,7 @@ public final class Config {
     public static final ForgeConfigSpec.IntValue ESPERA_EXPULSION;
 
     public static final ForgeConfigSpec.DoubleValue VELOCIDAD_NINO;
-    public static final ForgeConfigSpec.IntValue PROTECCION;
+    public static final ForgeConfigSpec.IntValue PROTECCION, PROTECCION_VUELTA;
     public static final ForgeConfigSpec.IntValue COMBATE;
     public static final ForgeConfigSpec.IntValue REPOSICION;
     public static final ForgeConfigSpec.IntValue DISTANCIA_REPOSICION;
@@ -42,6 +42,7 @@ public final class Config {
         ESPERA_EXPULSION = b.comment("Segundos entre la última muerte y la expulsión").defineInRange("esperaExpulsion", 5, 0, 60);
         VELOCIDAD_NINO = b.comment("Velocidad extra del Niño (0.2 = 20 % más rápido)").defineInRange("velocidadNino", 0.2, 0, 2);
         PROTECCION = b.comment("Segundos sin recibir daño al aparecer. Se pierde al atacar").defineInRange("proteccion", 5, 0, 60);
+        PROTECCION_VUELTA = b.comment("Lo mismo la primera vez que entra cada uno después de abrir el servidor, para que nadie muera mientras le carga").defineInRange("proteccionAlVolver", 20, 0, 120);
         COMBATE = b.comment("Desconectarse antes de estos segundos tras pelear con otro jugador cuesta una vida (0 = nunca)").defineInRange("combate", 15, 0, 120);
         REPOSICION = b.comment("Segundos entre reposiciones de cada cofre").defineInRange("reposicion", 300, 5, 86400);
         DISTANCIA_REPOSICION = b.comment("Un cofre no se repone con un jugador a menos de estos bloques").defineInRange("distanciaReposicion", 12, 0, 64);

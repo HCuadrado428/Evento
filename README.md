@@ -44,6 +44,19 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 
 Todo está también en el panel, en «Controles...».
 
+## Una partida de varios días
+
+El evento sigue donde estaba al cerrar y volver a abrir el servidor: tregua, zona a medio cerrar, vidas, eliminados, cofres, cuenta de las cuevas, punto caliente, puertas, mobs mantenidos, tiempo en las backrooms y el mapa a medio generar. No hay que volver a usar `iniciar`. En la consola sale `Purgatorio: el evento sigue en marcha`, y `/purgatorio estado` lo resume.
+
+- Con el servidor apagado, o abierto sin nadie conectado, los relojes y la zona se paran.
+- Cerrar el servidor en plena pelea no cuesta una vida, aunque sea por un fallo.
+- La primera vez que entra cada uno después de abrir, 20 segundos sin recibir daño (`proteccionAlVolver`). Se pierden al atacar.
+- A quien la zona o las cuevas se le hayan cerrado encima mientras no estaba se le pone en el borde o en la salida. A quien ya estaba fuera, no.
+- Las vidas se escriben en el disco al momento. Lo demás lo guarda Minecraft cada cinco minutos y al cerrar.
+- El estado está en `world/data/purgatorio.dat`, y el anterior en `purgatorio.dat_copia`. Si el primero se rompe, al abrir se recupera solo de la copia.
+
+Todo lo que deba seguir igual al volver a abrir va en `DatosEvento`, no en variables estáticas.
+
 ## Mapa
 
 La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques: 12 biomas alrededor de una plaza, cada uno con cuatro parajes distintos, ríos, barrancos y una red de caminos. Debajo hay dos pisos de cuevas con 19 biomas propios, 35 cavernas de 150 a 215 bloques de ancho y unos 45 de alto, galerías, pozos y 52 entradas. El mundo baja hasta la altura -112 para que quepan, con las backrooms al fondo. El código está en `mapa/`: `Mapa` (terreno y caminos), `Parajes`, `Cauces` (ríos y barrancos), `Hito`, `Obras`, `Frentes` y `Flora` para la superficie; `Cuevas` (trazado) y `Grutas` (biomas) para el subsuelo. Con cada cambio del diseño hay que subir `Mapa.VERSION`. Al llegar a un sitio conocido se lee su nombre (`nombresLugares` en la configuración).

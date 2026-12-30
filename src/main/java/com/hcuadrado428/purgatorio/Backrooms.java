@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.level.ExplosionEvent;
@@ -62,8 +63,6 @@ public final class Backrooms {
     /** Hasta dónde se cuentan los que ya hay, y a qué distancia de todos se van. */
     private static final int CERCA = 40, LEJOS = 60;
 
-    /** Ticks que lleva dentro cada uno. */
-    private static final Map<UUID, Integer> tiempo = new HashMap<>();
     /** Quien ha tocado el fondo del agujero (true) o la puerta (false). Se le mueve en el tick, no a mitad de su paso. */
     private static final Map<UUID, Boolean> pendientes = new HashMap<>();
 
@@ -211,7 +210,7 @@ public final class Backrooms {
     }
 
     static int nivel(ServerPlayer p) {
-        return nivel(tiempo.getOrDefault(p.getUUID(), 0));
+        return nivel(DatosEvento.de(p.server).abajo.getOrDefault(p.getUUID(), 0));
     }
 
     private static void avisar(ServerPlayer p, int segundos) {
@@ -238,17 +237,19 @@ public final class Backrooms {
         if (server.getTickCount() % 20 != 7) return;
         ServerLevel nivel = Arena.nivel(server);
         List<ServerPlayer> gente = nivel.players().stream().filter(p -> p.isAlive() && dentro(p) && (Arena.participa(p) || Arena.visita(p))).toList();
-        tiempo.keySet().removeIf(id -> gente.stream().noneMatch(p -> p.getUUID().equals(id)));
+        DatosEvento datos = DatosEvento.de(server);
+        // A quien no está conectado se le guarda: o se ha cerrado el servidor, o ya se le borró al irse.
+        if (datos.abajo.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) != null && gente.stream().noneMatch(p -> p.getUUID().equals(id)))) datos.setDirty();
         List<Mob> suyos = Fauna.vivos(server).stream().filter(Fauna::esDeBackrooms).toList();
         for (Mob m : suyos) if (gente.stream().noneMatch(p -> p.distanceToSqr(m) < LEJOS * LEJOS)) m.discard();
         if (gente.isEmpty()) return;
         asegurar(server);
-        DatosEvento datos = DatosEvento.de(server);
+        datos.setDirty();
         boolean salen = datos.fauna.admite(true) && !datos.faunaParada && !Mobs.pacifico(server);
         List<Mob> vivos = new ArrayList<>(suyos);
         vivos.removeIf(Entity::isRemoved);
         for (ServerPlayer p : gente) {
-            int s = tiempo.merge(p.getUUID(), 1, Integer::sum);
+            int s = datos.abajo.merge(p.getUUID(), 1, Integer::sum);
             avisar(p, s);
             if (!salen || s < CALMA) continue;
             if (vivos.stream().filter(m -> m.distanceToSqr(p) < CERCA * CERCA).count() >= tope(s)) continue;
@@ -296,9 +297,15 @@ public final class Backrooms {
         return null;
     }
 
-    static void olvidar() {
-        tiempo.clear();
+    static void olvidar(MinecraftServer server) {
+        DatosEvento.de(server).abajo.clear();
         pendientes.clear();
+    }
+
+    /** Irse por su cuenta pone el tiempo a cero. Si es el servidor el que se cierra, no. */
+    @SubscribeEvent
+    public static void alSalir(PlayerEvent.PlayerLoggedOutEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p && !Evento.cerrando(p.server) && DatosEvento.de(p.server).abajo.remove(p.getUUID()) != null) DatosEvento.de(p.server).setDirty();
     }
 
     // ---------------------------------------------------------------- las paredes no se tocan
@@ -337,6 +344,6 @@ public final class Backrooms {
 
     @SubscribeEvent
     public static void alCerrar(ServerStoppedEvent e) {
-        olvidar();
+        pendientes.clear();
     }
 }

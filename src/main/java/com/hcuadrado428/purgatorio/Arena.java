@@ -15,6 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
@@ -76,8 +77,10 @@ public final class Arena {
     private static final Set<UUID> sinMapa = new HashSet<>();
     private static final Map<UUID, Integer> protegidos = new HashMap<>();
     private static final Map<UUID, Integer> combate = new HashMap<>();
-
-    private static int chunksPendientes;
+    /** Quién acaba de conectarse, y quién lo ha hecho ya desde que se abrió el servidor. */
+    private static final Set<UUID> llegan = new HashSet<>(), vistos = new HashSet<>();
+    /** La zona estaba cerrándose y espera a que vuelva alguien. */
+    private static boolean zonaParada;
 
     private Arena() {}
 
@@ -102,6 +105,13 @@ public final class Arena {
         DatosEvento datos = DatosEvento.de(server);
         List<ServerPlayer> jugadores = server.getPlayerList().getPlayers();
         int tick = server.getTickCount();
+        if (!llegan.isEmpty()) {
+            for (UUID id : llegan) {
+                ServerPlayer p = server.getPlayerList().getPlayer(id);
+                if (p != null && p.isAlive() && participa(p)) volverAEntrar(p, datos.fichas.get(id), datos);
+            }
+            llegan.clear();
+        }
         // Uno por tick: aparecer puede generar terreno y no conviene hacerlo con todos a la vez.
         if (!jugadores.isEmpty()) ajustar(jugadores.get(tick % jugadores.size()));
         if (datos.puerta != null) {
@@ -111,7 +121,73 @@ public final class Arena {
             }
         }
         pregenerar(server);
-        if (tick % 20 == 0 && datos.zonaTam != datos.zonaObjetivo) recordarZona(server);
+        if (tick % 20 != 0) return;
+        for (ServerPlayer p : jugadores) {
+            if (!participa(p) || !p.isAlive()) continue;
+            Ficha f = datos.fichas.get(p.getUUID());
+            if (f.fuera == (fueraDeZona(p) || enDerrumbe(p, datos))) continue;
+            f.fuera = !f.fuera;
+            datos.setDirty();
+        }
+        tickZona(server, datos);
+    }
+
+    // ---------------------------------------------------------------- volver a conectarse
+
+    /** En el próximo tick se mira si hay que moverlo, vaciarlo o protegerlo. */
+    static void recibir(ServerPlayer p) {
+        llegan.add(p.getUUID());
+    }
+
+    private static boolean fueraDeZona(ServerPlayer p) {
+        return p.level().dimension() == DIMENSION && !p.level().getWorldBorder().isWithinBounds(p.blockPosition());
+    }
+
+    private static boolean enDerrumbe(ServerPlayer p, DatosEvento datos) {
+        return datos.cuevas == 0 && p.level().dimension() == DIMENSION && Mapa.bajoTecho(p.getBlockX(), p.getBlockY(), p.getBlockZ());
+    }
+
+    /** Sigue donde lo dejó, salvo que mientras no estaba la zona o las cuevas se hayan cerrado sobre él. */
+    private static void volverAEntrar(ServerPlayer p, Ficha f, DatosEvento datos) {
+        if (vistos.add(p.getUUID())) {
+            proteger(p, Config.PROTECCION_VUELTA.get());
+            p.displayClientMessage(Component.translatable("purgatorio.vuelta", f.vidas, f.rol.vidasMaximas()).withStyle(ChatFormatting.GRAY), false);
+        }
+        if (f.deCero || f.recolocar) {
+            if (f.deCero) Inventarios.vaciar(p);
+            f.deCero = f.recolocar = false;
+            aparecer(p);
+            guardarEnDisco(p.server, datos);
+            return;
+        }
+        if (f.fuera) return;
+        boolean zona = fueraDeZona(p);
+        if (!zona && !enDerrumbe(p, datos)) return;
+        ServerLevel nivel = nivel(p.server);
+        BlockPos boca = Mapa.salidaCercana(p.getBlockX(), p.getBlockZ()), sitio = zona ? null : junto(nivel, boca.getX(), boca.getZ());
+        if (sitio == null) sitio = enBorde(nivel, p.getX(), p.getZ());
+        if (sitio == null) aparecer(p);
+        else p.teleportTo(nivel, sitio.getX() + 0.5, sitio.getY(), sitio.getZ() + 0.5, p.getYRot(), 0F);
+        p.fallDistance = 0;
+        proteger(p, Config.PROTECCION_VUELTA.get());
+        p.displayClientMessage(Component.translatable(zona ? "purgatorio.vuelta.zona" : "purgatorio.vuelta.cuevas").withStyle(ChatFormatting.YELLOW), false);
+    }
+
+    /** El sitio de la superficie más cercano a donde estaba que ya queda dentro de la zona. */
+    private static BlockPos enBorde(ServerLevel nivel, double x, double z) {
+        WorldBorder b = nivel.getWorldBorder();
+        double m = Math.min(12, b.getSize() / 4);
+        return junto(nivel, Mth.clamp(x, b.getMinX() + m, b.getMaxX() - m), Mth.clamp(z, b.getMinZ() + m, b.getMaxZ() - m));
+    }
+
+    private static BlockPos junto(ServerLevel nivel, double x, double z) {
+        for (int r = 0; r <= 32; r += 2) {
+            for (int i = 0; i < (r == 0 ? 1 : 12); i++) {
+                BlockPos pos = superficie(nivel, x + Math.cos(Math.PI / 6 * i) * r, z + Math.sin(Math.PI / 6 * i) * r);
+                if (pos != null && nivel.getWorldBorder().isWithinBounds(pos) && !Mapa.bajoTecho(pos.getX(), pos.getY(), pos.getZ())) return pos;
+            }
+        }
+        return null;
     }
 
     /** Lleva al jugador a donde le toca según su estado. Se puede llamar las veces que haga falta. */
@@ -177,8 +253,7 @@ public final class Arena {
 
     /** Se escribe al momento: si el servidor se cae, nadie pierde lo que llevaba. */
     private static void guardarEnDisco(MinecraftServer server, DatosEvento datos) {
-        datos.setDirty();
-        server.overworld().getDataStorage().save();
+        DatosEvento.escribir(server);
     }
 
     static void aparecer(ServerPlayer p) {
@@ -366,6 +441,7 @@ public final class Arena {
         b.setCenter(x, z);
         b.setSize(tam);
         b.setWarningBlocks(8);
+        zonaParada = false;
         recordarZona(server);
         enviarZona(server);
     }
@@ -374,7 +450,22 @@ public final class Arena {
         WorldBorder b = nivel(server).getWorldBorder();
         if (segundos <= 0) b.setSize(tam);
         else b.lerpSizeBetween(b.getSize(), tam, segundos * 1000L);
+        zonaParada = false;
         recordarZona(server);
+        enviarZona(server);
+    }
+
+    /** Mientras se cierra se va apuntando por dónde va. Sin nadie conectado se queda quieta. */
+    private static void tickZona(MinecraftServer server, DatosEvento datos) {
+        if (datos.zonaTam == datos.zonaObjetivo) return;
+        boolean nadie = Evento.vacio(server);
+        if (zonaParada && nadie) return;
+        if (!zonaParada) recordarZona(server);
+        if (zonaParada == nadie || datos.zonaTam == datos.zonaObjetivo) return;
+        zonaParada = nadie;
+        WorldBorder b = nivel(server).getWorldBorder();
+        if (nadie) b.setSize(datos.zonaTam);
+        else b.lerpSizeBetween(datos.zonaTam, datos.zonaObjetivo, Math.max(1, datos.zonaMs));
         enviarZona(server);
     }
 
@@ -403,6 +494,7 @@ public final class Arena {
     /** Si la arena se generó con otro diseño, se aparta (no se borra) y se genera la nueva. */
     @SubscribeEvent
     public static void antesDeArrancar(ServerAboutToStartEvent e) {
+        DatosEvento.revisar(e.getServer().getWorldPath(LevelResource.ROOT).resolve("data"));
         Path base = e.getServer().getWorldPath(LevelResource.ROOT).resolve("dimensions").resolve(Purgatorio.ID), arena = base.resolve("arena"), marca = base.resolve("mapa.txt");
         try {
             String actual = String.valueOf(Mapa.VERSION);
@@ -439,13 +531,25 @@ public final class Arena {
             datos.zonaX = datos.zonaZ = 0;
             datos.zonaTam = datos.zonaObjetivo = Mapa.LADO;
             datos.zonaMs = 0;
+            datos.abajo.clear();
+            datos.chunksPendientes = 0;
             datos.setDirty();
+            // A media partida: el terreno en el que estaban ya no es el mismo.
+            if (datos.enMarcha) {
+                datos.fichas.values().forEach(f -> f.recolocar = f.guardado != null);
+                preparar(e.getServer());
+                Backrooms.moverPuertas(e.getServer());
+            }
         }
         WorldBorder b = nivel(e.getServer()).getWorldBorder();
         b.setCenter(datos.zonaX, datos.zonaZ);
         b.setWarningBlocks(8);
-        if (datos.zonaMs > 0 && datos.zonaTam != datos.zonaObjetivo) b.lerpSizeBetween(datos.zonaTam, datos.zonaObjetivo, datos.zonaMs);
-        else b.setSize(datos.zonaTam);
+        b.setSize(datos.zonaTam);
+        // Sigue cerrándose cuando entre el primero.
+        zonaParada = datos.zonaTam != datos.zonaObjetivo;
+        // Por si se cayó antes de que se guardara ese trozo de mapa.
+        if (datos.puerta != null) construirPuerta(nivel(e.getServer()), datos, true);
+        if (datos.enMarcha) LOG.info("Purgatorio: el evento sigue en marcha. Jugando: {}. Tregua: {} s. Zona: {} bloques", datos.fichas.keySet().stream().filter(datos::jugando).count(), datos.gracia / 20, (int) datos.zonaTam);
     }
 
     // ---------------------------------------------------------------- preparar el mapa
@@ -455,22 +559,26 @@ public final class Arena {
         ponerZona(server, 0.5, 0.5, Mapa.LADO);
         int cofres = Cofres.registrarMapa(server);
         int r = Mapa.LADO / 32 + 2;
-        chunksPendientes = (2 * r + 1) * (2 * r + 1);
+        DatosEvento datos = DatosEvento.de(server);
+        datos.chunksPendientes = (2 * r + 1) * (2 * r + 1);
+        datos.setDirty();
         return cofres;
     }
 
     /** Como mucho 25 ms por tick, para no dejar tieso el servidor. */
     private static void pregenerar(MinecraftServer server) {
-        if (chunksPendientes <= 0) return;
+        DatosEvento datos = DatosEvento.de(server);
+        if (datos.chunksPendientes <= 0) return;
         ServerLevel nivel = nivel(server);
         int lado = 2 * (Mapa.LADO / 32 + 2) + 1, total = lado * lado;
         long fin = System.nanoTime() + 25_000_000L;
-        while (chunksPendientes > 0 && System.nanoTime() < fin) {
-            int i = total - chunksPendientes--;
+        datos.setDirty();
+        while (datos.chunksPendientes > 0 && System.nanoTime() < fin) {
+            int i = total - datos.chunksPendientes--;
             nivel.getChunk(i % lado - lado / 2, i / lado - lado / 2);
-            if (chunksPendientes % (total / 4) == 0) {
-                avisarAdmins(server, chunksPendientes == 0 ? Component.translatable("purgatorio.mapa.listo")
-                        : Component.translatable("purgatorio.mapa.progreso", 100 - 100 * chunksPendientes / total));
+            if (datos.chunksPendientes % (total / 4) == 0) {
+                avisarAdmins(server, datos.chunksPendientes == 0 ? Component.translatable("purgatorio.mapa.listo")
+                        : Component.translatable("purgatorio.mapa.progreso", 100 - 100 * datos.chunksPendientes / total));
             }
         }
     }
@@ -578,7 +686,9 @@ public final class Arena {
 
     @SubscribeEvent
     public static void alCerrar(ServerStoppedEvent e) {
-        chunksPendientes = 0;
+        zonaParada = false;
+        llegan.clear();
+        vistos.clear();
         sinMapa.clear();
         olvidar();
     }
@@ -651,7 +761,7 @@ public final class Arena {
         protegidos.remove(p.getUUID());
         sinMapa.remove(p.getUUID());
         Integer hasta = combate.remove(p.getUUID());
-        if (hasta == null || p.server.getTickCount() >= hasta || !p.server.isRunning() || !participa(p) || !p.isAlive()) return;
+        if (hasta == null || p.server.getTickCount() >= hasta || Evento.cerrando(p.server) || !participa(p) || !p.isAlive()) return;
         Inventarios.soltar(p);
         Evento.contarMuerte(p);
         p.setHealth(p.getMaxHealth());
@@ -668,6 +778,8 @@ public final class Arena {
             Inventarios.vaciar(p);
             aparecer(p);
             minimapa(p);
+            Ficha f = DatosEvento.de(p.server).fichas.get(p.getUUID());
+            f.deCero = f.recolocar = f.fuera = false;
         }
         enviarZona(p);
         Evento.sincronizar(p);
@@ -675,7 +787,9 @@ public final class Arena {
 
     @SubscribeEvent
     public static void alEntrar(PlayerEvent.PlayerLoggedInEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) enviarZona(p);
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        enviarZona(p);
+        recibir(p);
     }
 
     @SubscribeEvent

@@ -48,6 +48,18 @@ public final class Evento {
 
     private Evento() {}
 
+    // ---------------------------------------------------------------- abrir y cerrar el servidor
+
+    /** El servidor se está cerrando, por la orden o por un fallo: que los jugadores salgan no es cosa suya. */
+    static boolean cerrando(MinecraftServer server) {
+        return !server.isRunning() || server.isStopped();
+    }
+
+    /** Sin nadie conectado se paran la tregua, la zona, las cuevas y el punto caliente. */
+    static boolean vacio(MinecraftServer server) {
+        return server.getPlayerList().getPlayerCount() == 0;
+    }
+
     // ---------------------------------------------------------------- inicio y fin
 
     public static boolean enCuentaAtras() {
@@ -72,21 +84,25 @@ public final class Evento {
         datos.fichas.values().forEach(f -> {
             f.vidas = f.rol.vidasMaximas();
             f.salvado = false;
+            f.fuera = f.recolocar = false;
+            // Seguía dentro cuando acabó la anterior y no ha vuelto a entrar: que no se traiga lo que llevaba.
+            f.deCero = f.guardado != null;
         });
         // Todos empiezan con cofres recién llenos, aunque alguien los haya abierto antes de visita.
         Minieventos.olvidar(server);
         Fauna.renovar(server);
         Modernos.apagarLocalizador(server);
         if (Config.COFRES_AZAR.get()) Cofres.barajar(server);
-        Backrooms.olvidar();
+        Backrooms.olvidar(server);
         datos.gordos = 0;
         Backrooms.moverPuertas(server);
         Cofres.reponerTodos(server);
         datos.setDirty();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            ficha(server, p.getGameProfile());
+            if (ficha(server, p.getGameProfile()).deCero) Arena.recibir(p);
             sincronizar(p);
         }
+        DatosEvento.escribir(server);
         titulo(server, Component.translatable("purgatorio.titulo.inicio").withStyle(ChatFormatting.DARK_RED),
                 (datos.gracia > 0 ? Component.translatable("purgatorio.gracia.inicio", datos.gracia / 1200) : Component.translatable("purgatorio.titulo.inicio.sub")).withStyle(ChatFormatting.GRAY));
         sonido(server, SoundEvents.WITHER_SPAWN, 0.6F, 0.6F);
@@ -101,7 +117,7 @@ public final class Evento {
         datos.enMarcha = false;
         datos.gracia = 0;
         quitarBarraGracia();
-        datos.setDirty();
+        DatosEvento.escribir(server);
         muertesPendientes.clear();
         expulsiones.clear();
         Arena.olvidar();
@@ -144,7 +160,7 @@ public final class Evento {
     }
 
     private static void tickGracia(MinecraftServer server) {
-        if (!enGracia(server)) return;
+        if (!enGracia(server) || vacio(server)) return;
         DatosEvento datos = DatosEvento.de(server);
         datos.gracia--;
         if (datos.gracia == 0) {
@@ -214,7 +230,8 @@ public final class Evento {
 
     private static void cambiado(MinecraftServer server, UUID id) {
         DatosEvento datos = DatosEvento.de(server);
-        datos.setDirty();
+        if (datos.enMarcha) DatosEvento.escribir(server);
+        else datos.setDirty();
         if (!datos.eliminado(id)) expulsiones.remove(id);
         ServerPlayer p = server.getPlayerList().getPlayer(id);
         if (p != null) sincronizar(p);
