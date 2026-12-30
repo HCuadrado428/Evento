@@ -71,7 +71,7 @@ public final class Comandos {
         for (String h : Mapa.hitos()) hito.then(literal(h).executes(c -> visitar(c, p -> Arena.visitar(p, Mapa.junto(h), Mapa.hito(h), false))));
         arena.then(cueva).then(hito);
         arena.then(literal("backrooms").executes(c -> visitar(c, p -> visitarBackrooms(p, Backrooms.sitio(Arena.nivel(p.server))))));
-        arena.then(literal("puerta_verde").executes(c -> visitar(c, p -> visitarBackrooms(p, Backrooms.puerta(p.server)))));
+        arena.then(literal("puerta_verde").executes(c -> visitar(c, p -> visitarBackrooms(p, Backrooms.puertaCercana(p)))));
         arena.then(literal("volver").executes(c -> responder(c, Arena.volver(c.getSource().getPlayerOrException()), "arena.volver")));
 
         e.getDispatcher().register(literal("purgatorio").requires(s -> s.hasPermission(2))

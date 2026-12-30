@@ -39,6 +39,11 @@ public final class Modernos {
         return id != null && id.getNamespace().equals("minecraft") ? id.getPath() : "";
     }
 
+    /** Si es de vanilla (o de Vanilla Backport) y su nombre empieza así: "iron_", "diamond_"... */
+    static boolean de(ItemStack s, String material) {
+        return nombre(s).startsWith(material);
+    }
+
     static boolean esLanza(ItemStack s) {
         return nombre(s).endsWith("_spear");
     }

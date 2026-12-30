@@ -435,7 +435,7 @@ public final class Arena {
             datos.faunaHostiles.clear();
             datos.faunaTanda++;
             datos.puerta = null;
-            datos.salida = null;
+            java.util.Arrays.fill(datos.salidas, null);
             datos.zonaX = datos.zonaZ = 0;
             datos.zonaTam = datos.zonaObjetivo = Mapa.LADO;
             datos.zonaMs = 0;

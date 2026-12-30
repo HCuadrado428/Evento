@@ -79,7 +79,8 @@ public final class Evento {
         Modernos.apagarLocalizador(server);
         if (Config.COFRES_AZAR.get()) Cofres.barajar(server);
         Backrooms.olvidar();
-        Backrooms.moverPuerta(server);
+        datos.gordos = 0;
+        Backrooms.moverPuertas(server);
         Cofres.reponerTodos(server);
         datos.setDirty();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {

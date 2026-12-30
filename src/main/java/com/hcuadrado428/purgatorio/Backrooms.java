@@ -31,12 +31,14 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.level.ExplosionEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
@@ -48,12 +50,15 @@ import java.util.Random;
 import java.util.UUID;
 
 /**
- * Lo que pasa en las backrooms: se entra atravesando un suelo falso, cuanto más se tarda más hostiles vienen, y se
- * sale tocando la puerta verde, que deja junto al portal de la plaza. El laberinto lo dibuja {@link Nivel0}.
+ * Lo que pasa en las backrooms: se entra atravesando un suelo falso y se sale tocando una puerta verde, que deja junto
+ * al portal de la plaza. Cuanto más se aguanta, más hostiles vienen y mejores son los cofres. El laberinto lo dibuja
+ * {@link Nivel0}.
  */
 public final class Backrooms {
     /** Segundos sin nadie más, segundos entre un hostil más y otro, y máximo alrededor de cada uno. */
     private static final int CALMA = 20, MAXIMO = 14;
+    /** Segundos dentro desde los que cambian los hostiles y los cofres. */
+    private static final int RATO = 120, MUCHO = 300;
     /** Hasta dónde se cuentan los que ya hay, y a qué distancia de todos se van. */
     private static final int CERCA = 40, LEJOS = 60;
 
@@ -88,6 +93,8 @@ public final class Backrooms {
         }
         // Dos segundos a oscuras: mientras llega el terreno se vería el cielo.
         p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 45, 0, false, false, false));
+        // Sin el terreno ya cargado en el servidor no habría suelo todavía, y seguiría cayendo hasta el vacío.
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) nivel.getChunk((b.getX() >> 4) + i, (b.getZ() >> 4) + j);
         // Desde el techo, para que se note que se cae.
         ir(p, nivel, Vec3.atBottomCenterOf(b.above(2)));
         p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 20));
@@ -96,16 +103,23 @@ public final class Backrooms {
         p.playNotifySound(SoundEvents.BEACON_DEACTIVATE, SoundSource.MASTER, 1F, 0.5F);
     }
 
-    /** Un sitio de dentro de la zona, lejos de los demás y sin la puerta a la vista. */
+    /** Un sitio de dentro de la zona, lejos de los demás y sin ninguna puerta a la vista. */
     static BlockPos sitio(ServerLevel nivel) {
         Random r = new Random(nivel.getRandom().nextLong());
-        BlockPos puerta = DatosEvento.de(nivel.getServer()).salida;
-        for (int separacion = 32; separacion >= 0; separacion -= 16) {
+        Nivel0.Parte parte = enZona(nivel, -1, 5);
+        if (parte == null) return null;
+        for (int separacion = 48; separacion >= 0; separacion -= 24) {
             int s = separacion;
-            BlockPos b = Nivel0.sitio(r, q -> enZona(nivel, q, 4) && (puerta == null || s == 0 || !q.closerThan(puerta, 45)) && (s == 0 || nivel.getNearestPlayer(q.getX(), q.getY(), q.getZ(), s, false) == null));
+            BlockPos b = Nivel0.sitio(r, parte, q -> s == 0 || cercana(nivel.getServer(), q, 45) == null && nivel.getNearestPlayer(q.getX(), q.getY(), q.getZ(), s, false) == null);
             if (b != null) return b;
         }
         return null;
+    }
+
+    /** Lo que la zona deja de un cuadrante (o de todo, con -1), o null. */
+    private static Nivel0.Parte enZona(ServerLevel nivel, int cuadrante, int margen) {
+        WorldBorder b = nivel.getWorldBorder();
+        return Nivel0.Parte.cuadrante(cuadrante).recortar(b.getMinX() + margen, b.getMinZ() + margen, b.getMaxX() - margen, b.getMaxZ() - margen);
     }
 
     private static boolean enZona(ServerLevel nivel, BlockPos b, int margen) {
@@ -136,36 +150,81 @@ public final class Backrooms {
         p.resetFallDistance();
     }
 
-    // ---------------------------------------------------------------- la puerta verde
+    // ---------------------------------------------------------------- las puertas verdes
 
-    /** La cambia de sitio. Si nada de las backrooms queda dentro de la zona, no hay. */
-    static void moverPuerta(MinecraftServer server) {
-        ServerLevel nivel = Arena.nivel(server);
-        DatosEvento datos = DatosEvento.de(server);
-        BlockPos antes = datos.salida;
-        if (antes != null) for (int y = 0; y < 2; y++) nivel.setBlockAndUpdate(antes.above(y), Blocks.AIR.defaultBlockState());
-        Random r = new Random(nivel.getRandom().nextLong());
-        Nivel0.Puerta p = Nivel0.puerta(r, b -> enZona(nivel, b, 12) && (antes == null || !b.closerThan(antes, 50)) && !datos.cofres.containsKey(b));
-        if (p == null) p = Nivel0.puerta(r, b -> enZona(nivel, b, 3) && !datos.cofres.containsKey(b));
-        datos.salida = p == null ? null : p.pos();
-        datos.setDirty();
-        if (p == null) return;
-        BlockState s = Bloques.PUERTA_VERDE.get().defaultBlockState().setValue(Bloques.PuertaVerde.MIRA, p.mira());
-        nivel.setBlockAndUpdate(p.pos(), s.setValue(Bloques.PuertaVerde.MITAD, DoubleBlockHalf.LOWER));
-        nivel.setBlockAndUpdate(p.pos().above(), s.setValue(Bloques.PuertaVerde.MITAD, DoubleBlockHalf.UPPER));
+    /** Al empezar cada partida cambian todas de sitio. */
+    static void moverPuertas(MinecraftServer server) {
+        for (int i = 0; i < 4; i++) mover(server, i);
+        asegurar(server);
     }
 
-    /** Dónde está ahora, o null. La pone si hacía falta. */
-    static BlockPos puerta(MinecraftServer server) {
-        DatosEvento datos = DatosEvento.de(server);
+    private static boolean mover(MinecraftServer server, int i) {
         ServerLevel nivel = Arena.nivel(server);
-        if (datos.salida == null || !enZona(nivel, datos.salida, 2) || nivel.isLoaded(datos.salida) && !nivel.getBlockState(datos.salida).is(Bloques.PUERTA_VERDE.get())) moverPuerta(server);
-        return datos.salida;
+        DatosEvento datos = DatosEvento.de(server);
+        BlockPos antes = datos.salidas[i];
+        if (antes != null) for (int y = 0; y < 2; y++) nivel.setBlockAndUpdate(antes.above(y), Blocks.AIR.defaultBlockState());
+        datos.salidas[i] = null;
+        datos.setDirty();
+        Nivel0.Parte parte = enZona(nivel, i, 6);
+        Random r = new Random(nivel.getRandom().nextLong());
+        for (int lejos = 90; lejos >= 30 && parte != null; lejos -= 30) {
+            int l = lejos;
+            Nivel0.Puerta p = Nivel0.puerta(r, parte, b -> cercana(server, b, l) == null && (antes == null || !b.closerThan(antes, l)) && !datos.cofres.containsKey(b));
+            if (p == null) continue;
+            BlockState s = Bloques.PUERTA_VERDE.get().defaultBlockState().setValue(Bloques.PuertaVerde.MIRA, p.mira());
+            nivel.setBlockAndUpdate(p.pos(), s.setValue(Bloques.PuertaVerde.MITAD, DoubleBlockHalf.LOWER));
+            nivel.setBlockAndUpdate(p.pos().above(), s.setValue(Bloques.PuertaVerde.MITAD, DoubleBlockHalf.UPPER));
+            datos.salidas[i] = p.pos();
+            return true;
+        }
+        return false;
+    }
+
+    /** Las que la zona haya dejado fuera se ponen dentro, en su cuadrante si queda algo de él. */
+    static void asegurar(MinecraftServer server) {
+        ServerLevel nivel = Arena.nivel(server);
+        DatosEvento datos = DatosEvento.de(server);
+        for (int i = 0; i < 4; i++) {
+            BlockPos b = datos.salidas[i];
+            if (b == null || !enZona(nivel, b, 2) || nivel.isLoaded(b) && !nivel.getBlockState(b).is(Bloques.PUERTA_VERDE.get())) mover(server, i);
+        }
+    }
+
+    /** La puerta más cercana a ese punto que esté a menos de esa distancia, o null. */
+    private static BlockPos cercana(MinecraftServer server, BlockPos de, double hasta) {
+        BlockPos mejor = null;
+        for (BlockPos b : DatosEvento.de(server).salidas) if (b != null && b.closerThan(de, hasta) && (mejor == null || b.distSqr(de) < mejor.distSqr(de))) mejor = b;
+        return mejor;
+    }
+
+    /** Para que un admin vaya a verla. */
+    static BlockPos puertaCercana(ServerPlayer p) {
+        asegurar(p.server);
+        return cercana(p.server, p.blockPosition(), 1e6);
+    }
+
+    // ---------------------------------------------------------------- premio por aguantar
+
+    /** 0 recién llegado, 1 si lleva un rato y 2 si lleva mucho. */
+    static int nivel(int segundos) {
+        return segundos >= MUCHO ? 2 : segundos >= RATO ? 1 : 0;
+    }
+
+    static int nivel(ServerPlayer p) {
+        return nivel(tiempo.getOrDefault(p.getUUID(), 0));
+    }
+
+    private static void avisar(ServerPlayer p, int segundos) {
+        if (segundos != RATO && segundos != MUCHO) return;
+        p.displayClientMessage(Component.translatable("purgatorio.backrooms.nivel" + nivel(segundos)).withStyle(segundos == MUCHO ? ChatFormatting.GOLD : ChatFormatting.YELLOW), true);
+        p.playNotifySound(SoundEvents.WARDEN_HEARTBEAT, SoundSource.MASTER, 1F, segundos == MUCHO ? 0.6F : 0.8F);
     }
 
     // ---------------------------------------------------------------- tick
 
     static void alTick(MinecraftServer server) {
+        // Por si acaso: nadie se queda por debajo del mundo.
+        for (ServerPlayer p : Arena.nivel(server).players()) if (p.getY() < Nivel0.MINIMO - 1) cae(p);
         if (!pendientes.isEmpty()) {
             Map<UUID, Boolean> ahora = new HashMap<>(pendientes);
             pendientes.clear();
@@ -183,13 +242,14 @@ public final class Backrooms {
         List<Mob> suyos = Fauna.vivos(server).stream().filter(Fauna::esDeBackrooms).toList();
         for (Mob m : suyos) if (gente.stream().noneMatch(p -> p.distanceToSqr(m) < LEJOS * LEJOS)) m.discard();
         if (gente.isEmpty()) return;
-        puerta(server);
+        asegurar(server);
         DatosEvento datos = DatosEvento.de(server);
         boolean salen = datos.fauna.admite(true) && !datos.faunaParada && !Mobs.pacifico(server);
         List<Mob> vivos = new ArrayList<>(suyos);
         vivos.removeIf(Entity::isRemoved);
         for (ServerPlayer p : gente) {
             int s = tiempo.merge(p.getUUID(), 1, Integer::sum);
+            avisar(p, s);
             if (!salen || s < CALMA) continue;
             if (vivos.stream().filter(m -> m.distanceToSqr(p) < CERCA * CERCA).count() >= tope(s)) continue;
             // Al principio uno cada diez segundos, más o menos; a los cinco minutos, uno cada dos o tres.
@@ -207,9 +267,9 @@ public final class Backrooms {
     /** Al principio, de los flojos. Los que disparan, envenenan o pegan fuerte vienen después. */
     static List<EntityType<? extends Mob>> quienes(int segundos) {
         List<EntityType<? extends Mob>> l = new ArrayList<>(List.of(EntityType.HUSK, EntityType.HUSK, EntityType.SILVERFISH, EntityType.ZOMBIE));
-        if (segundos > 90) l.addAll(List.of(EntityType.ZOMBIE_VILLAGER, EntityType.SPIDER, EntityType.SKELETON, EntityType.CREEPER));
-        if (segundos > 180) l.addAll(List.of(EntityType.ENDERMAN, EntityType.CAVE_SPIDER, EntityType.HUSK, EntityType.STRAY));
-        if (segundos > 300) l.addAll(List.of(EntityType.WITHER_SKELETON, EntityType.VINDICATOR, EntityType.VINDICATOR, EntityType.WITHER_SKELETON));
+        if (segundos >= RATO) l.addAll(List.of(EntityType.ZOMBIE_VILLAGER, EntityType.SPIDER, EntityType.SKELETON, EntityType.CREEPER));
+        if (segundos >= (RATO + MUCHO) / 2) l.addAll(List.of(EntityType.ENDERMAN, EntityType.CAVE_SPIDER, EntityType.HUSK, EntityType.STRAY));
+        if (segundos >= MUCHO) l.addAll(List.of(EntityType.WITHER_SKELETON, EntityType.VINDICATOR, EntityType.VINDICATOR, EntityType.WITHER_SKELETON));
         return l;
     }
 
@@ -228,6 +288,8 @@ public final class Backrooms {
             if (m == null) continue;
             AttributeInstance vista = m.getAttribute(Attributes.FOLLOW_RANGE);
             if (vista != null) vista.setBaseValue(48);
+            // Entre tanta pared hay que dar rodeos: con lo que buscan de serie se quedan parados detrás de una.
+            m.getNavigation().setMaxVisitedNodesMultiplier(4F);
             if (Arena.participa(p)) m.setTarget(p);
             return m;
         }
@@ -259,8 +321,8 @@ public final class Backrooms {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void alUsar(PlayerInteractEvent.RightClickBlock e) {
         Item i = e.getItemStack().getItem();
-        // Con un cubo o un mechero se saltaría lo anterior.
-        if (!e.getLevel().isClientSide && (i instanceof BucketItem || i instanceof FlintAndSteelItem || i instanceof FireChargeItem) && prohibido(e.getLevel(), e.getPos(), e.getEntity())) e.setCanceled(true);
+        // Con un mechero se saltaría lo anterior. El cofre que se esté tocando sí se abre.
+        if (!e.getLevel().isClientSide && (i instanceof FlintAndSteelItem || i instanceof FireChargeItem) && prohibido(e.getLevel(), e.getPos(), e.getEntity())) e.setUseItem(Event.Result.DENY);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)

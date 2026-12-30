@@ -23,12 +23,12 @@ import java.util.function.Predicate;
  */
 public final class Nivel0 {
     /** Lo más bajo del mundo. */
-    static final int MINIMO = -112;
+    public static final int MINIMO = -112;
     /** Del centro a la pared de fuera, y altura a la que se está de pie. */
-    public static final int RADIO = 96, PIE = -110;
+    public static final int RADIO = 250, PIE = -110;
     private static final int SUELO = PIE - 1, TECHO = PIE + 4, LADO = 2 * RADIO + 1;
     /** Trozos de suelo falso en cada caverna honda, y cofres que hay abajo. */
-    private static final int TRAMPAS = 6, COFRES = 14;
+    private static final int TRAMPAS = 6, COFRES = 40;
 
     private static final class Plano {
         static final BitSet MURO = trazar(new Random(1990));
@@ -65,7 +65,7 @@ public final class Nivel0 {
             for (int x = 0; x < g; x++) for (int z = 0; z < g; z++) m.set(i(xs[a] + x, zs[b] + z));
         }
         // Paredes que no llevan a ninguna parte.
-        for (int k = 0; k < 420; k++) {
+        for (int k = 0; k < 2800; k++) {
             int x = r.nextInt(2 * RADIO - 8) - RADIO + 4, z = r.nextInt(2 * RADIO - 8) - RADIO + 4, d = r.nextInt(4), n = 2 + r.nextInt(3);
             int dx = d == 0 ? 1 : d == 1 ? -1 : 0, dz = d == 2 ? 1 : d == 3 ? -1 : 0;
             if (!m.get(i(x, z)) || m.get(i(x + dx, z + dz)) || Math.max(Math.abs(x + dx * n), Math.abs(z + dz * n)) > RADIO - 2) continue;
@@ -146,10 +146,33 @@ public final class Nivel0 {
 
     // ---------------------------------------------------------------- sitios
 
-    /** Un punto cualquiera donde caer, o null si no hay ninguno que valga. */
-    public static BlockPos sitio(Random r, Predicate<BlockPos> vale) {
+    /** Un rectángulo del laberinto, límites incluidos. */
+    public record Parte(int x0, int z0, int x1, int z1) {
+        /** Una de las cuatro esquinas, o el laberinto entero si no es del 0 al 3. */
+        public static Parte cuadrante(int i) {
+            int n = RADIO - 2;
+            return i < 0 || i > 3 ? new Parte(-n, -n, n, n) : new Parte(i % 2 == 0 ? -n : 1, i / 2 == 0 ? -n : 1, i % 2 == 0 ? -1 : n, i / 2 == 0 ? -1 : n);
+        }
+
+        /** Lo que queda dentro de la zona, o null si nada. */
+        public Parte recortar(double ax, double az, double bx, double bz) {
+            Parte p = new Parte(Math.max(x0, (int) Math.ceil(ax)), Math.max(z0, (int) Math.ceil(az)), Math.min(x1, (int) Math.floor(bx)), Math.min(z1, (int) Math.floor(bz)));
+            return p.x0 > p.x1 || p.z0 > p.z1 ? null : p;
+        }
+
+        int x(Random r) {
+            return x0 + r.nextInt(x1 - x0 + 1);
+        }
+
+        int z(Random r) {
+            return z0 + r.nextInt(z1 - z0 + 1);
+        }
+    }
+
+    /** Un punto cualquiera de esa parte donde caer, o null si no hay ninguno que valga. */
+    public static BlockPos sitio(Random r, Parte parte, Predicate<BlockPos> vale) {
         for (int k = 0; k < 600; k++) {
-            int x = r.nextInt(2 * RADIO - 3) - RADIO + 2, z = r.nextInt(2 * RADIO - 3) - RADIO + 2;
+            int x = parte.x(r), z = parte.z(r);
             BlockPos p = new BlockPos(x, PIE, z);
             if (libre(x, z) && libre(x + 1, z) && libre(x - 1, z) && libre(x, z + 1) && libre(x, z - 1) && vale.test(p)) return p;
         }
@@ -157,9 +180,9 @@ public final class Nivel0 {
     }
 
     /** Dónde cabe la puerta: contra una pared lisa y con sitio delante. */
-    public static Puerta puerta(Random r, Predicate<BlockPos> vale) {
-        for (int k = 0; k < 20000; k++) {
-            int x = r.nextInt(2 * RADIO - 1) - RADIO + 1, z = r.nextInt(2 * RADIO - 1) - RADIO + 1;
+    public static Puerta puerta(Random r, Parte parte, Predicate<BlockPos> vale) {
+        for (int k = 0; k < 4000; k++) {
+            int x = parte.x(r), z = parte.z(r);
             Direction d = Direction.Plane.HORIZONTAL.getRandomDirection(net.minecraft.util.RandomSource.create(r.nextLong())), l = d.getClockWise();
             boolean cabe = libre(x, z) && libre(x + d.getStepX(), z + d.getStepZ()) && libre(x + 2 * d.getStepX(), z + 2 * d.getStepZ());
             for (int j = -1; j <= 1 && cabe; j++) cabe = !libre(x - d.getStepX() + l.getStepX() * j, z - d.getStepZ() + l.getStepZ() * j) && libre(x + l.getStepX() * j, z + l.getStepZ() * j);
@@ -174,11 +197,11 @@ public final class Nivel0 {
     /** Junto a las paredes y separados. */
     static List<BlockPos> cofres(Random r) {
         List<BlockPos> l = new ArrayList<>();
-        for (int k = 0; k < 9000 && l.size() < COFRES; k++) {
+        for (int k = 0; k < 40000 && l.size() < COFRES; k++) {
             int x = r.nextInt(2 * RADIO - 1) - RADIO + 1, z = r.nextInt(2 * RADIO - 1) - RADIO + 1;
             if (!libre(x, z) || libre(x + 1, z) && libre(x - 1, z) && libre(x, z + 1) && libre(x, z - 1)) continue;
             boolean lejos = true;
-            for (BlockPos q : l) if (Math.hypot(q.getX() - x, q.getZ() - z) < 34) lejos = false;
+            for (BlockPos q : l) if (Math.hypot(q.getX() - x, q.getZ() - z) < 55) lejos = false;
             if (lejos) l.add(new BlockPos(x, PIE, z));
         }
         return l;

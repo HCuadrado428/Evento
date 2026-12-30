@@ -60,6 +60,8 @@ public final class Cofres {
         /** Momento en que se puede abrir un suministro, y si su rayo sigue encendido. */
         long abre;
         boolean haz;
+        /** En las backrooms el botín se decide al abrirlo, según lo que lleve dentro quien lo abre. Mientras, vacío. */
+        boolean cerrado;
 
         /** Momento (tiempo de juego) de la siguiente reposición; 0 si aún no se ha llenado nunca. */
         long proxima;
@@ -424,7 +426,10 @@ public final class Cofres {
             }
             if (cofre.proxima == 0 && nivel.getBlockState(pos).canBeReplaced()) ponerBloque(nivel, pos);
             if (nivel.getBlockEntity(pos) instanceof ChestBlockEntity c) {
-                if (Nivel0.dentro(pos.getY())) llenarBackrooms(c, botin(datos), nivel.getRandom());
+                if (Nivel0.dentro(pos.getY())) {
+                    c.clearContent();
+                    cofre.cerrado = true;
+                }
                 else if (enCaliente(datos, pos)) llenarCaliente(c, botin(datos), nivel.getRandom());
                 else llenar(c, botin(datos), nivel.getRandom());
                 cofre.proxima = ahora + Config.REPOSICION.get() * 20L;
@@ -480,16 +485,51 @@ public final class Cofres {
         enseres(c, buenos(opciones), 4, r);
     }
 
-    /** En las backrooms: sin nada de lo corriente y con el doble de ocasiones de arma o munición que arriba. */
-    private static void llenarBackrooms(ChestBlockEntity c, List<ItemStack> opciones, RandomSource r) {
+    /**
+     * En las backrooms. Al poco de entrar es algo mejor que arriba; con un rato dentro ya no trae nada corriente, siempre
+     * hay hierro y es más fácil un arma, y aguantando mucho, el premio gordo: arma llena, munición y quizá diamante.
+     */
+    private static void llenarBackrooms(ChestBlockEntity c, List<ItemStack> opciones, int nivel, RandomSource r) {
         c.clearContent();
-        if (r.nextDouble() < Config.ARMA_COFRE.get() * 2) {
+        if (nivel == 2) {
             ItemStack arma = sacar(opciones.stream().filter(Armas::esArma).toList(), r);
-            Armas.vaciarAMedias(arma, r);
             meter(c, arma, r);
+            meter(c, Armas.repuesto(arma), r);
+            meter(c, algunos(sacar(opciones.stream().filter(Armas::esMunicion).toList(), r), r), r);
+            if (r.nextInt(2) == 0) meter(c, sacar(opciones.stream().filter(s -> Modernos.de(s, "diamond_")).toList(), r), r);
+        } else {
+            double veces = nivel == 1 ? 3 : 1.5;
+            if (r.nextDouble() < Config.ARMA_COFRE.get() * veces) {
+                ItemStack arma = sacar(opciones.stream().filter(Armas::esArma).toList(), r);
+                Armas.vaciarAMedias(arma, r);
+                meter(c, arma, r);
+            }
+            if (r.nextDouble() < Config.MUNICION_COFRE.get() * veces) meter(c, balas(opciones, r), r);
         }
-        if (r.nextDouble() < Config.MUNICION_COFRE.get() * 2) meter(c, balas(opciones, r), r);
-        enseres(c, buenos(opciones), 4, r);
+        if (nivel > 0) {
+            meter(c, sacar(opciones.stream().filter(s -> Modernos.de(s, "iron_")).toList(), r), r);
+            if (nivel == 2 || r.nextInt(2) == 0) meter(c, sacar(opciones.stream().filter(s -> s.is(Items.GOLDEN_APPLE)).toList(), r), r);
+        }
+        // El diamante, para quien aguanta: antes solo sale con la suerte de cualquier cofre.
+        List<ItemStack> buenos = buenos(opciones).stream().filter(s -> nivel == 2 || !Modernos.de(s, "diamond_")).toList();
+        enseres(c, buenos, nivel == 0 ? 2 : 4, r);
+        if (nivel == 0) enseres(c, opciones, 2, r);
+    }
+
+    /** Alguien abre por primera vez un cofre de las backrooms. */
+    private static void destapar(ServerLevel nivel, BlockPos pos, Cofre cofre, ServerPlayer p) {
+        if (!cofre.cerrado || p.isSpectator() || !(nivel.getBlockEntity(pos) instanceof ChestBlockEntity c)) return;
+        DatosEvento datos = DatosEvento.de(nivel.getServer());
+        int n = Backrooms.nivel(p);
+        // Los gordos van contados: cuando se acaban, los siguientes son de los de en medio.
+        if (n == 2 && datos.gordos >= Config.BACKROOMS_GORDOS.get()) n = 1;
+        if (n == 2) datos.gordos++;
+        llenarBackrooms(c, botin(datos), n, nivel.getRandom());
+        cofre.cerrado = false;
+        cofre.proxima = nivel.getServer().overworld().getGameTime() + Config.REPOSICION.get() * 20L;
+        datos.setDirty();
+        if (n > 0) p.displayClientMessage(Component.translatable("purgatorio.backrooms.cofre" + n).withStyle(n == 2 ? ChatFormatting.GOLD : ChatFormatting.YELLOW), true);
+        if (n == 2) nivel.playSound(null, pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, net.minecraft.sounds.SoundSource.BLOCKS, 0.8F, 1F);
     }
 
     private static List<ItemStack> buenos(List<ItemStack> opciones) {
@@ -582,7 +622,9 @@ public final class Cofres {
                 && e.getEntity().getMainHandItem().isEmpty() && e.getEntity().getOffhandItem().isEmpty()) {
             e.setUseBlock(Event.Result.DENY);
             e.setCanceled(true);
+            return;
         }
+        if (c != null && e.getEntity() instanceof ServerPlayer p && !p.isShiftKeyDown()) destapar(p.serverLevel(), e.getPos(), c, p);
     }
 
     @SubscribeEvent

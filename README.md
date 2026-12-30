@@ -22,7 +22,7 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio arena <lugar> entrada` | A la entrada de las cuevas de esa zona que está junto al camino |
 | `/purgatorio arena cueva <bioma>` | A una caverna de ese bioma: `jardin`, `osario`, `mina`, `setas`, `raices`, `profunda`, `glaciar`, `geoda`, `goteras`, `templo`, `magma`, `carmesi`, `distorsion`, `mar`, `luciernagas`, `arrecife`, `panal`, `cobre`, `ruedo` |
 | `/purgatorio arena hito <lugar>` | A un lugar con nombre: `menhires`, `puente_roto`, `reloj`, `corro`, `barco`, `portico`, `galeon`, `geoda`, `mano`, `oasis`, `organo`, `hongo_azul` |
-| `/purgatorio arena backrooms` / `puerta_verde` | A un punto cualquiera de las backrooms, o junto a su salida |
+| `/purgatorio arena backrooms` / `puerta_verde` | A un punto cualquiera de las backrooms, o junto a la salida más cercana |
 | `/purgatorio arena volver` | Te devuelve a donde estabas |
 | `/purgatorio zona centro <tamaño>` | Centra la zona donde estás |
 | `/purgatorio zona cerrar <tamaño> <segundos>` | La cierra poco a poco |
@@ -52,11 +52,19 @@ La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques: 12 b
 
 ## Backrooms
 
-Debajo de las cuevas hay una capa de bedrock, y debajo, un laberinto de 193 x 193 bloques bajo la plaza. Se entra pisando suelo falso: hay unos 90 trozos repartidos por las cavernas del piso de abajo, iguales que el suelo de alrededor. De cerca se oye un zumbido y cae algo de polvo amarillo. Quien cae aparece en un punto al azar, sin daño.
+Debajo de las cuevas hay una capa de bedrock, y debajo, un laberinto de 501 x 501 bloques centrado bajo la plaza. Se entra pisando suelo falso: hay unos 90 trozos repartidos por las cavernas del piso de abajo, iguales que el suelo de alrededor. De cerca se oye un zumbido y cae algo de polvo amarillo. Quien cae aparece en un punto al azar, sin daño.
 
-Dentro hay 14 cofres sin nada de lo corriente y con el doble de ocasiones de arma o munición. Los primeros 20 segundos no pasa nada; después puede haber un hostil más alrededor cada 25 segundos (`segundosBackrooms`), hasta 14, y los tipos van siendo peores. Persiguen a quien esté y no sueltan munición. Las paredes no se rompen ni se puede colocar nada.
+Aguantar tiene premio y castigo. Los primeros 20 segundos no pasa nada; después puede haber un hostil más alrededor cada 25 segundos (`segundosBackrooms`), hasta 14. Persiguen a quien esté y no sueltan munición. Los 40 cofres deciden su botín al abrirlos, según el tiempo que lleve dentro quien los abre:
 
-Se sale tocando la única puerta verde, que deja junto al portal de la plaza. Cambia de sitio en cada partida, y también si la zona la deja fuera. Si se cierran las cuevas, aquí también se hunden. El laberinto está en `mapa/Nivel0` y lo que pasa dentro, en `Backrooms`.
+| Tiempo | Hostiles nuevos | Cofre |
+|---|---|---|
+| Menos de 2 min | Husk, zombi, lepisma | La mitad como arriba y la mitad de lo bueno, y algo más de ocasiones de arma o munición |
+| De 2 a 5 min | Arqueros, arañas, creepers y, al final, endermen | Nada corriente, hierro seguro, a veces manzana dorada y el triple de ocasiones de arma o munición |
+| Más de 5 min | Vindicadores y esqueletos del Wither | Premio gordo: arma llena con repuesto y munición, hierro, manzana dorada y, la mitad de las veces, diamante |
+
+Los premios gordos van contados por partida (`premiosBackrooms`, 8). Al salir o desconectarse, el tiempo vuelve a cero. Las paredes no se rompen ni se puede colocar nada.
+
+Se sale tocando una de las cuatro puertas verdes, una por cuadrante, que dejan junto al portal de la plaza. Cambian de sitio en cada partida, y también si la zona las deja fuera. Si se cierran las cuevas, aquí también se hunden. El laberinto está en `mapa/Nivel0` y lo que pasa dentro, en `Backrooms`.
 
 ## Mobs
 

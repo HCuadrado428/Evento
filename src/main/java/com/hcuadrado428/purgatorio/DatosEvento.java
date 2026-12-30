@@ -63,8 +63,10 @@ public class DatosEvento extends SavedData {
     public int mapa = Mapa.VERSION;
     public double zonaX, zonaZ, zonaTam = Mapa.LADO, zonaObjetivo = Mapa.LADO;
     public long zonaMs;
-    /** Dónde está la puerta verde de las backrooms, o null si aún no se ha puesto. */
-    public BlockPos salida;
+    /** Las puertas verdes de las backrooms, una por cuadrante. Las que no estén puestas, null. */
+    public final BlockPos[] salidas = new BlockPos[4];
+    /** Premios gordos que ya han salido en esta partida en los cofres de las backrooms. */
+    public int gordos;
     /** Base central de la puerta, o null si está cerrada. */
     public BlockPos puerta;
     public Direction.Axis puertaEje = Direction.Axis.X;
@@ -101,6 +103,7 @@ public class DatosEvento extends SavedData {
             cofre.clase = Cofres.Clase.values()[Math.min(c.getByte("clase"), Cofres.Clase.values().length - 1)];
             cofre.abre = c.getLong("abre");
             cofre.haz = c.getBoolean("haz");
+            cofre.cerrado = c.getBoolean("cerrado");
             d.cofres.put(BlockPos.of(c.getLong("pos")), cofre);
         }
         if (tag.contains("botin", Tag.TAG_LIST)) {
@@ -128,7 +131,8 @@ public class DatosEvento extends SavedData {
             d.zonaObjetivo = tag.getDouble("zonaObjetivo");
             d.zonaMs = tag.getLong("zonaMs");
         }
-        if (tag.contains("salida")) d.salida = BlockPos.of(tag.getLong("salida"));
+        for (int i = 0; i < d.salidas.length; i++) if (tag.contains("salida" + i)) d.salidas[i] = BlockPos.of(tag.getLong("salida" + i));
+        d.gordos = tag.getInt("gordos");
         if (tag.contains("puerta")) {
             d.puerta = BlockPos.of(tag.getLong("puerta"));
             d.puertaEje = tag.getBoolean("puertaEjeZ") ? Direction.Axis.Z : Direction.Axis.X;
@@ -158,6 +162,7 @@ public class DatosEvento extends SavedData {
             c.putLong("pos", pos.asLong());
             c.putLong("proxima", cofre.proxima);
             c.putBoolean("mapa", cofre.mapa);
+            if (cofre.cerrado) c.putBoolean("cerrado", true);
             if (cofre.clase != Cofres.Clase.NORMAL) {
                 c.putByte("clase", (byte) cofre.clase.ordinal());
                 c.putLong("abre", cofre.abre);
@@ -173,7 +178,8 @@ public class DatosEvento extends SavedData {
         }
         tag.putBoolean("modernos", modernos);
         tag.putInt("mapa", mapa);
-        if (salida != null) tag.putLong("salida", salida.asLong());
+        for (int i = 0; i < salidas.length; i++) if (salidas[i] != null) tag.putLong("salida" + i, salidas[i].asLong());
+        tag.putInt("gordos", gordos);
         tag.putInt("cuevas", cuevas);
         if (caliente != null) tag.putString("caliente", caliente);
         tag.putInt("calienteTicks", calienteTicks);

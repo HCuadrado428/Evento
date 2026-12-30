@@ -27,7 +27,7 @@ public final class Config {
     public static final ForgeConfigSpec.DoubleValue DANO_ARMAS;
     public static final ForgeConfigSpec.DoubleValue CABEZA_MAXIMO;
     public static final ForgeConfigSpec.DoubleValue LANZA_MAXIMO;
-    public static final ForgeConfigSpec.IntValue BACKROOMS_RITMO;
+    public static final ForgeConfigSpec.IntValue BACKROOMS_RITMO, BACKROOMS_GORDOS;
     public static final ForgeConfigSpec.DoubleValue ARMA_COFRE, MUNICION_COFRE, MUNICION_CANTIDAD;
     public static final ForgeConfigSpec.IntValue PRECINTO;
     public static final ForgeConfigSpec.IntValue ANIMALES_ALREDEDOR, HOSTILES_ALREDEDOR, VUELVEN_CUEVAS;
@@ -66,6 +66,7 @@ public final class Config {
         ANIMALES_ALREDEDOR = b.comment("Animales que puede haber a la vez alrededor de cada grupo de jugadores en la superficie (0 = ninguno)").defineInRange("animalesAlrededor", 8, 0, 30);
         HOSTILES_ALREDEDOR = b.comment("Lo mismo para los hostiles").defineInRange("hostilesAlrededor", 5, 0, 30);
         BACKROOMS_RITMO = b.comment("En las backrooms, segundos dentro que hacen falta para que pueda haber un hostil más alrededor").defineInRange("segundosBackrooms", 25, 1, 3600);
+        BACKROOMS_GORDOS = b.comment("Premios gordos (arma llena con munición) que pueden salir por partida en los cofres de las backrooms").defineInRange("premiosBackrooms", 8, 0, 1000);
         VUELVEN_CUEVAS = b.comment("Segundos entre los mobs que van volviendo a una caverna a la que le faltan (0 = salen una sola vez)").defineInRange("segundosMobsCuevas", 60, 0, 36000);
         FUERZA_DINOS = b.comment("Parte de la vida y del daño originales que conservan los dinosaurios de Archie's Dinosaurs").defineInRange("fuerzaDinosaurios", 0.5, 0.1, 2);
         SPEC = b.build();
