@@ -14,14 +14,15 @@ import java.util.Random;
 
 /**
  * Diseño de la arena. Es siempre el mismo, sin depender de la semilla del mundo: una plaza central,
- * cuatro biomas alrededor, ocho más por fuera, cuevas por debajo (ver {@link Cuevas}) y montañas en el borde.
+ * cuatro biomas alrededor, ocho más por fuera, dos pisos de cuevas (ver {@link Cuevas}) y montañas en el borde.
+ * Dentro de cada bioma hay cuatro {@link Parajes}, y entre ellos corren los {@link Cauces}.
  */
 public final class Mapa {
     /** Se sube con cada cambio del diseño: los mundos con otro número regeneran la arena. */
-    public static final int VERSION = 5;
+    public static final int VERSION = 6;
     /** Lado de la zona segura inicial; más allá solo hay montaña. */
     public static final int LADO = 1600;
-    static final int SUELO = 70, AGUA = 66, FONDO = -24;
+    static final int SUELO = 70, AGUA = 66, FONDO = -60;
     /** Separación mínima entre dos cofres del mapa. */
     static final int ENTRE_COFRES = 95;
 
@@ -43,14 +44,31 @@ public final class Mapa {
         }
     }
 
-    enum Obra { RUINA, TORRE, MAUSOLEO, TUMBAS, SANTUARIO, COSTILLAS, CHOZA, CAMPAMENTO, GRAN_ARBOL, CATEDRAL, VOLCAN, CIUDADELA, ESQUELETO, ALDEA, PLAZA, MONUMENTO }
+    enum Obra { RUINA, TORRE, MAUSOLEO, TUMBAS, SANTUARIO, COSTILLAS, CHOZA, CAMPAMENTO, GRAN_ARBOL, CATEDRAL, VOLCAN, CIUDADELA, ESQUELETO, ALDEA, PLAZA, MONUMENTO, HITO }
 
     record Sitio(Obra obra, int x, int z, int radio, int y) {}
 
-    /** Zonas unidas por un camino. */
+    /** Zonas unidas por un camino: cuatro radios, un anillo por dentro, ocho más hacia fuera y otro anillo por el borde. */
     private static final Zona[][] CAMINOS = {{Zona.CENTRO, Zona.BOSQUE}, {Zona.CENTRO, Zona.CEMENTERIO}, {Zona.CENTRO, Zona.CIUDAD}, {Zona.CENTRO, Zona.HONGOS},
+            {Zona.BOSQUE, Zona.CEMENTERIO}, {Zona.CEMENTERIO, Zona.CIUDAD}, {Zona.CIUDAD, Zona.HONGOS}, {Zona.HONGOS, Zona.BOSQUE},
             {Zona.BOSQUE, Zona.PANTANO}, {Zona.BOSQUE, Zona.CARMESI}, {Zona.CEMENTERIO, Zona.ABISMO}, {Zona.CEMENTERIO, Zona.HIELO},
-            {Zona.CIUDAD, Zona.CRISTAL}, {Zona.CIUDAD, Zona.HUESOS}, {Zona.HONGOS, Zona.DESIERTO}, {Zona.HONGOS, Zona.CENIZA}};
+            {Zona.CIUDAD, Zona.CRISTAL}, {Zona.CIUDAD, Zona.HUESOS}, {Zona.HONGOS, Zona.DESIERTO}, {Zona.HONGOS, Zona.CENIZA},
+            {Zona.PANTANO, Zona.ABISMO}, {Zona.ABISMO, Zona.HIELO}, {Zona.HIELO, Zona.CRISTAL}, {Zona.CRISTAL, Zona.HUESOS},
+            {Zona.HUESOS, Zona.DESIERTO}, {Zona.DESIERTO, Zona.CENIZA}, {Zona.CENIZA, Zona.CARMESI}, {Zona.CARMESI, Zona.PANTANO}};
+
+    /** Radio de la glorieta que rodea el centro de cada zona, donde se juntan sus caminos. */
+    private static int glorieta(Zona q) {
+        return switch (q) {
+            case CENTRO -> 31;
+            case BOSQUE -> 40;
+            case CEMENTERIO, PANTANO -> 52;
+            case CIUDAD -> 50;
+            case HUESOS -> 74;
+            case CENIZA -> 73;
+            case ABISMO -> 212;
+            default -> 32;
+        };
+    }
 
     static final int LOMA_X = 526, LOMA_Z = 132;
 
@@ -60,7 +78,8 @@ public final class Mapa {
     // La altura y la zona de cada columna se piden muchas veces: se calculan una y se recuerdan.
     private static final int LIMITE = 960;
     private static final short[] ALTURAS = new short[4 * LIMITE * LIMITE];
-    private static final byte[] ZONAS = new byte[4 * LIMITE * LIMITE];
+    private static final byte[] ZONAS = new byte[4 * LIMITE * LIMITE], MEZCLAS = new byte[4 * LIMITE * LIMITE];
+    private static final short[] SENDAS = new short[4 * LIMITE * LIMITE];
     private static List<Sitio> sitios;
 
     private Mapa() {}
@@ -123,6 +142,28 @@ public final class Mapa {
         return Zona.values()[mejor];
     }
 
+    /** La zona de la que toma el suelo y las plantas: cerca de una frontera se cuelan manchas de la vecina. */
+    static Zona mezcla(int x, int z) {
+        boolean dentro = x >= -LIMITE && x < LIMITE && z >= -LIMITE && z < LIMITE;
+        int i = dentro ? (x + LIMITE) * 2 * LIMITE + z + LIMITE : 0;
+        if (dentro && MEZCLAS[i] != 0) return Zona.values()[MEZCLAS[i] - 1];
+        double[] d = distancias(x, z);
+        double cerca = 1e9;
+        for (double v : d) cerca = Math.min(cerca, v);
+        int mejor = 0;
+        double menor = 1e9;
+        for (int k = 0; k < 13; k++) {
+            if (d[k] > cerca + 46) continue;
+            double v = d[k] + ruido(x + k * 977, z, 19) * 15 + ruido(x, z + k * 977, 6) * 7;
+            if (v < menor) {
+                menor = v;
+                mejor = k;
+            }
+        }
+        if (dentro) MEZCLAS[i] = (byte) (mejor + 1);
+        return Zona.values()[mejor];
+    }
+
     static double lejos(Zona q, double x, double z) {
         return Math.hypot(x - q.x, z - q.z);
     }
@@ -141,54 +182,25 @@ public final class Mapa {
         };
     }
 
-    /**
-     * Forma del terreno de cada zona. Todas son suaves salvo donde el desnivel es parte de cómo se pelea allí:
-     * sin crestas que serpenteen, que son las que hacen perderse.
-     */
-    private static double relieve(Zona q, double x, double z) {
-        double enorme = ruido(x, z + 7000, 170), grande = ruido(x, z, 95), medio = ruido(x + 500, z, 38);
-        return switch (q) {
-            case BOSQUE -> 6 + enorme * 6 + grande * 4 + medio * 1.2;
-            case CEMENTERIO -> 3 + enorme * 3 + grande * 2;
-            case CIUDAD -> 1 + enorme * 1.5 * suave(110, 190, lejos(q, x, z)) + grande * 1.5 * suave(110, 190, lejos(q, x, z));
-            case HONGOS -> 5 + enorme * 5 + grande * 3;
-            // Islas y canales de dos bloques de fondo, con una loma seca para la entrada a las cuevas.
-            case PANTANO -> -6 + suave(-0.2, 0.12, grande * 0.45 + medio * 0.55) * 5.6 + Math.max(0, enorme) * 1.5 + 14 * (1 - suave(12, 42, Math.hypot(x - LOMA_X, z - LOMA_Z)));
-            case ABISMO -> 7 + enorme * 2 * suave(200, 260, lejos(q, x, z)) - 20 + gradas(x, z) - sima(x, z);
-            case HIELO -> (6 + enorme * 5 + grande * 4) * suave(92, 160, lejos(q, x, z));
-            case CRISTAL -> 3 + enorme * 4 + grande * 2;
-            case HUESOS -> 6 + enorme * 3 + 5.5 * Math.sin((x * 0.55 + z * 0.83) / 13 + grande * 1.6);
-            case DESIERTO -> 2 + medio * 1.2 + mesa(x, z);
-            case CENIZA -> 3 + (3 + grande * 4 + enorme * 3) * suave(50, 120, lejos(q, x, z)) + volcan(x, z) + columnata(x, z) - 2 * (1 - suave(1.4, 3.4, rio(x, z)));
-            case CARMESI -> 6 + enorme * 5 + grande * 4 - 3.4 * (1 - suave(3, 12, Math.abs(ruido(x, z + 5000, 75)) * 60));
-            default -> 1.5 + grande * 2 + medio;
-        };
+    // Cráter del Abismo: cuatro escalones de contorno irregular, el primero a este radio.
+    static final int GRADA = 66, ENTRE_GRADAS = 31;
+
+    static double distCrater(double x, double z) {
+        return lejos(Zona.ABISMO, x, z) + ruido(x, z, 74) * 21 + ruido(x, z, 27) * 7;
     }
 
-    // Gradas del Abismo: cinco escalones de cuatro bloques, el primero a este radio.
-    static final int GRADA = 84, ENTRE_GRADAS = 30;
-
-    static double distGradas(double x, double z) {
-        return lejos(Zona.ABISMO, x, z) + ruido(x, z, 60) * 5;
+    /** A trechos el escalón se tumba en cuesta: por ahí se baja y se sube andando. */
+    private static double cuestaCrater(int n, double x, double z) {
+        double a = Math.atan2(z - Zona.ABISMO.z, x - Zona.ABISMO.x);
+        return suave(0.1, 0.5, Math.sin(a * 3 + n * 2.1 + ruido(x, z + n * 500, 80) * 0.8));
     }
 
-    /** Si en ese punto la grada n baja en rampa en vez de en muro. Hay seis por grada, al tresbolillo. */
-    static boolean rampa(int n, double x, double z) {
-        double a = Math.atan2(z - Zona.ABISMO.z, x - Zona.ABISMO.x) / (Math.PI / 3) + (n % 2) * 0.5, r = GRADA + n * ENTRE_GRADAS;
-        return Math.abs(a - Math.rint(a)) * Math.PI / 3 * r < 6;
-    }
-
-    /** Una grada sí y otra no llevan otra piedra, para saber en cuál se está. */
-    private static boolean gradaPar(int x, int z) {
-        double n = (distGradas(x, z) - GRADA) / ENTRE_GRADAS;
-        return n > 0 && n < 5 && (int) n % 2 == 0;
-    }
-
-    private static double gradas(double x, double z) {
-        double d = distGradas(x, z), h = 0;
-        for (int n = 0; n < 5; n++) {
-            double r = GRADA + n * ENTRE_GRADAS;
-            h += 4 * (rampa(n, x, z) ? suave(r - 8, r + 8, d) : suave(r - 0.6, r + 0.6, d));
+    private static double crater(double x, double z) {
+        double d = distCrater(x, z), h = -24;
+        if (d > 230) return 0;
+        for (int n = 0; n < 4; n++) {
+            double r = GRADA + n * ENTRE_GRADAS, w = 0.8 + 10 * cuestaCrater(n, x, z);
+            h += 6 * suave(r - w, r + w, d);
         }
         return h;
     }
@@ -196,7 +208,7 @@ public final class Mapa {
     /** Distancia al río de lava más cercano: tres que bajan del volcán, cortados cada poco por un paso firme. */
     static double rio(double x, double z) {
         double d = lejos(Zona.CENIZA, x, z);
-        if (d < 68 || d > 214 || (d - 68) % 36 < 9) return 99;
+        if (d < 68 || d > 214 || (d - 68) % 36 < 9 || camino(x, z) < 5 || Cauces.cerca(x, z).d() < 26) return 99;
         double a = Math.atan2(z - Zona.CENIZA.z, x - Zona.CENIZA.x) - Math.sin(d / 33) * 0.12, mejor = 99;
         for (int k = 0; k < 3; k++) {
             double b = a - 0.35 - k * Math.PI * 2 / 3;
@@ -206,15 +218,15 @@ public final class Mapa {
     }
 
     /** Corros de columnas de basalto de distinta altura, que hacen de parapeto. */
-    private static double columnata(double x, double z) {
+    static double columnata(double x, double z) {
         if (lejos(Zona.CENIZA, x, z) < 88 || camino(x, z) < 9 || rio(x, z) < 6) return 0;
-        double v = suave(0.42, 0.5, ruido(x + 2000, z, 30));
+        double v = suave(0.24, 0.32, ruido(x + 2000, z, 30));
         int cx = (int) Math.floor(x / 3), cz = (int) Math.floor((z + (cx & 1) * 1.5) / 3);
         return v < 0.5 ? 0 : (int) (azar(cx, 21, cz) * 5);
     }
 
     /** Mesetas en dos alturas con paredes empinadas. */
-    private static double mesa(double x, double z) {
+    static double mesa(double x, double z) {
         double v = ruido(x, z + 2500, 78) * 0.75 + ruido(x + 90, z, 27) * 0.25;
         // A trechos la pared se tumba en cuesta: por ahí se sube andando.
         double cuesta = 0.09 + 0.5 * suave(0.05, 0.3, ruido(x + 3000, z, 70));
@@ -224,7 +236,7 @@ public final class Mapa {
     /** Hondonada en el centro del Abismo por la que se baja a las cuevas. */
     private static double sima(double x, double z) {
         double d = lejos(Zona.ABISMO, x, z) + ruido(x, z, 24) * 5;
-        return 20 * (1 - suave(8, 66, d));
+        return 17 * (1 - suave(8, 60, d));
     }
 
     private static double volcan(double x, double z) {
@@ -235,17 +247,30 @@ public final class Mapa {
 
     /** Distancia al camino más cercano. */
     static double camino(double x, double z) {
+        int px = (int) Math.floor(x), pz = (int) Math.floor(z);
+        if (px < -LIMITE || px >= LIMITE || pz < -LIMITE || pz >= LIMITE) return 999;
+        int i = (px + LIMITE) * 2 * LIMITE + pz + LIMITE;
+        if (SENDAS[i] == 0) SENDAS[i] = (short) (Math.round(Math.min(120, calcularCamino(px, pz)) * 100) + 1);
+        double d = (SENDAS[i] - 1) / 100.0;
+        return d >= 120 ? 999 : d;
+    }
+
+    private static double calcularCamino(double x, double z) {
         if (Math.hypot(x, z) < 24) return 999;
         double mejor = 999;
+        for (Zona q : Zona.values()) {
+            double d = distObra(q, x, z);
+            if (d < 280) mejor = Math.min(mejor, Math.abs(d - glorieta(q) - (q == Zona.CENTRO ? 0 : ruido(x + 60, z, 40) * (q == Zona.CENIZA ? 1.5 : q == Zona.CENTRO ? 0 : 5) - ruido(x, z + 60, 90) * (q == Zona.ABISMO ? 26 : q == Zona.CENIZA ? 0 : 9))));
+        }
         for (int i = 0; i < CAMINOS.length; i++) {
             Zona a = CAMINOS[i][0], b = CAMINOS[i][1];
             double tx = b.x - a.x, tz = b.z - a.z, total = Math.hypot(tx, tz);
             tx /= total;
             tz /= total;
             double largo = (x - a.x) * tx + (z - a.z) * tz, lado = -(x - a.x) * tz + (z - a.z) * tx;
-            double desde = a == Zona.CENTRO ? 20 : 46, hasta = total - (b == Zona.ABISMO ? 70 : llano(b) == 9 ? 24 : 14);
-            if (largo < desde || largo > hasta || Math.abs(lado) > 60) continue;
-            double curva = (13 * Math.sin(largo / 34 + i * 1.7) + 9 * Math.sin(largo / 71 + i)) * suave(desde, desde + 50, largo) * (1 - suave(hasta - 55, hasta - 8, largo));
+            double desde = glorieta(a), hasta = total - glorieta(b);
+            if (largo < desde || largo > hasta || Math.abs(lado) > 90) continue;
+            double curva = (13 * Math.sin(largo / 34 + i * 1.7) + 11 * Math.sin(largo / 71 + i) + ruido(largo, i * 90, 60) * 12) * suave(desde, desde + 50, largo) * (1 - suave(hasta - 50, hasta, largo));
             mejor = Math.min(mejor, Math.abs(lado - curva));
         }
         return mejor;
@@ -262,6 +287,14 @@ public final class Mapa {
     }
 
     private static int calcularAltura(int x, int z) {
+        double h = Hito.asentar(Cauces.abrir(previa(x, z), x, z), x, z);
+        double borde = Math.pow(Math.pow(Math.abs(x), 6) + Math.pow(Math.abs(z), 6), 1 / 6.0) + ruido(x, z, 45) * 14, limite = LADO / 2.0 - 18;
+        if (borde > limite) h += Math.min(95, (borde - limite) * 1.15 + Math.abs(ruido(x, z, 18)) * 9);
+        return SUELO + (int) Math.round(h);
+    }
+
+    /** El terreno antes de que lo corten ríos y barrancos: es también la altura de los puentes. */
+    static double previa(int x, int z) {
         double[] d = distancias(x, z);
         double cerca = 1e9, suma = 0, h = 0;
         for (double q : d) cerca = Math.min(cerca, q);
@@ -269,7 +302,11 @@ public final class Mapa {
             double p = 1 - (d[i] - cerca) / 46;
             if (p <= 0) continue;
             p *= p;
-            h += relieve(Zona.values()[i], x, z) * p;
+            Zona q = Zona.values()[i];
+            double v = Parajes.relieve(q, x, z);
+            if (q == Zona.CENIZA) v = v * suave(50, 110, lejos(q, x, z)) + volcan(x, z) - 2 * (1 - suave(1.4, 3.4, rio(x, z)));
+            if (q == Zona.ABISMO) v = 7 + (v - 7) * suave(170, 225, lejos(q, x, z)) + crater(x, z) - sima(x, z);
+            h += v * p;
             suma += p;
         }
         h /= suma;
@@ -278,17 +315,20 @@ public final class Mapa {
             int r = llano(q);
             if (r == 0) continue;
             double plano = q == Zona.PANTANO ? -3 : 1;
-            h = plano + (h - plano) * suave(r, r + (r == 9 ? 48 : 28), distObra(q, x, z));
+            h = plano + (h - plano) * suave(r, r + (r == 9 ? 36 : 28), distObra(q, x, z));
         }
         double c = camino(x, z);
-        // Sobre el volcán y en la sima el camino sigue la ladera en vez de cortarla.
-        if (c < 14 && volcan(x, z) == 0 && lejos(Zona.ABISMO, x, z) > 225) {
-            double liso = ruido(x, z, 95) * 2.5 + 1;
-            h = liso + (h - liso) * suave(2.5, 14, c);
+        // Sobre el volcán y en el cráter el camino sigue la ladera en vez de cortarla.
+        if (c < 20 && volcan(x, z) == 0 && lejos(Zona.ABISMO, x, z) > 200) {
+            double liso = 1.5 + ruido(x, z + 7000, 170) * 3 + ruido(x, z, 95) * 2.5;
+            h = liso + (h - liso) * suave(3, 20, c);
         }
-        double borde = Math.pow(Math.pow(Math.abs(x), 6) + Math.pow(Math.abs(z), 6), 1 / 6.0) + ruido(x, z, 45) * 14, limite = LADO / 2.0 - 18;
-        if (borde > limite) h += Math.min(95, (borde - limite) * 1.15 + Math.abs(ruido(x, z, 18)) * 9);
-        return SUELO + (int) Math.round(h);
+        return h;
+    }
+
+    /** Donde el terreno queda por debajo del nivel del agua hay agua, salvo en los sitios secos por naturaleza. */
+    static boolean mojado(int x, int z) {
+        return altura(x, z) < AGUA && lejos(Zona.ABISMO, x, z) > 235 && volcan(x, z) == 0 && !Cauces.seco(x, z);
     }
 
     static int pendiente(int x, int z) {
@@ -315,21 +355,24 @@ public final class Mapa {
             if (o != null) l.add(new Sitio(o, q.x, q.z, o == Obra.MONUMENTO ? 20 : o == Obra.GRAN_ARBOL ? 34 : o == Obra.ESQUELETO ? 66 : o == Obra.VOLCAN ? 72 : 44, altura(q.x, q.z)));
         }
         // Construcciones pequeñas: pocas y muy separadas.
-        int paso = 175;
-        for (int i = -5; i <= 5; i++) {
-            for (int j = -5; j <= 5; j++) {
+        for (Hito q : Hito.values()) l.add(new Sitio(Obra.HITO, q.x, q.z, q.radio, altura(q.x, q.z)));
+        int paso = 205;
+        for (int i = -4; i <= 4; i++) {
+            for (int j = -4; j <= 4; j++) {
                 Random r = Lienzo.azar(i, j, 5);
                 int x = i * paso + r.nextInt(90) - 45, z = j * paso + r.nextInt(90) - 45;
                 Zona q = zona(x, z);
-                if (r.nextInt(5) == 0 || Math.max(Math.abs(x), Math.abs(z)) > LADO / 2 - 60 || Math.hypot(x, z) < 110 || camino(x, z) < 14) continue;
+                if (r.nextInt(5) == 0 || Math.max(Math.abs(x), Math.abs(z)) > LADO / 2 - 60 || Math.hypot(x, z) < 110 || camino(x, z) < 18) continue;
                 boolean libre = true;
                 for (Zona k : Zona.values()) if (k != Zona.CENTRO && distObra(k, x, z) < (k == Zona.ABISMO || k == Zona.CENIZA ? 90 : 66)) libre = false;
                 for (int a = -6; a <= 6; a += 6) for (int b = -6; b <= 6; b += 6) if (Math.abs(altura(x + a, z + b) - altura(x, z)) > 4) libre = false;
+                for (Hito k : Hito.values()) if (Math.hypot(k.x - x, k.z - z) < k.radio + 45) libre = false;
+                if (Cauces.cerca(x, z).d() < 32 || altura(x, z) < AGUA && q != Zona.PANTANO) libre = false;
                 if (!libre) continue;
                 Obra[] o = switch (q) {
                     case BOSQUE, HONGOS -> new Obra[]{Obra.SANTUARIO, Obra.CAMPAMENTO, Obra.TORRE};
                     case CEMENTERIO -> new Obra[]{Obra.TUMBAS, Obra.TUMBAS, Obra.MAUSOLEO};
-                    case CIUDAD -> new Obra[]{Obra.TORRE};
+                    case CIUDAD -> new Obra[]{Obra.TORRE, Obra.CAMPAMENTO};
                     case HUESOS -> new Obra[]{Obra.COSTILLAS, Obra.COSTILLAS, Obra.CAMPAMENTO};
                     case PANTANO -> new Obra[]{Obra.CHOZA};
                     case ABISMO, CRISTAL, CARMESI -> new Obra[]{Obra.SANTUARIO};
@@ -374,7 +417,7 @@ public final class Mapa {
             // En pleno campo, para que también compense explorar lejos de los edificios.
             for (int k = 0; k < 6000; k++) {
                 int x = r.nextInt(2 * n) - n, z = r.nextInt(2 * n) - n, h = altura(x, z);
-                if (!pisable.get((x + n) * 2 * n + z + n) || h < AGUA || pendiente(x, z) > 1 || camino(x, z) < 5 || cercaDeObra(x, z, 8) || Cuevas.cercaDeBoca(x, z, 5) || rio(x, z) < 6) continue;
+                if (!pisable.get((x + n) * 2 * n + z + n) || h < AGUA || pendiente(x, z) > 1 || camino(x, z) < 5 || mojado(x, z) || cercaDeObra(x, z, 8) || Cuevas.cercaDeBoca(x, z, 5) || rio(x, z) < 6) continue;
                 // Ni en la muralla del borde ni en lo alto de las mesas: sobre plano parecen accesibles y no lo son.
                 if (azar && (h > 94 || Math.max(Math.abs(x), Math.abs(z)) > 735)) continue;
                 probar(l, new BlockPos(x, h + 1, z));
@@ -430,9 +473,54 @@ public final class Mapa {
         return new BlockPos(q.x, 0, q.z);
     }
 
-    /** Orilla despejada de la caverna que hay bajo una zona. */
+    /** Orilla despejada de la caverna más cercana al centro de una zona. */
     public static BlockPos cueva(Zona q) {
         return Cuevas.orilla(Cuevas.caverna(q));
+    }
+
+    /** Biomas subterráneos, como se escriben en los comandos. */
+    public static List<String> grutas() {
+        return java.util.Arrays.stream(Grutas.Gruta.values()).map(Grutas.Gruta::id).toList();
+    }
+
+    /** Orilla de la primera caverna de ese bioma. */
+    public static BlockPos gruta(String id) {
+        return Cuevas.orilla(Cuevas.caverna(Grutas.Gruta.valueOf(id.toUpperCase(java.util.Locale.ROOT))));
+    }
+
+    /** Bioma subterráneo de un punto, o -1 si está cerca de la superficie. */
+    static int bajoTierra(int x, int y, int z) {
+        return y > 44 || y > altura(x, z) - 10 ? -1 : Cuevas.gruta(x, y, z).ordinal();
+    }
+
+    /** Lugares con nombre de la superficie, para los comandos: los hitos. */
+    public static List<String> hitos() {
+        return java.util.Arrays.stream(Hito.values()).map(Hito::id).toList();
+    }
+
+    public static BlockPos hito(String id) {
+        Hito q = Hito.valueOf(id.toUpperCase(java.util.Locale.ROOT));
+        return new BlockPos(q.x, altura(q.x, q.z), q.z);
+    }
+
+    /** Un punto a pie de un hito, por el lado que mira a la plaza. */
+    public static BlockPos junto(String id) {
+        BlockPos p = hito(id);
+        double r = Math.hypot(p.getX(), p.getZ()), k = 1 - (Hito.valueOf(id.toUpperCase(java.util.Locale.ROOT)).radio + 9) / r;
+        int x = (int) Math.round(p.getX() * k), z = (int) Math.round(p.getZ() * k);
+        return new BlockPos(x, Math.max(AGUA, altura(x, z)) + 1, z);
+    }
+
+    /** Clave del lugar con nombre en el que está ese punto, o {@code null}. */
+    public static String lugar(int x, int y, int z) {
+        if (Math.max(Math.abs(x), Math.abs(z)) > LADO / 2) return null;
+        if (y < altura(x, z) - 8) {
+            Cuevas.Caverna c = Cuevas.dentro(x, y, z);
+            return c == null ? null : "purgatorio.cueva." + c.tipo().id();
+        }
+        for (Hito q : Hito.values()) if (Math.hypot(q.x - x, q.z - z) < q.radio + 8) return "purgatorio.lugar." + q.id();
+        for (Zona q : Zona.values()) if (distObra(q, x, z) < (q == Zona.CENIZA ? 66 : q == Zona.ABISMO ? 70 : q == Zona.HUESOS ? 34 : llano(q) == 9 ? 24 : 34)) return "purgatorio.lugar." + q.id();
+        return null;
     }
 
     /** A la entrada más cercana al camino de esa zona; {@code atras} son los bloques que faltan para pisar la rampa. */
@@ -461,6 +549,7 @@ public final class Mapa {
         for (Sitio s : sitios()) if (l.toca(s.x, s.z, s.radio + 10)) Obras.construir(l, s);
         Frentes.construir(l);
         Flora.sembrar(l);
+        puentes(l);
         faroles(l);
         for (Cuevas.Boca b : Cuevas.bocas()) if (l.toca(b.x(), b.z(), 76)) Flora.boca(l, b);
         // Lo que haya crecido donde va un cofre.
@@ -499,33 +588,38 @@ public final class Mapa {
     }
 
     private static void columna(Lienzo l, int x, int z, boolean[] cueva) {
-        Zona zona = zona(x, z);
-        int h = altura(x, z);
+        Zona zona = zona(x, z), mancha = mezcla(x, z);
+        Parajes.Paraje paraje = mancha == zona ? Parajes.de(x, z) : Parajes.de(mancha, x, z);
+        int h = altura(x, z), hondo = 40 + (int) Math.round(ruido(x + 3300, z, 28) * 5);
         l.pon(x, FONDO, z, Blocks.BEDROCK);
-        for (int y = FONDO + 1; y <= h - 4; y++) if (y >= Cuevas.TECHO || !cueva[Cuevas.indice(x, y, z)]) l.pon(x, y, z, roca(zona, x, y, z));
+        for (int y = FONDO + 1; y <= h - 4; y++) if (y >= Cuevas.TECHO || !cueva[Cuevas.indice(x, y, z)]) l.pon(x, y, z, y > hondo ? roca(zona, x, y, z) : Grutas.roca(Cuevas.gruta(x, y, z), x, y, z));
         boolean montana = h > SUELO + 42 && volcan(x, z) == 0;
         double c = camino(x, z);
         int pendiente = pendiente(x, z);
+        boolean agua = mojado(x, z), cauce = agua && Cauces.cerca(x, z).rio() && zona != Zona.PANTANO;
         for (int y = h - 3; y <= h; y++) {
             if (y < Cuevas.TECHO && cueva[Cuevas.indice(x, y, z)]) continue;
-            l.pon(x, y, z, piel(zona, x, y, z, y == h, montana, pendiente, c));
+            l.pon(x, y, z, cauce ? suelo(x, z, Blocks.GRAVEL, Blocks.CLAY, 0.25) : piel(mancha, paraje, x, y, z, y == h, montana, pendiente, h < AGUA ? 99 : c));
         }
-        if (zona == Zona.PANTANO && !montana) for (int y = h + 1; y <= AGUA; y++) l.pon(x, y, z, Blocks.WATER);
+        if (agua) for (int y = h + 1; y <= AGUA; y++) l.pon(x, y, z, y == AGUA && mancha == Zona.HIELO ? Blocks.ICE : Blocks.WATER);
         double v = lejos(Zona.CENIZA, x, z);
         if (v < 15) for (int y = h + 1; y <= nivelLava(); y++) l.pon(x, y, z, Blocks.LAVA);
         // La lava va hundida dos bloques: se ve venir y no se sale del cauce.
         if (zona == Zona.CENIZA && rio(x, z) < 1.4) {
             l.pon(x, h - 1, z, Blocks.MAGMA_BLOCK);
-            l.pon(x, h, z, Blocks.LAVA);
+            // Si al lado el suelo es más bajo se derramaría: ahí la corteza ya se ha enfriado.
+            boolean cerrada = Math.min(Math.min(altura(x - 1, z), altura(x + 1, z)), Math.min(altura(x, z - 1), altura(x, z + 1))) >= h;
+            l.pon(x, h, z, cerrada ? Blocks.LAVA : Blocks.MAGMA_BLOCK);
             return;
         }
         if (montana || c < 4 || h < AGUA || (zona == Zona.CENIZA && v < 62) || (h < Cuevas.TECHO && cueva[Cuevas.indice(x, h, z)])) return;
-        Flora.hierba(l, zona, x, h, z);
+        Flora.hierba(l, mancha, paraje, x, h, z);
     }
 
     /** Los cuatro bloques de arriba. */
-    private static Block piel(Zona zona, int x, int y, int z, boolean arriba, boolean montana, int pendiente, double c) {
-        if (arriba && c < 2.3 && !montana) return switch (zona) {
+    private static Block piel(Zona zona, Parajes.Paraje paraje, int x, int y, int z, boolean arriba, boolean montana, int pendiente, double c) {
+        // El camino se deshilacha por los bordes en vez de acabar en línea.
+        if (arriba && c < 1.7 + azar(x, 61, z) * 1.3 && !montana) return switch (zona) {
             case HUESOS, CRISTAL -> Blocks.POLISHED_DIORITE;
             case PANTANO -> Blocks.PACKED_MUD;
             case CENIZA, CARMESI -> Blocks.POLISHED_BLACKSTONE_BRICKS;
@@ -534,34 +628,81 @@ public final class Mapa {
             case CIUDAD, CENTRO, ABISMO -> azar(x, y, z) < 0.15 ? Blocks.CRACKED_DEEPSLATE_TILES : Blocks.DEEPSLATE_TILES;
             default -> Blocks.DIRT_PATH;
         };
-        switch (zona) {
-            case DESIERTO:
-                return pendiente >= 3 ? banda(x, y, z) : arriba ? suelo(x, z, Blocks.RED_SAND, Blocks.TERRACOTTA, 0.22) : Blocks.RED_SANDSTONE;
-            case HIELO:
-                // Nieve lisa: todo lo que sobresale es hielo azul o piedra, y así se distingue de lejos.
-                return pendiente >= 5 || montana ? suelo(x, z, Blocks.STONE, Blocks.PACKED_ICE, 0.3) : Blocks.SNOW_BLOCK;
-            case CENIZA:
-                return pendiente >= 3 ? Blocks.SMOOTH_BASALT : suelo(x, z, Blocks.BLACKSTONE, Blocks.SMOOTH_BASALT, 0.3);
-            case HUESOS:
-                return montana || pendiente >= 4 ? Blocks.CALCITE : suelo(x, z, Blocks.CALCITE, Blocks.DIORITE, 0.2);
-            case CRISTAL:
-                return pendiente >= 4 || montana ? Blocks.SMOOTH_BASALT : suelo(x, z, Blocks.CALCITE, Blocks.TUFF, 0.12);
-            case CARMESI:
-                return pendiente >= 5 || montana ? suelo(x, z, Blocks.NETHERRACK, Blocks.BLACKSTONE, 0.25) : !arriba ? Blocks.NETHERRACK : suelo(x, z, Blocks.CRIMSON_NYLIUM, Blocks.NETHERRACK, 0.2);
-            case ABISMO:
-                // Piedra clara para que se vea a la gente; el sculk solo mancha los muros y las orillas.
-                return pendiente >= 3 && !montana ? (azar(x, y, z) < 0.4 ? Blocks.SCULK : Blocks.POLISHED_DEEPSLATE) : montana ? Blocks.DEEPSLATE : suelo(x, z, gradaPar(x, z) ? Blocks.COBBLED_DEEPSLATE : Blocks.TUFF, Blocks.SCULK, 0.13);
-            default:
+        if (zona == Zona.ABISMO && arriba && !montana && pendiente < 3 && veta(x, z)) return azar(x, 5, z) < 0.04 ? Blocks.SCULK_CATALYST : Blocks.SCULK;
+        Block[] propio = Parajes.suelo(paraje);
+        if (montana || pendiente >= 4) return pared(zona, x, y, z);
+        if (zona == Zona.CIUDAD && arriba && Frentes.calle(x, z)) return elige(x, y, z, Blocks.COBBLED_DEEPSLATE, Blocks.DEEPSLATE_TILES, Blocks.GRAVEL);
+        if (propio != null && zona != Zona.CENIZA && zona != Zona.ABISMO || propio != null && pendiente < 3) {
+            Block b = suelo(x, z, propio[0], propio[1], Parajes.manchas(paraje));
+            return arriba ? b : debajo(zona, b);
         }
-        if (montana || pendiente >= 5) return suelo(x, z, Blocks.DEEPSLATE, zona == Zona.BOSQUE ? Blocks.MOSS_BLOCK : Blocks.TUFF, 0.25);
         return switch (zona) {
+            case DESIERTO -> pendiente >= 3 ? banda(x, y, z) : arriba ? suelo(x, z, Blocks.RED_SAND, Blocks.TERRACOTTA, 0.22) : Blocks.RED_SANDSTONE;
+            case HIELO -> Blocks.SNOW_BLOCK;
+            case CENIZA -> pendiente >= 3 ? Blocks.SMOOTH_BASALT : suelo(x, z, Blocks.BLACKSTONE, Blocks.SMOOTH_BASALT, 0.3);
+            case HUESOS -> suelo(x, z, Blocks.CALCITE, Blocks.DIORITE, 0.2);
+            case CRISTAL -> suelo(x, z, Blocks.CALCITE, Blocks.TUFF, 0.12);
+            case CARMESI -> !arriba ? Blocks.NETHERRACK : suelo(x, z, Blocks.CRIMSON_NYLIUM, Blocks.NETHERRACK, 0.2);
+            // Piedra clara para que se vea a la gente; el sculk solo mancha los muros y las orillas.
+            case ABISMO -> pendiente >= 3 ? pared(zona, x, y, z) : suelo(x, z, ruido(x, z + 9000, 50) > 0 ? Blocks.COBBLED_DEEPSLATE : Blocks.TUFF, Blocks.SCULK, 0.13);
             case BOSQUE -> !arriba ? Blocks.DIRT : suelo(x, z, Blocks.PODZOL, Blocks.MOSS_BLOCK, 0.3);
             case CEMENTERIO -> !arriba ? Blocks.DIRT : suelo(x, z, Blocks.GRASS_BLOCK, Blocks.PODZOL, 0.18);
-            case CIUDAD -> !arriba ? Blocks.DIRT : Frentes.calle(x, z) ? elige(x, y, z, Blocks.COBBLED_DEEPSLATE, Blocks.DEEPSLATE_TILES, Blocks.GRAVEL) : suelo(x, z, Blocks.GRASS_BLOCK, Blocks.COARSE_DIRT, 0.35);
+            case CIUDAD -> !arriba ? Blocks.DIRT : suelo(x, z, Blocks.GRASS_BLOCK, Blocks.COARSE_DIRT, 0.35);
             case HONGOS -> !arriba ? Blocks.DIRT : suelo(x, z, Blocks.MYCELIUM, Blocks.PODZOL, 0.15);
             case PANTANO -> arriba && y > AGUA ? suelo(x, z, Blocks.MUD, Blocks.MOSS_BLOCK, 0.45) : Blocks.MUD;
             default -> Blocks.SOUL_SOIL;
         };
+    }
+
+    /** Grietas de sculk que cruzan el suelo del Abismo. */
+    private static boolean veta(int x, int z) {
+        return Math.abs(ruido(x, z + 700, 44)) < 0.03 + ruido(x + 700, z, 20) * 0.03;
+    }
+
+    /** Lo que va bajo la primera capa: nada que se caiga ni hierba enterrada. */
+    private static Block debajo(Zona q, Block b) {
+        if (b == Blocks.RED_SAND) return Blocks.RED_SANDSTONE;
+        if (b == Blocks.WHITE_CONCRETE_POWDER) return Blocks.CALCITE;
+        if (b == Blocks.WARPED_NYLIUM || b == Blocks.CRIMSON_NYLIUM) return Blocks.NETHERRACK;
+        if (b == Blocks.GRAVEL) return q == Zona.HIELO ? Blocks.STONE : Blocks.COBBLED_DEEPSLATE;
+        return b == Blocks.GRASS_BLOCK || b == Blocks.PODZOL || b == Blocks.MYCELIUM || b == Blocks.COARSE_DIRT ? Blocks.DIRT : b;
+    }
+
+    /** Roca viva de cortados, barrancos y montañas. */
+    static Block pared(Zona zona, int x, int y, int z) {
+        double v = ruido3(x, y * 2.2, z, 15);
+        return switch (zona) {
+            case DESIERTO -> banda(x, y, z);
+            case HIELO -> v > 0.15 ? Blocks.PACKED_ICE : v < -0.5 ? Blocks.BLUE_ICE : Blocks.STONE;
+            case CENIZA -> v > 0.2 ? Blocks.BLACKSTONE : Blocks.SMOOTH_BASALT;
+            case HUESOS -> v > 0.25 ? Blocks.DRIPSTONE_BLOCK : Blocks.CALCITE;
+            case CRISTAL -> v > 0.45 ? Blocks.AMETHYST_BLOCK : v > 0.1 ? Blocks.CALCITE : Blocks.SMOOTH_BASALT;
+            case CARMESI -> v > 0.25 ? Blocks.BLACKSTONE : Blocks.NETHERRACK;
+            case ABISMO -> v > 0.3 ? Blocks.SCULK : v < -0.3 ? Blocks.TUFF : Blocks.DEEPSLATE;
+            case BOSQUE, PANTANO -> v > 0.3 ? Blocks.MOSS_BLOCK : v < -0.2 ? Blocks.MOSSY_COBBLESTONE : Blocks.STONE;
+            case CEMENTERIO, HONGOS -> v > 0.35 ? Blocks.ROOTED_DIRT : v < -0.3 ? Blocks.MOSSY_COBBLESTONE : Blocks.STONE;
+            default -> v > 0.3 ? Blocks.TUFF : v < -0.4 ? Blocks.COBBLED_DEEPSLATE : Blocks.DEEPSLATE;
+        };
+    }
+
+    /** Donde un camino cruza un río o un barranco, un puente a la altura del camino. */
+    private static void puentes(Lienzo l) {
+        for (int x = l.x0; x < l.x0 + 16; x++) for (int z = l.z0; z < l.z0 + 16; z++) {
+            double c = camino(x, z);
+            if (c > 3.4 || cercaDeObra(x, z, 0)) continue;
+            int h = altura(x, z), y = Math.max(AGUA + 2, SUELO + (int) Math.round(previa(x, z)));
+            if (y - h < 2 || lejos(Zona.ABISMO, x, z) < 200) continue;
+            boolean piedra = switch (zona(x, z)) {
+                case BOSQUE, PANTANO, HONGOS, HIELO -> false;
+                default -> true;
+            };
+            Block tabla = piedra ? elige(x, 1, z, Blocks.DEEPSLATE_BRICKS, Blocks.DEEPSLATE_BRICKS, Blocks.CRACKED_DEEPSLATE_BRICKS) : elige(x, 1, z, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_PLANKS, Blocks.DARK_OAK_PLANKS);
+            l.caja(x, y, z, x, y + 3, z, Blocks.AIR);
+            l.pon(x, y, z, tabla);
+            if (piedra) l.pon(x, y - 1, z, Blocks.DEEPSLATE_BRICKS);
+            if (c > 2.3 && Math.floorMod(x + z, 7) != 0) l.pon(x, y + 1, z, piedra ? Blocks.DEEPSLATE_BRICK_WALL : Blocks.SPRUCE_FENCE);
+            if (Math.floorMod(x, 9) < 2 && Math.floorMod(z, 9) < 2) l.caja(x, h, z, x, y - 1, z, piedra ? Blocks.DEEPSLATE_BRICKS : Blocks.SPRUCE_LOG);
+        }
     }
 
     static int nivelLava() {
@@ -572,11 +713,11 @@ public final class Mapa {
     private static void faroles(Lienzo l) {
         for (int x = l.x0; x < l.x0 + 16; x++) {
             for (int z = l.z0; z < l.z0 + 16; z++) {
-                if (azar(x, 3, z) > 0.008) continue;
+                if (azar(x, 3, z) > 0.006) continue;
                 double c = camino(x, z);
                 if (c < 3.6 || c > 4.8 || cercaDeObra(x, z, 0) || Cuevas.cercaDeBoca(x, z, 2)) continue;
                 int h = altura(x, z);
-                if (h < AGUA) continue;
+                if (h < AGUA || SUELO + previa(x, z) - h > 1.5) continue;
                 l.pon(x, h + 1, z, Blocks.POLISHED_BLACKSTONE_WALL);
                 l.pon(x, h + 2, z, Blocks.DARK_OAK_FENCE);
                 l.pon(x, h + 3, z, Blocks.SOUL_LANTERN);

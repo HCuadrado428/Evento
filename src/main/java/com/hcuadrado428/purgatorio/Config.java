@@ -16,7 +16,7 @@ public final class Config {
     public static final ForgeConfigSpec.IntValue COMBATE;
     public static final ForgeConfigSpec.IntValue REPOSICION;
     public static final ForgeConfigSpec.IntValue DISTANCIA_REPOSICION;
-    public static final ForgeConfigSpec.BooleanValue COFRES_AZAR;
+    public static final ForgeConfigSpec.BooleanValue COFRES_AZAR, NOMBRES_LUGARES;
     public static final ForgeConfigSpec.IntValue ENTRE_COFRES;
     public static final ForgeConfigSpec.IntValue VIDAS_PUERTA;
     public static final ForgeConfigSpec.BooleanValue PUERTA_NINOS;
@@ -40,6 +40,7 @@ public final class Config {
         COMBATE = b.comment("Desconectarse antes de estos segundos tras pelear con otro jugador cuesta una vida (0 = nunca)").defineInRange("combate", 15, 0, 120);
         REPOSICION = b.comment("Segundos entre reposiciones de cada cofre").defineInRange("reposicion", 300, 5, 86400);
         DISTANCIA_REPOSICION = b.comment("Un cofre no se repone con un jugador a menos de estos bloques").defineInRange("distanciaReposicion", 12, 0, 64);
+        NOMBRES_LUGARES = b.comment("Decir el nombre del sitio al llegar a uno conocido, para poder citarse sin mapa").define("nombresLugares", true);
         COFRES_AZAR = b.comment("Cambiar de sitio los cofres del mapa cada vez que empieza una partida").define("cofresAlAzar", true);
         ENTRE_COFRES = b.comment("Bloques entre los cofres que se reparten con el comando (si la zona es pequeña se juntan lo justo)").defineInRange("entreCofres", 60, 4, 500);
         VIDAS_PUERTA = b.comment("Vidas exactas que hay que tener para cruzar la puerta (0 = da igual)").defineInRange("vidasPuerta", 1, 0, 10);

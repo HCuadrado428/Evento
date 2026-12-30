@@ -1,5 +1,6 @@
 package com.hcuadrado428.purgatorio;
 
+import com.hcuadrado428.purgatorio.mapa.Mapa;
 import com.hcuadrado428.purgatorio.DatosEvento.Ficha;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.ChatFormatting;
@@ -307,6 +308,7 @@ public final class Evento {
         Arena.alTick(server);
         Cofres.alTick(server);
         Mobs.alTick(server);
+        if (server.getTickCount() % 20 == 7 && Config.NOMBRES_LUGARES.get()) decirLugares(server);
 
         if (!expulsiones.isEmpty()) {
             for (Map.Entry<UUID, Integer> x : new ArrayList<>(expulsiones.entrySet())) {
@@ -315,6 +317,17 @@ public final class Evento {
                 ServerPlayer p = server.getPlayerList().getPlayer(x.getKey());
                 if (p != null && DatosEvento.de(server).eliminado(x.getKey())) p.connection.disconnect(motivoExpulsion());
             }
+        }
+    }
+
+    private static final Map<UUID, String> lugares = new HashMap<>();
+
+    /** Al llegar a un sitio con nombre se lee sobre la barra de objetos. No se repite hasta pasar por otro. */
+    private static void decirLugares(MinecraftServer server) {
+        for (ServerPlayer p : Arena.nivel(server).players()) {
+            if (!Arena.participa(p) && !Arena.visita(p)) continue;
+            String clave = Mapa.lugar(p.getBlockX(), p.getBlockY(), p.getBlockZ());
+            if (clave != null && !clave.equals(lugares.put(p.getUUID(), clave))) p.displayClientMessage(Component.translatable(clave).withStyle(ChatFormatting.GOLD), true);
         }
     }
 

@@ -1,9 +1,7 @@
 package com.hcuadrado428.purgatorio.mapa;
 
-import com.hcuadrado428.purgatorio.mapa.Cuevas.Caverna;
 import com.hcuadrado428.purgatorio.mapa.Mapa.Zona;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import com.hcuadrado428.purgatorio.mapa.Parajes.Paraje;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
@@ -22,24 +20,32 @@ final class Frentes {
     private static final Block[] HIELO = {Blocks.PACKED_ICE, Blocks.PACKED_ICE, Blocks.BLUE_ICE};
     private static final Block[] TABLA = {Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_PLANKS, Blocks.DARK_OAK_PLANKS};
     private static final BlockState FAROL = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
-    /** Lado de una manzana de la ciudad, calle incluida, y hasta dónde llega el barrio. */
-    private static final int MANZANA = 27, BARRIO = 150;
+    /** Hasta dónde llega la parte construida de la ciudad. */
+    private static final int BARRIO = 150;
 
     private Frentes() {}
 
     static void construir(Lienzo l) {
-        if (cerca(l, Zona.CENTRO, 130)) centro(l);
-        if (cerca(l, Zona.ABISMO, 240)) abismo(l);
-        if (cerca(l, Zona.HIELO, 100)) lago(l);
-        if (cerca(l, Zona.CRISTAL, 230)) cristal(l);
-        if (cerca(l, Zona.CIUDAD, BARRIO + 20)) ciudad(l);
-        parcelas(l);
-        rejilla(l, 72, 26, 2, Frentes::hongos);
+        if (cerca(l, Zona.ABISMO, 210)) {
+            crater(l);
+            colmillos(l);
+        }
+        if (cerca(l, Zona.CIUDAD, BARRIO + 30)) {
+            rejilla(l, 12, 9, 10, Frentes::trastos);
+            ciudad(l);
+        }
+        if (cerca(l, Zona.CEMENTERIO, 260)) tumulos(l);
+        rejilla(l, 19, 14, 1, Frentes::tumbas);
+        rejilla(l, 58, 26, 2, Frentes::hongos);
         rejilla(l, 64, 34, 3, Frentes::pasarelas);
         rejilla(l, 60, 32, 4, Frentes::puente);
-        rejilla(l, 70, 22, 5, Frentes::costillar);
+        rejilla(l, 62, 22, 5, Frentes::costillar);
         rejilla(l, 21, 16, 6, Frentes::raices);
-        rejilla(l, 30, 12, 7, Frentes::parapeto);
+        rejilla(l, 27, 14, 7, Frentes::parapeto);
+        rejilla(l, 24, 14, 8, Frentes::propio);
+        if (cerca(l, Zona.ABISMO, 280)) rejilla(l, 29, 14, 9, (m, q, x, z, r) -> {
+            if (q == Zona.ABISMO) propio(m, q, x, z, r);
+        });
     }
 
     private interface Pieza {
@@ -65,8 +71,8 @@ final class Frentes {
     }
 
     /** Dónde no debe crecer nada porque ya lo ocupa una pieza de estas. */
-    static boolean ocupado(Zona q, int x, int z) {
-        return q == Zona.CIUDAD && Mapa.lejos(q, x, z) < BARRIO + 10 || q == Zona.HIELO && Mapa.lejos(q, x, z) < 96;
+    static boolean ocupado(Zona q, Paraje p, int x, int z) {
+        return q == Zona.CIUDAD && p != Paraje.PARQUE && Mapa.lejos(q, x, z) < BARRIO + 10;
     }
 
     /** Muro que sigue el terreno. De cada tres trozos, uno es bajo para poder disparar por encima. */
@@ -93,177 +99,330 @@ final class Frentes {
 
     // ---------------------------------------------------------------- superficie
 
-    /** Alrededor de la plaza, anillos rotos de muro con ocho aperturas. */
-    private static void centro(Lienzo l) {
-        for (int n = 0; n < 3; n++) {
-            double r = 46 + n * 24;
-            for (int i = 0; i < 16; i++) {
-                if (Mapa.azar(n, 5, i) < 0.3) continue;
-                double a = (i + n * 0.5) * Math.PI / 8 + 0.08, b = a + 9 / r;
-                double ax = Math.cos(a) * r, az = Math.sin(a) * r, bx = Math.cos(b) * r, bz = Math.sin(b) * r;
-                if (!libre((int) ax, (int) az, 4) || !libre((int) bx, (int) bz, 4) || Mapa.zona((int) ax, (int) az) != Zona.CENTRO) continue;
-                muro(l, ax, az, bx, bz, 2 + (i + n) % 2, 1, NEGRO);
-            }
-        }
-    }
-
-    /** Coliseo: gradas con parapeto en el borde, rampas alumbradas y obeliscos para cubrirse a media grada. */
-    private static void abismo(Lienzo l) {
-        Zona q = Zona.ABISMO;
+    /** Cráter: antepechos a trozos en el borde de cada escalón y bloques de piedra sueltos para cubrirse abajo. */
+    private static void crater(Lienzo l) {
         for (int x = l.x0; x < l.x0 + 16; x++) for (int z = l.z0; z < l.z0 + 16; z++) {
-            if (Mapa.zona(x, z) != q) continue;
-            double d = Mapa.distGradas(x, z);
-            for (int n = 0; n < 5; n++) {
+            if (Mapa.zona(x, z) != Zona.ABISMO || Mapa.ruido(x + 400, z, 12) < 0.12) continue;
+            double d = Mapa.distCrater(x, z);
+            for (int n = 0; n < 4; n++) {
                 double r = Mapa.GRADA + n * Mapa.ENTRE_GRADAS;
-                if (d < r + 1.2 || d > r + 2.3) continue;
-                double a = Math.atan2(z - q.z, x - q.x) * r;
-                if (Mapa.rampa(n, x, z) || Math.floorMod((int) a, 15) < 6 || !libre(x, z, 2)) continue;
+                if (d < r + 1 || d > r + 2.4 || Mapa.pendiente(x, z) < 4 || !libre(x, z, 2)) continue;
                 int h = Mapa.altura(x, z);
-                l.caja(x, h + 1, z, x, h + (Math.floorMod((int) a, 15) > 11 ? 2 : 1), z, Blocks.POLISHED_DEEPSLATE);
-            }
-        }
-        // El fondo del foso: dos círculos de muros, con el centro despejado para bajar a la cueva.
-        for (int n = 0; n < 2; n++) for (int k = 0; k < 6 + n * 3; k++) {
-            double r = 46 + n * 20, a = (k + n * 0.4) * Math.PI * 2 / (6 + n * 3), b = a + 7 / r;
-            double ax = q.x + Math.cos(a) * r, az = q.z + Math.sin(a) * r;
-            if (l.toca((int) ax, (int) az, 10) && libre((int) ax, (int) az, 3)) muro(l, ax, az, q.x + Math.cos(b) * r, q.z + Math.sin(b) * r, 3, 2, Blocks.POLISHED_DEEPSLATE, Blocks.POLISHED_DEEPSLATE, Blocks.SCULK);
-        }
-        for (int n = 0; n < 5; n++) {
-            double r = Mapa.GRADA + n * Mapa.ENTRE_GRADAS;
-            for (int k = 0; k < 6; k++) for (int lado = -1; lado <= 1; lado += 2) {
-                double a = (k - (n % 2) * 0.5) * Math.PI / 3 + lado * 8 / r;
-                int x = (int) Math.round(q.x + Math.cos(a) * (r + 4)), z = (int) Math.round(q.z + Math.sin(a) * (r + 4));
-                if (Mapa.zona(x, z) == q && libre(x, z, 0)) farola(l, x, z, Blocks.POLISHED_DEEPSLATE_WALL, Blocks.SEA_LANTERN);
-            }
-            int cuantos = 14 + n * 6;
-            for (int k = 0; k < cuantos; k++) {
-                double a = (k + 0.3 + n * 0.37) * Math.PI * 2 / cuantos, m = r + 15 + (Mapa.azar(n, 9, k) - 0.5) * 9;
-                int x = (int) Math.round(q.x + Math.cos(a) * m), z = (int) Math.round(q.z + Math.sin(a) * m);
-                if (!l.toca(x, z, 8) || Mapa.zona(x, z) != q || !libre(x, z, 4)) continue;
-                int h = Mapa.altura(x, z);
-                if (k % 5 == 4) Flora.tentaculo(l, x, h, z, 7, Lienzo.azar(x, z, 3));
-                else l.caja(x - 1, h - 1, z - 1, x + (k % 2), h + 2 + k % 3, z + 1, k % 3 == 0 ? Blocks.CHISELED_DEEPSLATE : Blocks.POLISHED_DEEPSLATE);
+                l.caja(x, h + 1, z, x, h + (Mapa.ruido(x, z + 90, 7) > 0.2 ? 2 : 1), z, Mapa.elige(x, h, z, Blocks.COBBLED_DEEPSLATE, Blocks.POLISHED_DEEPSLATE));
             }
         }
     }
 
-    /** Lago helado despejado con témpanos en tres círculos; entre uno y otro nunca hay más de doce pasos. */
-    private static void lago(Lienzo l) {
-        Zona q = Zona.HIELO;
-        for (int n = 0; n < 4; n++) {
-            double r = 28 + n * 18;
-            int cuantos = 6 + n * 4;
-            for (int k = 0; k < cuantos; k++) {
-                if (Mapa.azar(k, 12, n) < 0.12) continue;
-                double a = (k + n * 0.43) * Math.PI * 2 / cuantos, giro = a + Math.PI / 2 + (Mapa.azar(n, 13, k) - 0.5) * 1.2;
-                double x = q.x + Math.cos(a) * r, z = q.z + Math.sin(a) * r, largo = 2.5 + Mapa.azar(k, 14, n) * 2.5;
-                if (!l.toca((int) x, (int) z, 9) || !libre((int) x, (int) z, 3)) continue;
-                muro(l, x - Math.cos(giro) * largo, z - Math.sin(giro) * largo, x + Math.cos(giro) * largo, z + Math.sin(giro) * largo, 2 + k % 2, 2, HIELO);
-            }
+    /** Colmillos de piedra que se inclinan sobre la sima: se ven desde todo el cráter. */
+    private static void colmillos(Lienzo l) {
+        Zona q = Zona.ABISMO;
+        for (int k = 0; k < 9; k++) {
+            Random r = Lienzo.azar(k, 3, 98);
+            double a = k * Math.PI * 2 / 9 + (r.nextDouble() - 0.5) * 0.35, n = 50 + r.nextDouble() * 16, alto = 15 + r.nextInt(14);
+            int x = (int) Math.round(q.x + Math.cos(a) * n), z = (int) Math.round(q.z + Math.sin(a) * n);
+            if (!l.toca(x, z, 22) || !libre(x, z, 4)) continue;
+            double dentro = 5 + r.nextDouble() * 7;
+            l.linea(x, Mapa.altura(x, z) - 3, z, x - Math.cos(a) * dentro * 0.4, Mapa.altura(x, z) + alto * 0.6, z - Math.sin(a) * dentro * 0.4, 3.4, 2.4, k % 3 == 0 ? Blocks.SCULK : Blocks.DEEPSLATE);
+            l.linea(x - Math.cos(a) * dentro * 0.4, Mapa.altura(x, z) + alto * 0.6, z - Math.sin(a) * dentro * 0.4, x - Math.cos(a) * dentro, Mapa.altura(x, z) + alto, z - Math.sin(a) * dentro, 2.4, 0.4, Blocks.POLISHED_DEEPSLATE);
+            l.pon((int) (x - Math.cos(a) * dentro), Mapa.altura(x, z) + (int) alto + 1, (int) (z - Math.sin(a) * dentro), Blocks.SEA_LANTERN);
         }
     }
 
-    /** Diez filas de cristales que salen del centro: pasillos anchos con huecos para cruzar de uno a otro. */
-    private static void cristal(Lienzo l) {
-        Zona q = Zona.CRISTAL;
-        for (int k = 0; k < 10; k++) for (int n = 0; n < 24; n++) {
-            double r = 38 + n * 8, a = k * Math.PI / 5 + Math.sin(r / 55) * 0.16;
-            // Las filas se abren al alejarse: a partir de cierto punto empieza otra en medio.
-            for (int s = 0; s < (r > 115 ? 2 : 1); s++) {
-                double b = a + s * Math.PI / 10;
-                int x = (int) Math.round(q.x + Math.cos(b) * r), z = (int) Math.round(q.z + Math.sin(b) * r);
-                if ((n + k + s) % 4 == 3 || !l.toca(x, z, 12) || Mapa.zona(x, z) != q || !libre(x, z, 4)) continue;
-                int h = Mapa.altura(x, z);
-                Random m = Lienzo.azar(x, z, 5);
-                Flora.roca(l, x, h, z, 2.5, Blocks.SMOOTH_BASALT, Blocks.AMETHYST_BLOCK, Blocks.SMOOTH_BASALT);
-                for (int c = 0; c < 3; c++) {
-                    double g = m.nextDouble() * 6.28, alto = 5 + m.nextInt(6);
-                    Flora.cristal(l, x + 0.5, h - 1, z + 0.5, x + 0.5 + Math.cos(g) * alto * 0.3, h + alto, z + 0.5 + Math.sin(g) * alto * 0.3, 1.2);
+    /** Lo que solo hay en un paraje. */
+    private static void propio(Lienzo l, Zona q, int x, int z, Random r) {
+        if (!l.toca(x, z, 13) || !libre(x, z, 5) || Mapa.altura(x, z) < Mapa.AGUA) return;
+        int h = Mapa.altura(x, z), t = r.nextInt(100);
+        double a = r.nextDouble() * Math.PI, dx = Math.cos(a), dz = Math.sin(a);
+        switch (Parajes.de(x, z)) {
+            case TALA -> {
+                // Tocones y pilas de troncos.
+                for (int k = 0; k < 4; k++) {
+                    int px = x + r.nextInt(17) - 8, pz = z + r.nextInt(17) - 8;
+                    for (int n = -1; n <= 1 + k % 2; n++) l.disco(px, Mapa.altura(px, pz) + n, pz, 1, Blocks.DARK_OAK_LOG);
+                }
+                if (t < 45) for (int k = 0; k < 3; k++) for (int n = 0; n < 3 - k; n++) {
+                    double w = (n - (2 - k) / 2.0) * 2.1;
+                    l.linea(x - dz * w - dx * 4, h + 1.2 + k * 1.8, z + dx * w - dz * 4, x - dz * w + dx * 4, h + 1.2 + k * 1.8, z + dx * w + dz * 4, 1, 1, Blocks.SPRUCE_LOG);
                 }
             }
+            case RISCOS -> {
+                if (t < 60) for (int k = 0; k < 3; k++) Flora.roca(l, x + r.nextInt(9) - 4, h + k, z + r.nextInt(9) - 4, 2 + r.nextDouble() * 1.8, Blocks.STONE, Blocks.STONE, Blocks.MOSSY_COBBLESTONE);
+            }
+            case FOSAS -> {
+                for (int k = 0; k < 5; k++) {
+                    int px = x + r.nextInt(19) - 9, pz = z + r.nextInt(19) - 9, y = Mapa.altura(px, pz);
+                    if (k < 3) l.pon(px, y + 1, pz, k == 0 ? Blocks.SKELETON_SKULL : Blocks.BONE_BLOCK);
+                    else Flora.lapida(l, px, pz, r);
+                }
+                if (t < 50) farola(l, x, z, Blocks.DARK_OAK_FENCE, Blocks.SOUL_LANTERN);
+            }
+            case PARAMO -> {
+                if (t < 40) for (int k = 0; k < 3; k++) Flora.aguja(l, x + (int) (dx * k * 5), Mapa.altura(x + (int) (dx * k * 5), z + (int) (dz * k * 5)), z + (int) (dz * k * 5), 3 + r.nextInt(4), 1.3, 0.12, r, Blocks.STONE, Blocks.MOSSY_COBBLESTONE);
+            }
+            case PARQUE -> {
+                // Bancos y setos a media altura.
+                if (t < 60) for (int d = -4; d <= 4; d++) {
+                    int px = (int) Math.round(x + dx * d), pz = (int) Math.round(z + dz * d);
+                    if (Math.abs(d) > 1) l.caja(px, Mapa.altura(px, pz) + 1, pz, px, Mapa.altura(px, pz) + 1 + (d & 1), pz, Blocks.FLOWERING_AZALEA_LEAVES);
+                } else farola(l, x, z, Blocks.POLISHED_DEEPSLATE_WALL, Blocks.LANTERN);
+            }
+            case CORROS, BANCALES -> {
+                if (t < 60) for (int k = 0; k < 7; k++) {
+                    double b = k * 0.898 + a;
+                    int px = (int) Math.round(x + Math.cos(b) * 5), pz = (int) Math.round(z + Math.sin(b) * 5);
+                    Flora.seta(l, px, Mapa.altura(px, pz), pz, 2 + k % 2, 1 + k % 2, k % 3 > 0);
+                }
+            }
+            case TURBERA -> {
+                // Turba cortada y puesta a secar en montones.
+                if (t < 55) for (int k = 0; k < 3; k++) l.caja(x + k * 3 - 3, h - 1, z - 1 + k % 2, x + k * 3 - 2, h + 1 + k % 2, z + 1, Blocks.PACKED_MUD);
+            }
+            case TENTACULOS -> {
+                if (t < 70) Flora.tentaculo(l, x, h, z, 7 + r.nextInt(7), r);
+                else farola(l, x, z, Blocks.POLISHED_DEEPSLATE_WALL, Blocks.SEA_LANTERN);
+            }
+            case ESCOMBRERA -> {
+                // Restos de una ciudad enterrada: muros en ángulo con ventanas.
+                muro(l, x - dx * 6, z - dz * 6, x + dx * 5, z + dz * 5, 4, 1, Blocks.DEEPSLATE_TILES, Blocks.POLISHED_DEEPSLATE, Blocks.DEEPSLATE_TILES);
+                muro(l, x + dx * 5, z + dz * 5, x + dx * 5 - dz * 6, z + dz * 5 + dx * 6, 3, 1, Blocks.DEEPSLATE_TILES, Blocks.CRACKED_DEEPSLATE_TILES);
+                if (t < 45) farola(l, x + 3, z + 3, Blocks.POLISHED_DEEPSLATE_WALL, Blocks.SOUL_LANTERN);
+            }
+            case CRATER, GRIETAS -> {
+                if (Mapa.lejos(q, x, z) < 24) return;
+                if (t < 30) farola(l, x, z, Blocks.POLISHED_DEEPSLATE_WALL, Blocks.SEA_LANTERN);
+                else if (t < 75) Flora.aguja(l, x, h, z, 7 + r.nextInt(14), 2 + r.nextDouble() * 1.4, 0.2, r, Blocks.DEEPSLATE, Blocks.DEEPSLATE, Blocks.COBBLED_DEEPSLATE, Blocks.SCULK);
+                else Flora.tentaculo(l, x, h, z, 8 + r.nextInt(8), r);
+                if (t > 60) muro(l, x - dx * 4, z - dz * 4, x + dx * 4, z + dz * 4, 3, 2, Blocks.COBBLED_DEEPSLATE, Blocks.POLISHED_DEEPSLATE);
+            }
+            case LAGO -> {
+                // Témpanos clavados en el hielo, cada uno mirando a un lado.
+                if (Mapa.lejos(q, x, z) > 28) for (int k = 0; k < 2 + r.nextInt(2); k++) {
+                    int px = x + r.nextInt(13) - 6, pz = z + r.nextInt(13) - 6;
+                    Flora.cristal(l, px, Mapa.altura(px, pz) - 1, pz, px + dx * 3, Mapa.altura(px, pz) + 3 + r.nextInt(4), pz + dz * 3, 1.7, Blocks.PACKED_ICE, Blocks.BLUE_ICE);
+                }
+            }
+            case GLACIAR -> {
+                for (int k = 0; k < 3; k++) {
+                    int px = x + (int) (dx * (k * 6 - 6)), pz = z + (int) (dz * (k * 6 - 6));
+                    Flora.aguja(l, px, Mapa.altura(px, pz), pz, 5 + r.nextInt(9), 2.2 + r.nextDouble(), 0.2, r, Blocks.PACKED_ICE, Blocks.PACKED_ICE, Blocks.BLUE_ICE);
+                }
+            }
+            case VENTISQUERO -> muro(l, x - dx * 4, z - dz * 4, x + dx * 4, z + dz * 4, 2 + r.nextInt(2), 2, Blocks.SNOW_BLOCK, Blocks.SNOW_BLOCK, Blocks.PACKED_ICE);
+            case CORONA, BOSQUETE -> {
+                Flora.roca(l, x, h, z, 2 + r.nextDouble() * 1.4, Blocks.SMOOTH_BASALT, Blocks.AMETHYST_BLOCK, Blocks.SMOOTH_BASALT);
+                for (int k = 0; k < 2 + r.nextInt(4); k++) {
+                    double b = r.nextDouble() * 6.28, alto = 4 + r.nextInt(t < 20 ? 14 : 7), abre = 0.15 + r.nextDouble() * 0.4;
+                    Flora.cristal(l, x + 0.5, h - 1, z + 0.5, x + 0.5 + Math.cos(b) * alto * abre, h + alto, z + 0.5 + Math.sin(b) * alto * abre, t < 20 ? 1.9 : 1.2);
+                }
+            }
+            case TRAVERTINO -> {
+                // Pozas claras en los rellanos.
+                if (Mapa.pendiente(x, z) > 1) return;
+                l.disco(x, h, z, 3.4, Blocks.SMOOTH_QUARTZ);
+                for (int px = x - 3; px <= x + 3; px++) for (int pz = z - 3; pz <= z + 3; pz++) if (Math.hypot(px - x, pz - z) < 2.7 && Mapa.altura(px, pz) == h) l.pon(px, h, pz, Blocks.WATER);
+                l.pon(x, h - 1, z, Blocks.SEA_LANTERN);
+            }
+            case SALAR -> {
+                // Costras de sal levantadas.
+                muro(l, x - dx * 5, z - dz * 5, x + dx * 5, z + dz * 5, 2, 1, Blocks.CALCITE, Blocks.DIORITE);
+                if (t < 40) muro(l, x + dx * 5, z + dz * 5, x + dx * 5 + dz * 6, z + dz * 5 - dx * 6, 2, 1, Blocks.CALCITE);
+            }
+            case AGUJAS -> {
+                for (int k = 0; k < 3; k++) {
+                    int px = x + r.nextInt(11) - 5, pz = z + r.nextInt(11) - 5;
+                    Flora.aguja(l, px, Mapa.altura(px, pz), pz, 6 + r.nextInt(12), 1.8 + r.nextDouble(), 0.06, r, Blocks.CALCITE, Blocks.DRIPSTONE_BLOCK);
+                }
+            }
+            case QUEMADO -> {
+                if (t < 60) Flora.tumbado(l, x, z, r, Blocks.POLISHED_BASALT);
+            }
+            case FUMAROLAS -> {
+                // Chimeneas bajas con el fondo encendido.
+                l.disco(x, h, z, 2, Blocks.MAGMA_BLOCK);
+                for (int px = x - 3; px <= x + 3; px++) for (int pz = z - 3; pz <= z + 3; pz++) {
+                    double d = Math.hypot(px - x, pz - z);
+                    if (d > 1.9 && d < 3.3 && !(px == x && pz > z)) l.caja(px, Mapa.altura(px, pz), pz, px, Mapa.altura(px, pz) + 1 + (int) (Mapa.azar(px, 4, pz) * 3), pz, Blocks.BLACKSTONE);
+                }
+            }
+            case BARRAL -> {
+                if (t < 60) for (int k = 0; k < 3; k++) Flora.roca(l, x + r.nextInt(9) - 4, h, z + r.nextInt(9) - 4, 1.8 + r.nextDouble() * 1.4, Blocks.BLACKSTONE, Blocks.NETHERRACK, Blocks.GILDED_BLACKSTONE);
+            }
+            case RUINAS, TRINCHERAS, PEDRUSCOS, ARBOLES_SECOS -> {
+                if (Math.hypot(x, z) < 38) return;
+                if (t < 45) {
+                    // Columnata rota: unas en pie, otras en el suelo.
+                    for (int k = -2; k <= 2; k++) {
+                        int px = (int) Math.round(x + dx * k * 4), pz = (int) Math.round(z + dz * k * 4), n = r.nextInt(8);
+                        for (int v = -1; v <= n; v++) l.disco(px, Mapa.altura(px, pz) + v, pz, v < 1 ? 1.5 : 1, v < 1 ? Blocks.POLISHED_BLACKSTONE : Blocks.POLISHED_BASALT);
+                    }
+                } else if (t < 80) {
+                    muro(l, x - dx * 6, z - dz * 6, x + dx * 6, z + dz * 6, 3, 1, NEGRO);
+                    muro(l, x + dx * 6, z + dz * 6, x + dx * 6 - dz * 4, z + dz * 6 + dx * 4, 2, 1, NEGRO);
+                } else farola(l, x, z, Blocks.POLISHED_BLACKSTONE_WALL, Blocks.SOUL_LANTERN);
+            }
+            default -> {}
         }
     }
+
+    // Las calles no van a la misma distancia ni del todo rectas: cada manzana sale de un tamaño.
+    private static final int[] CALLES_X = {-164, -131, -104, -70, -42, -12, 25, 54, 88, 113, 146}, CALLES_Z = {-160, -134, -99, -72, -36, -7, 21, 57, 83, 118, 147};
 
     static boolean calle(int x, int z) {
         double d = Mapa.lejos(Zona.CIUDAD, x, z);
-        if (d > BARRIO || d < 20) return d < 24;
-        int a = Math.floorMod(x - Zona.CIUDAD.x + 3, MANZANA), b = Math.floorMod(z - Zona.CIUDAD.z + 3, MANZANA);
-        return a < 7 || b < 7;
+        Paraje p = Parajes.de(x, z);
+        if (d < 26 || p == Paraje.PARQUE || p == Paraje.DERRUMBE && Mapa.ruido(x, z + 60, 15) > 0.1 || d + Mapa.ruido(x, z, 30) * 22 > BARRIO) return d < 26;
+        double px = x - Zona.CIUDAD.x + Mapa.ruido(x, z + 200, 55) * 3, pz = z - Zona.CIUDAD.z + Mapa.ruido(x + 200, z, 55) * 3;
+        for (int c : CALLES_X) if (Math.abs(px - c) < 2.6 + (c == -12 ? 1.5 : 0)) return true;
+        for (int c : CALLES_Z) if (Math.abs(pz - c) < 2.6 + (c == 21 ? 1.5 : 0)) return true;
+        return false;
     }
 
     private static void ciudad(Lienzo l) {
         Zona q = Zona.CIUDAD;
-        int n = BARRIO / MANZANA + 1;
-        for (int i = -n; i < n; i++) for (int j = -n; j < n; j++) {
-            int x = q.x + i * MANZANA + 17 - MANZANA / 2 + 13, z = q.z + j * MANZANA + 17 - MANZANA / 2 + 13;
-            double d = Mapa.lejos(q, x, z);
-            if (!l.toca(x, z, 11) || d > BARRIO - 6 || Mapa.zona(x, z) != q || Mapa.cercaDeObra(x, z, 3) || Mapa.camino(x, z) < 12 || Cuevas.cercaDeBoca(x, z, 11)) continue;
-            Random r = Lienzo.azar(x, z, 41);
-            // Una de cada cuatro manzanas es un solar con escombros, para que haya claros.
-            if (r.nextInt(4) == 0) {
-                for (int k = 0; k < 4; k++) Flora.escombro(l, x + (k % 2) * 9 - 7, z + (k / 2) * 9 - 6, r);
-            } else casa(l, x, Mapa.altura(x, z), z, r);
-            farola(l, x - 10, z - 10, Blocks.POLISHED_DEEPSLATE_WALL, Blocks.LANTERN);
-        }
-    }
-
-    /** Casa de dos pisos con una puerta en cada lado y escalera interior: nadie puede atrincherarse en ella. */
-    private static void casa(Lienzo l, int cx, int y, int cz, Random r) {
-        int a = 6 + r.nextInt(2), b = 5 + r.nextInt(3);
-        double g = r.nextDouble() * 6;
-        l.solar(cx - a, cz - b, cx + a, cz + b, y, 11, Blocks.DEEPSLATE_TILES);
-        for (int x = cx - a; x <= cx + a; x++) for (int z = cz - b; z <= cz + b; z++) {
-            boolean ex = Math.abs(x - cx) == a, ez = Math.abs(z - cz) == b;
-            if (ex || ez) {
-                int alto = ex && ez ? 9 : (int) Math.round(7.2 + Math.sin(Math.atan2(z - cz, x - cx) * 2 + g) * 1.9), p = ex ? z - cz : x - cx;
-                boolean esquina = ex && ez;
-                for (int k = 1; k <= alto; k++) {
-                    boolean puerta = !esquina && Math.abs(p) <= 1 && k <= 3, ventana = !esquina && Math.floorMod(p, 4) == 0 && Math.abs(p) > 2 && (k == 2 || k == 7) || !esquina && p == 0 && k == 7;
-                    if (!puerta && !ventana) l.pon(x, y + k, z, esquina ? Blocks.POLISHED_DEEPSLATE : Mapa.elige(x, k, z, CASA));
-                }
-            } else if (Math.sin((x - cx) * 0.55 + g) + Math.cos((z - cz) * 0.5 + g) > -0.9) l.pon(x, y + 5, z, Mapa.elige(x, 5, z, TABLA));
-        }
-        // Tabique para cubrirse dentro, y la escalera de peldaños al piso de arriba.
-        l.caja(cx - 2, y + 1, cz + 1, cx - 2, y + 2, cz + 3, Blocks.POLISHED_DEEPSLATE);
-        for (int k = 1; k <= 5; k++) {
-            int x = cx + a - 1 - k + 0;
-            l.caja(x, y + 1, cz - b + 1, x, y + 8, cz - b + 2, Blocks.AIR);
-            l.caja(x, y + 1, cz - b + 1, x, y + k, cz - b + 2, Blocks.DEEPSLATE_TILES);
-        }
-        l.caja(cx + a - 7, y + 5, cz - b + 1, cx + a - 7, y + 5, cz - b + 3, Blocks.SPRUCE_PLANKS);
-        l.pon(cx, y + 5, cz, Blocks.SPRUCE_PLANKS);
-        l.pon(cx, y + 4, cz, FAROL);
-    }
-
-    /** Parcelas en cuadrícula con muros bajos y un paso en cada lado. */
-    private static void parcelas(Lienzo l) {
-        int px = 27, pz = 21;
-        for (int i = Math.floorDiv(l.x0 - 12, px); i <= Math.floorDiv(l.x0 + 28, px); i++) for (int j = Math.floorDiv(l.z0 - 10, pz); j <= Math.floorDiv(l.z0 + 26, pz); j++) {
-            int x = i * px + 13, z = j * pz + 10;
-            if (Mapa.zona(x - 12, z - 9) != Zona.CEMENTERIO || Mapa.zona(x + 12, z + 9) != Zona.CEMENTERIO || Mapa.zona(x + 12, z - 9) != Zona.CEMENTERIO || Mapa.zona(x - 12, z + 9) != Zona.CEMENTERIO
-                    || Mapa.cercaDeObra(x, z, 10) || Mapa.camino(x, z) < 6 || Cuevas.cercaDeBoca(x, z, 13)) continue;
-            Random r = Lienzo.azar(i, j, 51);
-            int que = r.nextInt(10);
-            if (que == 0) continue;
-            for (int lado = -1; lado <= 1; lado += 2) {
-                for (int s = -1; s <= 1; s += 2) {
-                    muro(l, x + s * 3, z + lado * 7, x + s * 10, z + lado * 7, 2, 1, MURO);
-                    muro(l, x + lado * 10, z + s * 3, x + lado * 10, z + s * 7, 2, 1, MURO);
+        for (int i = 0; i < CALLES_X.length - 1; i++) for (int j = 0; j < CALLES_Z.length - 1; j++) {
+            int x = q.x + (CALLES_X[i] + CALLES_X[i + 1]) / 2, z = q.z + (CALLES_Z[j] + CALLES_Z[j + 1]) / 2, a = (CALLES_X[i + 1] - CALLES_X[i]) / 2 - 6, b = (CALLES_Z[j + 1] - CALLES_Z[j]) / 2 - 6;
+            if (!l.toca(x, z, 22) || Mapa.lejos(q, x, z) > BARRIO || Mapa.zona(x, z) != q || Cuevas.cercaDeBoca(x, z, 13)) continue;
+            // Si pasa un camino por la manzana, la casa se encoge y se aparta de él.
+            int[] hueco = null;
+            for (int m = 0; m < 9 && hueco == null; m++) {
+                int na = Math.max(5, a - m), nb = Math.max(5, b - m);
+                for (int dx = 0; dx <= 12 && hueco == null; dx += 3) for (int dz = 0; dz <= 12 && hueco == null; dz += 3) for (int s = 0; s < 4 && hueco == null; s++) {
+                    int px = x + (s % 2 == 0 ? dx : -dx), pz = z + (s < 2 ? dz : -dz);
+                    if (Math.abs(px - x) <= a + 1 - na && Math.abs(pz - z) <= b + 1 - nb && cabe(px, pz, na, nb)) hueco = new int[]{px, pz, na, nb};
                 }
             }
-            if (que < 7) for (int a = -7; a <= 7; a += 5) for (int b = -4; b <= 4; b += 4) Flora.lapida(l, x + a, z + b, r);
-            else if (que == 7) {
-                l.caja(x - 2, Mapa.altura(x, z), z - 1, x + 2, Mapa.altura(x, z) + 1, z + 1, Blocks.POLISHED_DEEPSLATE);
-                l.caja(x, Mapa.altura(x, z) + 2, z, x, Mapa.altura(x, z) + 5, z, Blocks.STONE_BRICKS);
-                l.caja(x - 1, Mapa.altura(x, z) + 4, z, x + 1, Mapa.altura(x, z) + 4, z, Blocks.STONE_BRICKS);
-            } else if (!Flora.cercaDeCofre(x, z)) Flora.arbol(l, x, Mapa.altura(x, z), z, r, Blocks.DARK_OAK_LOG, null);
-            if ((i + j) % 2 == 0) farola(l, x + 10, z + 7, Blocks.STONE_BRICK_WALL, Blocks.SOUL_LANTERN);
+            if (hueco == null) continue;
+            x = hueco[0];
+            z = hueco[1];
+            a = hueco[2];
+            b = hueco[3];
+            Random r = Lienzo.azar(x, z, 41);
+            Paraje p = Parajes.de(x, z);
+            int t = r.nextInt(100);
+            if (p == Paraje.PARQUE) continue;
+            if (Mapa.altura(x, z) < Mapa.AGUA + 1 || Cauces.cerca(x, z).d() < 26) continue;
+            if (p == Paraje.MERCADO && t < 65) puestos(l, x, z, a, b, r);
+            else if (p == Paraje.DERRUMBE ? t < 70 : t < 18) {
+                // Solar con escombros, o la casa hundida sobre sí misma.
+                for (int k = 0; k < 6; k++) Flora.escombro(l, x + r.nextInt(2 * a) - a, z + r.nextInt(2 * b) - b, r);
+                for (int k = 0; k < 3; k++) {
+                    int px = x + r.nextInt(a) - a / 2, pz = z + r.nextInt(b) - b / 2;
+                    Flora.roca(l, px, Mapa.altura(px, pz), pz, 2 + r.nextDouble() * 1.6, Blocks.COBBLED_DEEPSLATE, Blocks.DEEPSLATE_BRICKS, Blocks.CRACKED_DEEPSLATE_BRICKS);
+                }
+            } else {
+                int ca = Math.max(5, Math.min(11, a - r.nextInt(3))), cb = Math.max(5, Math.min(10, b - r.nextInt(3)));
+                casa(l, x + (a > ca ? r.nextInt(a - ca + 1) : 0) * (r.nextBoolean() ? 1 : -1), Mapa.altura(x, z), z, ca, cb, 1 + (t > 45 ? 1 : 0) + (t > 85 ? 1 : 0), r);
+            }
+            if (t % 3 > 0) farola(l, x - a - 2, z - b - 2, Blocks.POLISHED_DEEPSLATE_WALL, Blocks.LANTERN);
+        }
+    }
+
+    private static boolean cabe(int x, int z, int a, int b) {
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (Mapa.camino(x + i * a, z + j * b) < 4 || Mapa.cercaDeObra(x + i * a, z + j * b, 1)) return false;
+        return true;
+    }
+
+    /** Lo que se quedó tirado en los solares: va antes que las casas, que lo quitan donde se levantan. */
+    private static void trastos(Lienzo l, Zona q, int x, int z, Random r) {
+        double d = Mapa.lejos(q, x, z);
+        if (q != Zona.CIUDAD || d < 37 || d > BARRIO || Parajes.de(x, z) == Paraje.PARQUE || Mapa.camino(x, z) < 6 || calle(x, z) || Math.hypot(x - Hito.RELOJ.x, z - Hito.RELOJ.z) < 24 || Cuevas.cercaDeBoca(x, z, 6) || Flora.cercaDeCofre(x, z)) return;
+        for (Mapa.Sitio s : Mapa.sitios()) if (s.radio() == 14 && Math.hypot(s.x() - x, s.z() - z) < 18) return;
+        int h = Mapa.altura(x, z), t = r.nextInt(100);
+        if (h < Mapa.AGUA) return;
+        if (t < 34) Flora.escombro(l, x, z, r);
+        else if (t < 50) for (int k = 0; k < 4; k++) l.caja(x + k % 2, h, z + k / 2, x + k % 2, h + 1 + r.nextInt(3), z + k / 2, r.nextInt(3) == 0 ? Blocks.BARREL : Blocks.SPRUCE_PLANKS);
+        else if (t < 64) {
+            // Carro volcado.
+            l.caja(x - 2, h + 1, z - 1, x + 2, h + 1, z + 1, Blocks.DARK_OAK_PLANKS);
+            l.caja(x - 2, h + 2, z - 1, x + 2, h + 2, z - 1, Blocks.SPRUCE_PLANKS);
+            l.caja(x - 2, h + 2, z - 1, x - 2, h + 2, z + 1, Blocks.SPRUCE_PLANKS);
+            l.pon(x + 1, h + 2, z, Blocks.HAY_BLOCK);
+        } else if (t < 80) muro(l, x - 4, z, x + 3, z + r.nextInt(5) - 2, 3, 1, CASA);
+        else if (t < 90) Flora.arbol(l, x, h, z, r, Blocks.DARK_OAK_LOG, null);
+        else farola(l, x, z, Blocks.POLISHED_DEEPSLATE_WALL, Blocks.LANTERN);
+    }
+
+    /** Puestos de mercado: mostradores bajos con un toldo a medias. */
+    private static void puestos(Lienzo l, int x, int z, int a, int b, Random r) {
+        for (int i = -a + 3; i <= a - 3; i += 7) for (int j = -b + 3; j <= b - 3; j += 7) {
+            if (r.nextInt(5) == 0) continue;
+            int px = x + i, pz = z + j, h = Mapa.altura(px, pz);
+            Block tela = r.nextBoolean() ? Blocks.BROWN_WOOL : Blocks.GRAY_WOOL;
+            l.caja(px - 2, h + 1, pz - 1, px + 1, h + 1, pz - 1, Blocks.SPRUCE_PLANKS);
+            for (int s = -2; s <= 1; s += 3) for (int t = -1; t <= 1; t += 2) l.caja(px + s, h + 1, pz + t, px + s, h + 3, pz + t, Blocks.DARK_OAK_FENCE);
+            for (int dx = -2; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (Mapa.azar(px + dx, 7, pz + dz) < 0.8) l.pon(px + dx, h + 4, pz + dz, tela);
+            if (r.nextInt(3) == 0) l.pon(px, h + 2, pz - 1, Blocks.LANTERN);
+        }
+    }
+
+    /** Casa de uno a tres pisos, con una puerta en cada lado y escalera interior: nadie puede atrincherarse en ella. */
+    private static void casa(Lienzo l, int cx, int y, int cz, int a, int b, int pisos, Random r) {
+        double g = r.nextDouble() * 6;
+        int cima = pisos * 5;
+        l.solar(cx - a, cz - b, cx + a, cz + b, y, cima + 4, Blocks.DEEPSLATE_TILES);
+        for (int x = Math.max(cx - a, l.x0); x <= Math.min(cx + a, l.x0 + 15); x++) for (int z = Math.max(cz - b, l.z0); z <= Math.min(cz + b, l.z0 + 15); z++) {
+            boolean ex = Math.abs(x - cx) == a, ez = Math.abs(z - cz) == b, esquina = ex && ez;
+            if (ex || ez) {
+                int alto = esquina ? cima + 1 : (int) Math.round(cima - 0.5 + Math.sin(Math.atan2(z - cz, x - cx) * 2 + g) * 2), p = ex ? z - cz : x - cx;
+                for (int k = 1; k <= alto; k++) {
+                    int n = Math.floorMod(k, 5);
+                    boolean puerta = !esquina && Math.abs(p) <= 1 && k <= 3, ventana = !esquina && Math.floorMod(p, 4) == 0 && (Math.abs(p) > 2 || k > 5) && n == 2;
+                    if (!puerta && !ventana) l.pon(x, y + k, z, esquina ? Blocks.POLISHED_DEEPSLATE : Mapa.elige(x, k, z, CASA));
+                }
+            } else for (int k = 5; k <= cima; k += 5) if (k < cima ? Math.sin((x - cx) * 0.55 + g) + Math.cos((z - cz) * 0.5 + g) > -1.2 : Mapa.ruido(x + g * 50, z, 9) > -0.1) l.pon(x, y + k, z, Mapa.elige(x, k, z, TABLA));
+        }
+        l.caja(cx - 2, y + 1, cz + 1, cx - 2, y + 2, cz + Math.min(3, b - 1), Blocks.POLISHED_DEEPSLATE);
+        // La escalera cambia de lado en cada piso.
+        for (int n = 0; n < pisos - 1; n++) {
+            int s = n % 2 == 0 ? 1 : -1, z0 = cz + (s > 0 ? -b + 1 : b - 2), base = y + n * 5;
+            for (int k = 1; k <= 5; k++) {
+                int x = cx + s * (a - 1 - k);
+                l.caja(x, base + 1, z0, x, base + 8, z0 + 1, Blocks.AIR);
+                l.caja(x, base + 1, z0, x, base + k, z0 + 1, Blocks.DEEPSLATE_TILES);
+            }
+            int fin = cx + s * (a - 7);
+            l.caja(Math.min(fin, cx), base + 5, z0, Math.max(fin, cx), base + 5, z0 + 1, Blocks.SPRUCE_PLANKS);
+            l.pon(cx, base + 5, cz, Blocks.SPRUCE_PLANKS);
+            l.pon(cx, base + 4, cz, FAROL);
+        }
+    }
+
+    /** Grupos de tumbas, cada uno girado a su manera y con restos de tapia por un lado o dos. */
+    private static void tumbas(Lienzo l, Zona q, int x, int z, Random r) {
+        if (q != Zona.CEMENTERIO || Parajes.de(x, z) != Paraje.TUMBAS || !libre(x, z, 8) || r.nextInt(6) == 0) return;
+        double a = Mapa.ruido(x + 900, z, 120) * 2.2 + r.nextDouble() * 0.5, dx = Math.cos(a), dz = Math.sin(a);
+        int filas = 2 + r.nextInt(2), largo = 3 + r.nextInt(3);
+        for (int i = 0; i < largo; i++) for (int j = 0; j < filas; j++) {
+            double u = (i - (largo - 1) / 2.0) * 3.4 + r.nextDouble() * 0.8, v = (j - (filas - 1) / 2.0) * 4.6 + r.nextDouble() * 0.8;
+            Flora.lapida(l, (int) Math.round(x + dx * u - dz * v), (int) Math.round(z + dz * u + dx * v), r);
+        }
+        double n = largo * 1.7 + 1.5, m = filas * 2.3 + 1.5;
+        if (r.nextInt(3) > 0) muro(l, x - dx * n - dz * m, z - dz * n + dx * m, x + dx * n * 0.4 - dz * m, z + dz * n * 0.4 + dx * m, 2, 1, MURO);
+        if (r.nextInt(3) == 0) muro(l, x + dx * n + dz * m, z + dz * n - dx * m, x + dx * n - dz * m * 0.3, z + dz * n + dx * m * 0.3, 2, 1, MURO);
+        if (r.nextInt(3) == 0) farola(l, (int) Math.round(x + dx * n), (int) Math.round(z + dz * n), Blocks.STONE_BRICK_WALL, Blocks.SOUL_LANTERN);
+    }
+
+    /** Puerta de piedra en la falda de cada túmulo, con una cámara pequeña detrás que lo cruza de lado a lado. */
+    private static void tumulos(Lienzo l) {
+        for (int i = -10; i <= 9; i++) for (int j = -1; j <= 14; j++) {
+            if (Mapa.azar(j, 42, i) < 0.22) continue;
+            int x = (int) Math.round(Parajes.bultoX(i, j, 36, 2)), z = (int) Math.round(Parajes.bultoZ(i, j, 36, 2)), h = Mapa.altura(x, z);
+            if (!l.toca(x, z, 13) || Mapa.zona(x, z) != Zona.CEMENTERIO || Parajes.de(x, z) != Paraje.TUMULOS || !libre(x, z, 9) || h - Mapa.altura(x, z + 12) < 4 || h - Mapa.altura(x, z - 12) < 4) continue;
+            int y = Math.max(Mapa.altura(x, z + 11), Mapa.altura(x, z - 11));
+            for (int d = -11; d <= 11; d++) for (int w = -2; w <= 2; w++) for (int k = 0; k <= 4; k++) {
+                int px = x + w, pz = z + d;
+                if (Mapa.altura(px, pz) < y + k && k > 0 && Math.abs(d) > 9) continue;
+                boolean hueco = Math.abs(w) < 2 && k > 0 && k < 4;
+                if (hueco || Mapa.altura(px, pz) >= y + k - 1) l.pon(px, y + k, pz, hueco ? Blocks.AIR : Mapa.elige(px, k, pz, MURO));
+            }
+            l.pon(x + 1, y + 1, z, Blocks.BONE_BLOCK);
+            l.pon(x + 1, y + 2, z, Blocks.SOUL_LANTERN);
         }
     }
 
     /** Plataformas de setas a la misma altura que se tocan entre sí, con dos subidas en espiral. */
     private static void hongos(Lienzo l, Zona q, int x, int z, Random r) {
-        if (q != Zona.HONGOS || !libre(x, z, 14)) return;
+        if (q != Zona.HONGOS || Parajes.de(x, z) != Paraje.SOMBREROS || !libre(x, z, 13)) return;
         int h = Mapa.altura(x, z), alto = 7 + r.nextInt(3), y = h + alto;
         double giro = r.nextDouble() * 6;
         plataforma(l, x, z, y, 7, r);
@@ -303,7 +462,7 @@ final class Frentes {
 
     /** Pasarelas de tres de ancho sobre el agua, con antepechos a trozos y faroles. */
     private static void pasarelas(Lienzo l, Zona q, int x, int z, Random r) {
-        if (q != Zona.PANTANO) return;
+        if (q != Zona.PANTANO || Parajes.de(x, z) == Paraje.TURBERA) return;
         for (int s = 0; s < 2; s++) {
             double a = s * Math.PI / 2 + (r.nextDouble() - 0.5) * 0.6;
             for (int d = -32; d <= 32; d++) for (int w = -1; w <= 1; w++) {
@@ -340,13 +499,13 @@ final class Frentes {
 
     /** Costillares tumbados: cobertura larga entre dunas, y se atraviesan por dentro. */
     private static void costillar(Lienzo l, Zona q, int x, int z, Random r) {
-        if (q != Zona.HUESOS || !libre(x, z, 13)) return;
+        if (q != Zona.HUESOS || Parajes.de(x, z) == Paraje.SALAR || Parajes.de(x, z) == Paraje.AGUJAS || !libre(x, z, 13)) return;
         Obras.costillas(l, x, Mapa.altura(x, z) - 1, z, 3 + r.nextInt(3), 8, 7, 1);
     }
 
     /** Raíces en arco: por debajo se pasa, por encima se sube, y las bases tapan a quien se pegue a ellas. */
     private static void raices(Lienzo l, Zona q, int x, int z, Random r) {
-        if (q != Zona.CARMESI || r.nextInt(3) == 0 || !libre(x, z, 7)) return;
+        if (q != Zona.CARMESI || r.nextInt(3) == 0 || Parajes.de(x, z) != Paraje.RAIGAMBRE && r.nextInt(3) > 0 || Parajes.de(x, z) == Paraje.AZUL || !libre(x, z, 7)) return;
         double a = r.nextDouble() * Math.PI, n = 5 + r.nextDouble() * 5, alto = 3.5 + r.nextDouble() * 3;
         double px = 0, py = 0, pz = 0;
         for (int k = 0; k <= 12; k++) {
@@ -363,192 +522,22 @@ final class Frentes {
     /** Cobertura suelta en las zonas abiertas que no tienen otra cosa. */
     private static void parapeto(Lienzo l, Zona q, int x, int z, Random r) {
         Block[] m = switch (q) {
-            case HIELO -> Mapa.lejos(q, x, z) < 100 ? null : HIELO;
+            case HIELO -> Parajes.de(x, z) == Paraje.TAIGA ? new Block[]{Blocks.STONE, Blocks.COBBLESTONE} : null;
             case CENIZA -> Mapa.lejos(q, x, z) < 72 ? null : new Block[]{Blocks.BASALT, Blocks.SMOOTH_BASALT, Blocks.POLISHED_BASALT};
             case HUESOS -> new Block[]{Blocks.BONE_BLOCK};
-            case CIUDAD -> Mapa.lejos(q, x, z) < BARRIO + 12 ? null : CASA;
+            case CIUDAD -> Mapa.lejos(q, x, z) < BARRIO && Parajes.de(x, z) != Paraje.PARQUE ? null : CASA;
             case DESIERTO -> new Block[]{Blocks.RED_SANDSTONE, Blocks.CUT_RED_SANDSTONE};
             case BOSQUE -> new Block[]{Blocks.MOSSY_COBBLESTONE, Blocks.COBBLESTONE};
+            case CEMENTERIO -> Parajes.de(x, z) == Paraje.TUMBAS ? null : MURO;
+            case HONGOS -> new Block[]{Blocks.MOSSY_COBBLESTONE, Blocks.COBBLESTONE};
+            case CARMESI -> new Block[]{Blocks.BLACKSTONE, Blocks.POLISHED_BLACKSTONE};
+            case CRISTAL -> new Block[]{Blocks.SMOOTH_BASALT, Blocks.CALCITE};
             default -> null;
         };
-        if (m == null || !libre(x, z, 6)) return;
+        if (m == null || !libre(x, z, 6) || Mapa.mojado(x, z)) return;
         double a = r.nextDouble() * Math.PI, n = 2 + r.nextDouble() * 2, dx = Math.cos(a) * n, dz = Math.sin(a) * n;
         muro(l, x - dx, z - dz, x + dx, z + dz, 2 + r.nextInt(2), 1, m);
         // En ángulo, para que no baste con rodearlo por un lado.
         if (r.nextBoolean()) muro(l, x + dx, z + dz, x + dx - dz * 0.8, z + dz + dx * 0.8, 2, 1, m);
-    }
-
-    // ---------------------------------------------------------------- cuevas
-
-    /** Desnivel propio de cada caverna, que se suma a un suelo casi plano. {@code d} va de 0 en el centro a 1 en la pared. */
-    static double relieveCueva(Zona q, double dx, double dz, double d, double radio) {
-        double eje = Math.min(Math.abs(dx), Math.abs(dz));
-        return switch (q) {
-            // Galería alta alrededor de un ruedo, con cuatro rampas.
-            case CENTRO -> 5 * (eje < 4 ? Mapa.suave(0.40, 0.66, d) : Mapa.suave(0.57, 0.59, d));
-            // Tarima de tres escalones en el centro: quien la tiene, manda, pero se sube por los cuatro lados.
-            case ABISMO -> eje < 4 ? 9 * (1 - Mapa.suave(0.10, 0.50, d)) : 3 * (3 - Mapa.suave(0.16, 0.175, d) - Mapa.suave(0.29, 0.305, d) - Mapa.suave(0.42, 0.435, d));
-            // Garganta con un borde alto a cada lado.
-            case DESIERTO -> 6 * (Math.abs(Math.abs(dx) - radio * 0.42) < 6 ? Mapa.suave(4, 18, Math.abs(dz)) : Mapa.suave(10, 11, Math.abs(dz)));
-            // Foso en cruz con cinco pasos.
-            case CENIZA -> eje > 3.5 || d < 0.16 || d > 0.74 || Math.abs(d - 0.45) < 0.075 ? 0 : -4;
-            // Lago en anillo con una isla y cuatro pasos.
-            case BOSQUE -> eje < 4 ? 0 : -4 * Mapa.suave(0.20, 0.25, d) * (1 - Mapa.suave(0.42, 0.47, d));
-            case PANTANO -> Mapa.ruido(dx + 40, dz, 21) * 3.4 - 0.6;
-            default -> 0;
-        };
-    }
-
-    static void cueva(Lienzo l, Caverna c) {
-        Zona q = c.zona();
-        lamparas(l, c);
-        BlockPos claro = Cuevas.orilla(c);
-        int m = (int) (c.radio() * 1.5);
-        switch (q) {
-            case CEMENTERIO -> {
-                // Sala de columnas en cuadrícula.
-                for (int x = -m; x <= m; x += 12) for (int z = -m; z <= m; z += 12) enCueva(l, c, claro, c.x() + x + 5, c.z() + z + 5, 0.86, (px, s, pz, t) -> Flora.columna(l, px, s, pz, t, 1.6, Blocks.DEEPSLATE_BRICKS, Blocks.DEEPSLATE_BRICKS, Blocks.DEEPSLATE_BRICKS, Blocks.CRACKED_DEEPSLATE_BRICKS));
-            }
-            case CIUDAD -> mina(l, c);
-            case HUESOS -> {
-                int s = c.suelo(c.x(), c.z(), c.d(c.x(), c.z()));
-                Obras.costillas(l, c.x(), s - 1, c.z(), Math.min(9, c.radio() / 7), 11, 9, 1.2);
-                sueltos(l, c, claro, 16);
-            }
-            case HONGOS -> {
-                for (int i = 0; i < 3; i++) {
-                    double a = i * 2.094 + 0.5;
-                    int px = c.x() + (int) (Math.cos(a) * c.radio() * 0.42), pz = c.z() + (int) (Math.sin(a) * c.radio() * 0.42);
-                    enCueva(l, c, claro, px, pz, 0.7, (x, s, z, t) -> {
-                        if (t - s < 13) return;
-                        Random r = Lienzo.azar(x, z, 8);
-                        for (int k = s - 2; k < s + 6; k++) l.disco(x, k, z, 2, Blocks.MUSHROOM_STEM);
-                        l.disco(x, s + 6, z, 7.4, Blocks.BROWN_MUSHROOM_BLOCK);
-                        l.disco(x, s + 5, z, 5, Blocks.SHROOMLIGHT, Blocks.MUSHROOM_STEM, Blocks.MUSHROOM_STEM);
-                        espiralEn(l, x, z, s, s + 6, r.nextDouble() * 6);
-                    });
-                }
-                sueltos(l, c, claro, 15);
-            }
-            case CRISTAL -> {
-                for (int k = 0; k < 6; k++) for (int n = 0; n < 9; n++) {
-                    if ((n + k) % 3 == 2) continue;
-                    double a = k * Math.PI / 3 + 0.3, r = 14 + n * 6;
-                    enCueva(l, c, claro, (int) (c.x() + Math.cos(a) * r), (int) (c.z() + Math.sin(a) * r), 0.82, (x, s, z, t) -> {
-                        Flora.roca(l, x, s, z, 2.3, Blocks.SMOOTH_BASALT, Blocks.AMETHYST_BLOCK);
-                        Flora.cristales(l, x, s, z, Math.min(t - s - 4, 8), Lienzo.azar(x, z, 4));
-                    });
-                }
-            }
-            case HIELO -> {
-                for (int n = 0; n < 3; n++) for (int k = 0; k < 5 + n * 3; k++) {
-                    double r = 13 + n * 13, a = (k + n * 0.4) * Math.PI * 2 / (5 + n * 3);
-                    enCueva(l, c, claro, (int) (c.x() + Math.cos(a) * r), (int) (c.z() + Math.sin(a) * r), 0.8, (x, s, z, t) -> {
-                        for (int w = -3; w <= 3; w++) l.caja((int) Math.round(x - Math.sin(a) * w), s, (int) Math.round(z + Math.cos(a) * w), (int) Math.round(x - Math.sin(a) * w), s + (Math.abs(w) < 2 ? 1 : 3), (int) Math.round(z + Math.cos(a) * w), w % 2 == 0 ? Blocks.BLUE_ICE : Blocks.PACKED_ICE);
-                    });
-                }
-            }
-            case DESIERTO -> {
-                for (int lado = -1; lado <= 1; lado += 2) for (int dz = -12; dz <= 12; dz++) for (int w = -1; w <= 1; w++) {
-                    int x = c.x() + (int) (lado * c.radio() * 0.16) + w, z = c.z() + dz;
-                    l.pon(x, c.y() + 7, z, Blocks.CUT_RED_SANDSTONE);
-                    if (w != 0 && Math.floorMod(dz, 6) < 3) l.pon(x, c.y() + 8, z, Blocks.RED_SANDSTONE_WALL);
-                }
-                sueltos(l, c, claro, 15);
-            }
-            case CENTRO, ABISMO -> {
-                for (int k = 0; k < 12; k++) {
-                    double a = (k + 0.5) * Math.PI / 6, r = c.radio() * (q == Zona.CENTRO ? 0.36 : 0.6);
-                    enCueva(l, c, claro, (int) (c.x() + Math.cos(a) * r), (int) (c.z() + Math.sin(a) * r), 0.85, (x, s, z, t) -> {
-                        if (t - s > 8) l.caja(x - 1, s, z - 1, x + 1, s + 3 + (x & 1), z + 1, q == Zona.CENTRO ? Blocks.POLISHED_BLACKSTONE_BRICKS : Blocks.POLISHED_DEEPSLATE);
-                    });
-                }
-            }
-            case CARMESI -> {
-                for (int x = -m; x <= m; x += 17) for (int z = -m; z <= m; z += 17) enCueva(l, c, claro, c.x() + x + Math.floorMod(z, 7), c.z() + z + Math.floorMod(x, 5), 0.78, (px, s, pz, t) -> {
-                    double a = Mapa.azar(px, 3, pz) * Math.PI, ax = Math.cos(a) * 6, az = Math.sin(a) * 6;
-                    l.linea(px - ax, s - 1, pz - az, px, s + 5, pz, 1.4, 1, Blocks.CRIMSON_HYPHAE);
-                    l.linea(px, s + 5, pz, px + ax, s - 1, pz + az, 1, 1.4, Blocks.CRIMSON_HYPHAE);
-                });
-                sueltos(l, c, claro, 21);
-            }
-            default -> sueltos(l, c, claro, 13);
-        }
-    }
-
-    private interface EnCueva {
-        void en(int x, int suelo, int z, int techo);
-    }
-
-    private static void enCueva(Lienzo l, Caverna c, BlockPos claro, int x, int z, double hasta, EnCueva e) {
-        if (!l.toca(x, z, 11) || Math.hypot(x - claro.getX(), z - claro.getZ()) < 8) return;
-        double d = c.d(x, z);
-        if (d > hasta) return;
-        int s = c.suelo(x, z, d), t = Math.min(c.techo(x, z, d), Mapa.altura(x, z) - 8);
-        if (t - s > 7 && (c.liquido() == null || s >= c.y() - 1)) e.en(x, s, z, t);
-    }
-
-    /** Lo que ya crecía en esa cueva, más separado. */
-    private static void sueltos(Lienzo l, Caverna c, BlockPos claro, int celda) {
-        int n = (int) (c.radio() * 1.5 / celda) + 1;
-        for (int i = -n; i <= n; i++) for (int j = -n; j <= n; j++) {
-            Random r = Lienzo.azar(c.x() + i, c.z() + j, 61);
-            int x = c.x() + i * celda + r.nextInt(6) - 3, z = c.z() + j * celda + r.nextInt(6) - 3;
-            if (r.nextInt(3) > 0) enCueva(l, c, claro, x, z, 0.78, (px, s, pz, t) -> Flora.deCueva(l, c.zona(), px, s, pz, t, r));
-        }
-    }
-
-    private static void espiralEn(Lienzo l, int x, int z, int abajo, int y, double giro) {
-        for (int k = 0; y - k > abajo; k++) {
-            double a = giro - k * 0.52;
-            for (double n = 2.9; n <= 4.9; n += 0.5) for (double b = -0.28; b <= 0.28; b += 0.14) {
-                int px = (int) Math.round(x + Math.cos(a + b) * n), pz = (int) Math.round(z + Math.sin(a + b) * n);
-                l.caja(px, y - k + 1, pz, px, Math.max(y - k + 3, k < 5 ? y : 0), pz, Blocks.AIR);
-                l.pon(px, y - k, pz, k == 0 ? Blocks.BROWN_MUSHROOM_BLOCK : Blocks.MUSHROOM_STEM);
-            }
-        }
-    }
-
-    /** Pasarelas en cruz a siete bloques de altura, con una escalera de peldaños en cada extremo. */
-    private static void mina(Lienzo l, Caverna c) {
-        int n = (int) (c.radio() * 0.62), y = c.y() + 7;
-        for (int eje = 0; eje < 2; eje++) for (int d = -n; d <= n; d++) for (int w = -1; w <= 1; w++) {
-            int x = c.x() + (eje == 0 ? d : w), z = c.z() + (eje == 0 ? w : d);
-            if (!l.dentro(x, z)) continue;
-            double q = c.d(x, z);
-            int s = c.suelo(x, z, q), baja = Math.max(0, Math.abs(d) - (n - 9));
-            if (q > 0.95 || y - baja <= s) continue;
-            l.caja(x, y - baja + 1, z, x, y - baja + 3, z, Blocks.AIR);
-            l.pon(x, y - baja, z, Mapa.elige(x, 2, z, TABLA));
-            if (w == 0) continue;
-            if (Math.floorMod(d, 9) == 0) l.caja(x, s + 1, z, x, y - baja - 1, z, Blocks.DARK_OAK_LOG);
-            // Barandilla a trozos: cubre, pero deja saltar abajo.
-            if (baja == 0 && Math.abs(d) > 2 && Math.floorMod(d, 7) < 3) l.pon(x, y + 1, z, Blocks.DARK_OAK_PLANKS);
-        }
-        sueltos(l, c, Cuevas.orilla(c), 17);
-    }
-
-    /** Ninguna caverna depende de la suerte para verse: una luz cada catorce bloques. */
-    private static void lamparas(Lienzo l, Caverna c) {
-        Block luz = switch (c.zona()) {
-            case HIELO, ABISMO -> Blocks.SEA_LANTERN;
-            case HONGOS, CARMESI, CENIZA -> Blocks.SHROOMLIGHT;
-            case PANTANO, BOSQUE -> Blocks.VERDANT_FROGLIGHT;
-            case DESIERTO, HUESOS -> Blocks.OCHRE_FROGLIGHT;
-            case CRISTAL -> Blocks.PEARLESCENT_FROGLIGHT;
-            default -> Blocks.SOUL_LANTERN;
-        };
-        BlockPos claro = Cuevas.orilla(c);
-        int m = (int) (c.radio() * 1.5 / 14) + 1;
-        for (int i = -m; i <= m; i++) for (int j = -m; j <= m; j++) {
-            int x = c.x() + i * 14 + 7 * (j & 1), z = c.z() + j * 14 + 3;
-            if (!l.dentro(x, z)) continue;
-            double d = c.d(x, z);
-            if (d > 0.9 || Math.hypot(x - claro.getX(), z - claro.getZ()) < 5) continue;
-            int s = Math.max(c.suelo(x, z, d), c.liquido() == null ? -99 : c.y() - 1);
-            l.pon(x, s + 1, z, Blocks.POLISHED_DEEPSLATE_WALL);
-            l.pon(x, s + 2, z, Blocks.POLISHED_DEEPSLATE_WALL);
-            l.pon(x, s + 3, z, luz);
-        }
     }
 }

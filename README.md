@@ -20,6 +20,8 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio preparar` | Centra la zona, registra los cofres del mapa y genera el terreno |
 | `/purgatorio arena [lugar] [cueva]` | Visita la arena sin empezar partida. Lugares: `plaza`, `bosque`, `cementerio`, `ciudad`, `hongos`, `pantano`, `abismo`, `hielo`, `cristal`, `huesos`, `desierto`, `volcan`, `carmesi`. Con `cueva` detrás, a la caverna que hay debajo |
 | `/purgatorio arena <lugar> entrada` | A la entrada de las cuevas de esa zona que está junto al camino |
+| `/purgatorio arena cueva <bioma>` | A una caverna de ese bioma: `jardin`, `osario`, `mina`, `setas`, `raices`, `profunda`, `glaciar`, `geoda`, `goteras`, `templo`, `magma`, `carmesi`, `distorsion`, `mar`, `luciernagas`, `arrecife`, `panal`, `cobre`, `ruedo` |
+| `/purgatorio arena hito <lugar>` | A un lugar con nombre: `menhires`, `puente_roto`, `reloj`, `corro`, `barco`, `portico`, `galeon`, `geoda`, `mano`, `oasis`, `organo`, `hongo_azul` |
 | `/purgatorio arena volver` | Te devuelve a donde estabas |
 | `/purgatorio zona centro <tamaño>` | Centra la zona donde estás |
 | `/purgatorio zona cerrar <tamaño> <segundos>` | La cierra poco a poco |
@@ -38,7 +40,7 @@ Todo está también en el panel, en «Controles...».
 
 ## Mapa
 
-La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques con 12 biomas alrededor de una plaza, una caverna bajo cada uno y túneles que las unen. El terreno está en `mapa/Mapa.java`, las cuevas en `mapa/Cuevas.java`, lo que crece en `mapa/Flora.java`, las coberturas y formas de combate de cada zona en `mapa/Frentes.java` y los edificios en `mapa/Obras.java`. Al cambiar el diseño hay que subir `Mapa.VERSION`: los mundos con otra versión apartan la arena vieja en `dimensions/purgatorio/arena_antigua_N` y generan la nueva.
+La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques: 12 biomas alrededor de una plaza, cada uno con cuatro parajes distintos, ríos, barrancos y una red de caminos. Debajo hay dos pisos de cuevas con 19 biomas propios, 35 cavernas, galerías, pozos y 52 entradas. El código está en `mapa/`: `Mapa` (terreno y caminos), `Parajes`, `Cauces` (ríos y barrancos), `Hito`, `Obras`, `Frentes` y `Flora` para la superficie; `Cuevas` (trazado) y `Grutas` (biomas) para el subsuelo. Con cada cambio del diseño hay que subir `Mapa.VERSION`. Al llegar a un sitio conocido se lee su nombre (`nombresLugares` en la configuración).
 
 `worldgen/noise_settings/arena.json` ya no se usa, pero no se puede borrar: los mundos abiertos con la 0.2 lo nombran en su `level.dat` y sin él no arrancan.
 

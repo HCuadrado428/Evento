@@ -53,6 +53,12 @@ public final class Comandos {
         for (Mapa.Zona z : Mapa.Zona.values()) {
             arena.then(literal(z.id()).executes(c -> visitar(c, z, "")).then(literal("cueva").executes(c -> visitar(c, z, "cueva"))).then(literal("entrada").executes(c -> visitar(c, z, "entrada"))));
         }
+        // Las cuevas tienen biomas propios, y los hitos nombre: se puede ir a cualquiera.
+        var cueva = literal("cueva");
+        for (String g : Mapa.grutas()) cueva.then(literal(g).executes(c -> visitar(c, p -> Arena.visitar(p, Mapa.gruta(g), Mapa.gruta(g).offset(20, 0, 0), true))));
+        var hito = literal("hito");
+        for (String h : Mapa.hitos()) hito.then(literal(h).executes(c -> visitar(c, p -> Arena.visitar(p, Mapa.junto(h), Mapa.hito(h), false))));
+        arena.then(cueva).then(hito);
         arena.then(literal("volver").executes(c -> responder(c, Arena.volver(c.getSource().getPlayerOrException()), "arena.volver")));
 
         e.getDispatcher().register(literal("purgatorio").requires(s -> s.hasPermission(2))
@@ -136,9 +142,13 @@ public final class Comandos {
     }
 
     private static int visitar(CommandContext<CommandSourceStack> c, Mapa.Zona zona, String donde) throws CommandSyntaxException {
+        return visitar(c, p -> Arena.visitar(p, zona, donde));
+    }
+
+    private static int visitar(CommandContext<CommandSourceStack> c, java.util.function.Consumer<ServerPlayer> ir) throws CommandSyntaxException {
         ServerPlayer p = c.getSource().getPlayerOrException();
         if (Arena.participa(p)) return responder(c, false, "arena");
-        Arena.visitar(p, zona, donde);
+        ir.accept(p);
         c.getSource().sendSuccess(() -> Component.translatable("purgatorio.comando.arena"), false);
         if (DatosEvento.de(p.server).cofres.isEmpty()) {
             c.getSource().sendSuccess(() -> Component.translatable("purgatorio.comando.arena.preparar").withStyle(ChatFormatting.YELLOW), false);

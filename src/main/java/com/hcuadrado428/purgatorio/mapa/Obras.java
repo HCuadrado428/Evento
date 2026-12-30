@@ -49,6 +49,7 @@ final class Obras {
             case ESQUELETO -> esqueleto(l, x, y, z);
             case ALDEA -> aldea(l, x, z);
             case PLAZA -> plaza(l, y);
+            case HITO -> hito(s).construir(l);
         }
     }
 
@@ -91,10 +92,14 @@ final class Obras {
                 c.en(x - 1, Mapa.AGUA + 4, z - 1);
                 for (int i = 0; i < 5; i++) c.en(aldeaX(x, i) - 1, Mapa.AGUA + 4, aldeaZ(z, i) - 1);
             }
-            case PLAZA -> {
-                c.en(0, y + 1, 17);
-            }
+            case PLAZA -> c.en(0, y + 1, 17);
+            case HITO -> hito(s).cofre(c);
         }
+    }
+
+    private static Hito hito(Sitio s) {
+        for (Hito q : Hito.values()) if (q.x == s.x() && q.z == s.z()) return q;
+        throw new IllegalStateException("Sin hito en " + s);
     }
 
     private static BlockState losa(Block b, boolean arriba) {

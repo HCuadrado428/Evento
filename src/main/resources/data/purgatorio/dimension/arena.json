@@ -17,7 +17,26 @@
         "purgatorio:desierto",
         "purgatorio:ceniza",
         "purgatorio:carmesi",
-        "purgatorio:purgatorio"
+        "purgatorio:purgatorio",
+        "purgatorio:cueva_jardin",
+        "purgatorio:cueva_osario",
+        "purgatorio:cueva_mina",
+        "purgatorio:cueva_setas",
+        "purgatorio:cueva_raices",
+        "purgatorio:cueva_profunda",
+        "purgatorio:cueva_glaciar",
+        "purgatorio:cueva_geoda",
+        "purgatorio:cueva_goteras",
+        "purgatorio:cueva_templo",
+        "purgatorio:cueva_magma",
+        "purgatorio:cueva_carmesi",
+        "purgatorio:cueva_distorsion",
+        "purgatorio:cueva_mar",
+        "purgatorio:cueva_luciernagas",
+        "purgatorio:cueva_arrecife",
+        "purgatorio:cueva_panal",
+        "purgatorio:cueva_cobre",
+        "purgatorio:cueva_ruedo"
       ]
     }
   }

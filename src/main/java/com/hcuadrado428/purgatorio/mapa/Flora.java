@@ -1,6 +1,7 @@
 package com.hcuadrado428.purgatorio.mapa;
 
 import com.hcuadrado428.purgatorio.mapa.Mapa.Zona;
+import com.hcuadrado428.purgatorio.mapa.Parajes.Paraje;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -11,7 +12,7 @@ import java.util.Random;
 
 /** Todo lo que crece o aflora sin que nadie lo haya construido: árboles, setas, cristales, hielo, rocas. */
 final class Flora {
-    private static final BlockState HOJA_OSCURA = hoja(Blocks.DARK_OAK_LEAVES), HOJA_ABETO = hoja(Blocks.SPRUCE_LEAVES), HOJA_MANGLE = hoja(Blocks.MANGROVE_LEAVES);
+    private static final BlockState HOJA_OSCURA = hoja(Blocks.DARK_OAK_LEAVES), HOJA_ABETO = hoja(Blocks.SPRUCE_LEAVES), HOJA_MANGLE = hoja(Blocks.MANGROVE_LEAVES), HOJA_AZALEA = hoja(Blocks.AZALEA_LEAVES);
 
     private static final BlockState FAROL = Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true);
 
@@ -23,11 +24,21 @@ final class Flora {
 
     // ---------------------------------------------------------------- superficie
 
-    static void hierba(Lienzo l, Zona q, int x, int h, int z) {
+    static void hierba(Lienzo l, Zona q, Paraje p, int x, int h, int z) {
         double a = Mapa.azar(x, 7, z), corro = Mapa.ruido(x + 50, z + 50, 15);
         Block suelo = l.chunk.getBlockState(new BlockPos(x, h, z)).getBlock();
         boolean tierra = suelo == Blocks.GRASS_BLOCK || suelo == Blocks.PODZOL || suelo == Blocks.COARSE_DIRT || suelo == Blocks.MOSS_BLOCK || suelo == Blocks.MUD;
-        Block b = switch (q) {
+        Block b = switch (p) {
+            case CLAROS -> !tierra ? null : a < 0.28 ? Blocks.GRASS : a < 0.36 ? Blocks.FERN : a > 0.985 ? corro > 0 ? Blocks.AZURE_BLUET : Blocks.OXEYE_DAISY : null;
+            case TALA, FOSAS -> tierra && a < 0.03 ? Blocks.DEAD_BUSH : null;
+            case PARAMO -> tierra && a < 0.22 ? corro > 0 ? Blocks.FERN : Blocks.GRASS : null;
+            case PARQUE -> tierra && a < 0.18 ? Blocks.GRASS : null;
+            case AZUL -> suelo != Blocks.WARPED_NYLIUM ? null : a < 0.13 ? Blocks.WARPED_ROOTS : a < 0.2 ? Blocks.NETHER_SPROUTS : a > 0.99 ? Blocks.WARPED_FUNGUS : null;
+            case QUEMADO -> tierra && a < 0.04 ? Blocks.DEAD_BUSH : null;
+            case ARBOLES_SECOS -> tierra && a < 0.05 ? Blocks.DEAD_BUSH : null;
+            default -> null;
+        };
+        if (b == null) b = switch (q) {
             case BOSQUE -> !tierra ? null : suelo == Blocks.MOSS_BLOCK && a < 0.10 ? Blocks.MOSS_CARPET : a < (corro > 0.2 ? 0.16 : 0.03) ? Blocks.FERN : a > 0.994 ? Blocks.BROWN_MUSHROOM : null;
             case CEMENTERIO -> tierra && a < (corro > 0.1 ? 0.13 : 0.02) ? Blocks.GRASS : null;
             case CIUDAD -> tierra && a < 0.03 ? Blocks.GRASS : null;
@@ -35,37 +46,28 @@ final class Flora {
             case HONGOS -> suelo != Blocks.MYCELIUM ? null : a < (corro > 0.25 ? 0.07 : 0.012) ? Blocks.RED_MUSHROOM : a > (corro < -0.25 ? 0.93 : 0.985) ? Blocks.BROWN_MUSHROOM : null;
             case CARMESI -> suelo != Blocks.CRIMSON_NYLIUM ? null : a < (corro > 0 ? 0.16 : 0.05) ? Blocks.CRIMSON_ROOTS : a > 0.99 ? Blocks.CRIMSON_FUNGUS : null;
             case DESIERTO -> suelo == Blocks.RED_SAND && a < 0.012 ? Blocks.DEAD_BUSH : null;
-            case CRISTAL -> suelo == Blocks.CALCITE && a < (corro > 0.35 ? 0.05 : 0) ? Blocks.AMETHYST_CLUSTER : null;
+            case CRISTAL -> (suelo == Blocks.CALCITE || suelo == Blocks.TUFF) && a < (corro > 0.35 ? 0.05 : 0) ? Blocks.AMETHYST_CLUSTER : null;
             default -> null;
         };
         if (b != null) l.pon(x, h + 1, z, b);
     }
 
     static void sembrar(Lienzo l) {
-        int celda = 10, m = 13;
+        int celda = 9, m = 14;
         for (int i = Math.floorDiv(l.x0 - m, celda); i <= Math.floorDiv(l.x0 + 15 + m, celda); i++) {
             for (int j = Math.floorDiv(l.z0 - m, celda); j <= Math.floorDiv(l.z0 + 15 + m, celda); j++) {
                 Random r = Lienzo.azar(i, j, 11);
                 int x = i * celda + r.nextInt(celda), z = j * celda + r.nextInt(celda);
-                Zona q = Mapa.zona(x, z);
+                if (!l.toca(x, z, m)) continue;
+                Zona q = Mapa.mezcla(x, z);
+                Paraje p = Parajes.de(q, x, z);
                 // Unas partes espesas y otras despejadas, en vez de todo igual.
-                double espeso = Mapa.suave(-0.5, 0.5, Mapa.ruido(x + 6000, z, 60)), dado = r.nextDouble();
-                double prob = switch (q) {
-                    case BOSQUE -> 0.22 + espeso * 0.36;
-                    case HONGOS, CARMESI -> 0.10 + espeso * 0.2;
-                    case PANTANO -> 0.14 + espeso * 0.22;
-                    case HIELO, CIUDAD -> 0.06 + espeso * 0.10;
-                    case CRISTAL -> 0.02 + espeso * 0.05;
-                    case ABISMO -> 0.03 + espeso * 0.05;
-                    case CEMENTERIO -> 0.05 + espeso * 0.08;
-                    case CENIZA, DESIERTO -> 0.07 + espeso * 0.13;
-                    case HUESOS -> 0.07 + espeso * 0.14;
-                    default -> 0.03;
-                };
-                if (dado > prob || Mapa.camino(x, z) < 7 || Frentes.ocupado(q, x, z) || Mapa.cercaDeObra(x, z, 5) || Cuevas.cercaDeBoca(x, z, 5) || cercaDeCofre(x, z)) continue;
+                double prob = Parajes.espesura(p) * (0.45 + 1.1 * Mapa.suave(-0.5, 0.5, Mapa.ruido(x + 6000, z, 46)));
+                if (r.nextDouble() > prob || Mapa.camino(x, z) < 7 || Frentes.ocupado(q, p, x, z)) continue;
                 int h = Mapa.altura(x, z);
-                if (h > Mapa.SUELO + 40 || h < Mapa.AGUA - 2 || Mapa.pendiente(x, z) > 5 || (q == Zona.CENIZA && Mapa.lejos(q, x, z) < 64)) continue;
-                uno(l, q, x, h, z, r);
+                if (h > Mapa.SUELO + 40 || h < (q == Zona.PANTANO ? Mapa.AGUA - 2 : Mapa.AGUA) || Mapa.pendiente(x, z) > 5 || (q == Zona.CENIZA && Mapa.lejos(q, x, z) < 64)
+                        || Mapa.cercaDeObra(x, z, 5) || Cuevas.cercaDeBoca(x, z, 5) || cercaDeCofre(x, z)) continue;
+                uno(l, p, x, h, z, r);
             }
         }
     }
@@ -75,8 +77,88 @@ final class Flora {
         return false;
     }
 
-    private static void uno(Lienzo l, Zona q, int x, int h, int z, Random r) {
+    private static void uno(Lienzo l, Paraje p, int x, int h, int z, Random r) {
         int t = r.nextInt(100);
+        switch (p) {
+            case CLAROS -> {
+                if (t < 22) alto(l, x, h, z, r, Blocks.DARK_OAK_LOG, HOJA_OSCURA);
+                else if (t < 55) copa(l, x, h + 1, z, 1.8 + r.nextDouble(), HOJA_AZALEA);
+                else if (t < 78) tumbado(l, x, z, r, Blocks.OAK_LOG);
+                else roca(l, x, h, z, 1.8 + r.nextDouble() * 1.6, Blocks.MOSSY_COBBLESTONE, Blocks.STONE);
+                return;
+            }
+            case RISCOS -> {
+                if (t < 70) abeto(l, x, h, z, 9 + r.nextInt(9), HOJA_ABETO, r);
+                else roca(l, x, h, z, 2 + r.nextDouble() * 2, Blocks.STONE, Blocks.STONE, Blocks.MOSSY_COBBLESTONE);
+                return;
+            }
+            case TALA -> {
+                if (t < 45) tumbado(l, x, z, r, Blocks.DARK_OAK_LOG);
+                else if (t < 60) alto(l, x, h, z, r, Blocks.DARK_OAK_LOG, HOJA_OSCURA);
+                else for (int k = -1; k < 1 + t % 2; k++) l.disco(x, h + k + 1, z, 1, Blocks.DARK_OAK_LOG);
+                return;
+            }
+            case PARAMO, ARBOLES_SECOS, TURBERA -> {
+                if (t < 75) arbol(l, x, h, z, r, t % 3 == 0 ? Blocks.STRIPPED_DARK_OAK_LOG : Blocks.DARK_OAK_LOG, null);
+                else roca(l, x, h, z, 1.6 + r.nextDouble() * 1.4, Blocks.MOSSY_COBBLESTONE, Blocks.COBBLESTONE);
+                return;
+            }
+            case PARQUE -> {
+                if (t < 60) alto(l, x, h, z, r, Blocks.DARK_OAK_LOG, HOJA_OSCURA);
+                else arbol(l, x, h, z, r, Blocks.OAK_LOG, HOJA_AZALEA);
+                return;
+            }
+            case BANCALES -> {
+                if (t < 70) seta(l, x, h, z, 4 + r.nextInt(4), 2 + r.nextInt(2), t < 25);
+                else roca(l, x, h, z, 1.6 + r.nextDouble(), Blocks.ROOTED_DIRT, Blocks.MOSSY_COBBLESTONE);
+                return;
+            }
+            case TAIGA -> {
+                if (t < 84) abeto(l, x, h, z, 10 + r.nextInt(10), HOJA_ABETO, r);
+                else if (t < 92) tumbado(l, x, z, r, Blocks.SPRUCE_LOG);
+                else roca(l, x, h, z, 2 + r.nextDouble() * 1.2, Blocks.STONE, Blocks.COBBLESTONE);
+                return;
+            }
+            case GLACIAR -> {
+                if (t < 60) aguja(l, x, h, z, 4 + r.nextInt(9), 1.8 + r.nextDouble(), 0.18, r, Blocks.PACKED_ICE, Blocks.BLUE_ICE);
+                else roca(l, x, h, z, 1.8 + r.nextDouble() * 1.5, Blocks.PACKED_ICE, Blocks.SNOW_BLOCK);
+                return;
+            }
+            case QUEMADO -> {
+                if (t < 85) arbol(l, x, h, z, r, t < 40 ? Blocks.POLISHED_BASALT : Blocks.BASALT, null);
+                else roca(l, x, h, z, 1.6 + r.nextDouble() * 1.3, Blocks.BLACKSTONE, Blocks.TUFF);
+                return;
+            }
+            case AZUL -> {
+                if (t < 88) hongo(l, x, h, z, 7 + r.nextInt(9), 2.6 + r.nextDouble() * 1.6, r, true);
+                else roca(l, x, h, z, 1.6 + r.nextDouble() * 1.4, Blocks.BLACKSTONE, Blocks.NETHERRACK);
+                return;
+            }
+            case AGUJAS -> {
+                aguja(l, x, h, z, 5 + r.nextInt(9), 1.5 + r.nextDouble(), 0.06, r, Blocks.CALCITE, Blocks.DRIPSTONE_BLOCK);
+                return;
+            }
+            case PEDREGAL -> {
+                roca(l, x, h, z, 1.8 + r.nextDouble() * 2.4, Blocks.RED_SANDSTONE, Blocks.SMOOTH_RED_SANDSTONE, Blocks.TERRACOTTA);
+                return;
+            }
+            case ARENAL -> {
+                if (t < 60) for (int k = 0; k < 2 + r.nextInt(3); k++) l.pon(x, h + 1 + k, z, Blocks.CACTUS);
+                else costilla(l, x, h, z, r);
+                if (t < 60) l.pon(x, h, z, Blocks.RED_SAND);
+                return;
+            }
+            case TENTACULOS -> {
+                tentaculo(l, x, h, z, 4 + r.nextInt(5), r);
+                return;
+            }
+            case GRIETAS, ESCOMBRERA -> {
+                roca(l, x, h, z, 1.8 + r.nextDouble() * 1.8, Blocks.COBBLED_DEEPSLATE, Blocks.TUFF);
+                return;
+            }
+            default -> {}
+        }
+        Zona q = p.zona;
         switch (q) {
             case BOSQUE -> {
                 if (t < 62) alto(l, x, h, z, r, Blocks.DARK_OAK_LOG, HOJA_OSCURA);
@@ -100,7 +182,7 @@ final class Flora {
                 else tumbado(l, x, z, r, Blocks.MANGROVE_LOG);
             }
             case HIELO -> {
-                if (Mapa.lejos(q, x, z) < 100) return;
+                if (p == Paraje.LAGO && Mapa.lejos(q, x, z) < 100) return;
                 if (t < 45) alto(l, x, h, z, r, Blocks.SPRUCE_LOG, HOJA_ABETO);
                 else roca(l, x, h, z, 2 + r.nextDouble() * 1.2, Blocks.STONE, Blocks.COBBLESTONE, Blocks.PACKED_ICE);
             }
@@ -141,50 +223,6 @@ final class Flora {
             default -> {
                 if (t < 70) arbol(l, x, h, z, r, r.nextInt(3) == 0 ? Blocks.STRIPPED_DARK_OAK_LOG : Blocks.DARK_OAK_LOG, null);
                 else roca(l, x, h, z, 1.4 + r.nextDouble() * 1.3, Blocks.COBBLED_DEEPSLATE, Blocks.TUFF);
-            }
-        }
-    }
-
-    // ---------------------------------------------------------------- cuevas
-
-    static void deCueva(Lienzo l, Zona q, int x, int s, int z, int t, Random r) {
-        int alto = t - s - 1;
-        switch (q) {
-            case BOSQUE -> {
-                if (alto > 11 && r.nextInt(3) > 0) arbol(l, x, s, z, r, Blocks.OAK_LOG, hoja(Blocks.AZALEA_LEAVES));
-                else columna(l, x, s, z, t, 1.6, Blocks.MOSS_BLOCK, Blocks.MOSSY_COBBLESTONE);
-            }
-            case HONGOS -> seta(l, x, s, z, Math.min(alto - 3, 4 + r.nextInt(9)), 3 + r.nextInt(3), r.nextBoolean());
-            case CARMESI -> hongo(l, x, s, z, Math.min(alto - 4, 6 + r.nextInt(8)), 2.6 + r.nextDouble(), r);
-            case HIELO -> {
-                if (r.nextInt(3) == 0) columna(l, x, s, z, t, 1.8, Blocks.PACKED_ICE, Blocks.PACKED_ICE, Blocks.BLUE_ICE);
-                else aguja(l, x, s, z, Math.min(alto - 3, 5 + r.nextInt(10)), 1.8, 0.1, r, Blocks.PACKED_ICE, Blocks.BLUE_ICE);
-            }
-            case CRISTAL -> cristales(l, x, s, z, Math.min(alto - 3, 6 + r.nextInt(8)), r);
-            case HUESOS -> {
-                if (r.nextInt(3) == 0) costilla(l, x, s, z, r);
-                else columna(l, x, s, z, t, 1.7, Blocks.DRIPSTONE_BLOCK);
-            }
-            case DESIERTO -> columna(l, x, s, z, t, 2, Blocks.DRIPSTONE_BLOCK);
-            case CENIZA -> {
-                for (int k = 0; k < 6; k++) {
-                    int px = x + r.nextInt(6) - 3, pz = z + r.nextInt(6) - 3, n = 2 + r.nextInt(Math.min(9, alto - 4));
-                    l.caja(px, s - 2, pz, px, s + n, pz, Blocks.BASALT);
-                }
-            }
-            case ABISMO -> tentaculo(l, x, s, z, Math.min(alto - 4, 6 + r.nextInt(6)), r);
-            case PANTANO -> columna(l, x, s, z, t, 1.4, Blocks.MANGROVE_ROOTS, Blocks.MUDDY_MANGROVE_ROOTS, Blocks.PACKED_MUD);
-            case CENTRO -> columna(l, x, s, z, t, 1.8, Blocks.BLACKSTONE, Blocks.BLACKSTONE, Blocks.CRYING_OBSIDIAN);
-            case CEMENTERIO -> {
-                columna(l, x, s, z, t, 1.5, Blocks.BONE_BLOCK, Blocks.BONE_BLOCK, Blocks.SOUL_SOIL);
-                l.pon(x + 4, s, z, Blocks.SOUL_SOIL);
-                l.pon(x + 4, s + 1, z, Blocks.SOUL_LANTERN);
-            }
-            default -> {
-                // Apeos de mina.
-                for (int k = -2; k <= 2; k += 4) l.caja(x + k, s - 1, z, x + k, s + 5, z, Blocks.DARK_OAK_LOG);
-                l.caja(x - 3, s + 6, z, x + 3, s + 6, z, Blocks.DARK_OAK_PLANKS);
-                l.pon(x, s + 5, z, FAROL);
             }
         }
     }
@@ -292,6 +330,7 @@ final class Flora {
             int m = (int) Math.ceil(n);
             for (int dx = -m; dx <= m; dx++) for (int dz = -m; dz <= m; dz++) if (dx * dx + dz * dz <= n * n + 0.3) l.siAire(x + dx, h + k, z + dz, hoja);
         }
+        l.siAire(x, h + alto + 1, z, hoja);
         l.siAire(x, h + alto + 2, z, hoja);
     }
 
@@ -311,7 +350,11 @@ final class Flora {
     }
 
     static void hongo(Lienzo l, int x, int h, int z, int alto, double radio, Random r) {
-        for (int k = 0; k <= alto; k++) l.disco(x, h + k, z, radio > 6 ? 2.3 : radio > 4 ? 1.2 : 0.4, Blocks.CRIMSON_STEM);
+        hongo(l, x, h, z, alto, radio, r, false);
+    }
+
+    static void hongo(Lienzo l, int x, int h, int z, int alto, double radio, Random r, boolean azul) {
+        for (int k = 0; k <= alto; k++) l.disco(x, h + k, z, radio > 6 ? 2.3 : radio > 4 ? 1.2 : 0.4, azul ? Blocks.WARPED_STEM : Blocks.CRIMSON_STEM);
         int capas = (int) Math.round(radio * 1.4);
         for (int k = -capas; k <= 1; k++) {
             double n = k > 0 ? radio * 0.55 : radio * (0.75 + 0.25 * Math.sin((k + capas) * 1.1)), hueco = k > -1 ? 0 : n - 1.5;
@@ -319,7 +362,7 @@ final class Flora {
             for (int dx = -m; dx <= m; dx++) for (int dz = -m; dz <= m; dz++) {
                 double d = Math.hypot(dx, dz), a = Mapa.azar(x + dx, h + k, z + dz);
                 if (d > n + 0.2 || d < hueco || (k < -capas / 2 && a < 0.45)) continue;
-                l.siAire(x + dx, h + alto + k, z + dz, (a > 0.93 ? Blocks.SHROOMLIGHT : Blocks.NETHER_WART_BLOCK).defaultBlockState());
+                l.siAire(x + dx, h + alto + k, z + dz, (a > 0.93 ? Blocks.SHROOMLIGHT : azul ? Blocks.WARPED_WART_BLOCK : Blocks.NETHER_WART_BLOCK).defaultBlockState());
             }
         }
     }
@@ -331,6 +374,10 @@ final class Flora {
     }
 
     static void cristal(Lienzo l, double ax, double ay, double az, double bx, double by, double bz, double radio) {
+        cristal(l, ax, ay, az, bx, by, bz, radio, Blocks.AMETHYST_BLOCK, Blocks.PURPLE_STAINED_GLASS);
+    }
+
+    static void cristal(Lienzo l, double ax, double ay, double az, double bx, double by, double bz, double radio, Block cuerpo, Block arista) {
         int pasos = (int) (Math.hypot(Math.hypot(bx - ax, bz - az), by - ay) * 1.6);
         for (int i = 0; i <= pasos; i++) {
             double t = (double) i / pasos, n = radio * (t < 0.72 ? 1 : (1 - t) / 0.28);
@@ -338,7 +385,7 @@ final class Flora {
             for (int dx = -m; dx <= m; dx++) for (int dz = -m; dz <= m; dz++) {
                 // Sección en rombo, con las aristas de cristal que deja pasar la luz.
                 double d = Math.abs(dx) + Math.abs(dz);
-                if (d <= n * 1.25) l.pon(cx + dx, cy, cz + dz, d > n * 1.25 - 1 && radio > 1.5 && Mapa.azar(cx + dx, cy / 3, cz + dz) < 0.3 ? Blocks.PURPLE_STAINED_GLASS : Blocks.AMETHYST_BLOCK);
+                if (d <= n * 1.25) l.pon(cx + dx, cy, cz + dz, d > n * 1.25 - 1 && radio > 1.5 && Mapa.azar(cx + dx, cy / 3, cz + dz) < 0.3 ? arista : cuerpo);
             }
         }
     }
@@ -446,7 +493,7 @@ final class Flora {
             int h = Mapa.altura(x, z);
             for (int y = h; y <= ch + n; y++) {
                 int dy = y - ch;
-                if (dx * dx + dy * dy * 1.3 + dz * dz < radio * radio * (1 + Mapa.ruido3(x, y, z, 3.5) * 0.45)) l.pon(x, y, z, Mapa.roca(b.zona(), x, y, z));
+                if (dx * dx + dy * dy * 1.3 + dz * dz < radio * radio * (1 + Mapa.ruido3(x, y, z, 3.5) * 0.45)) l.pon(x, y, z, Mapa.pared(b.zona(), x, y, z));
             }
         }
     }

@@ -313,14 +313,18 @@ public final class Arena {
     }
 
     static void visitar(ServerPlayer p, Mapa.Zona zona, String donde) {
-        boolean cueva = donde.equals("cueva"), entrada = donde.equals("entrada");
+        boolean entrada = donde.equals("entrada");
+        visitar(p, donde.equals("cueva") ? Mapa.cueva(zona) : entrada ? Mapa.entrada(zona, 9) : Mapa.mirador(zona), entrada ? Mapa.entrada(zona, -12) : Mapa.obra(zona), donde.equals("cueva"));
+    }
+
+    static void visitar(ServerPlayer p, BlockPos ideal, BlockPos mira, boolean cueva) {
         ServerLevel nivel = nivel(p.server);
         if (p.level().dimension() != DIMENSION) {
             CompoundTag t = new CompoundTag();
             anotarSitio(p, t);
             persistente(p).put(VUELTA, t);
         }
-        BlockPos ideal = cueva ? Mapa.cueva(zona) : entrada ? Mapa.entrada(zona, 9) : Mapa.mirador(zona), sitio = null;
+        BlockPos sitio = null;
         for (int r = 0; r <= 14 && sitio == null; r++) {
             for (int i = 0; i < 8 && sitio == null; i++) {
                 double a = Math.PI / 4 * i;
@@ -331,7 +335,7 @@ public final class Arena {
             }
         }
         if (sitio == null) sitio = cueva ? ideal : nivel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, ideal);
-        Vec3 v = Vec3.atBottomCenterOf(sitio), d = Vec3.atBottomCenterOf(entrada ? Mapa.entrada(zona, -12) : Mapa.obra(zona)).subtract(v);
+        Vec3 v = Vec3.atBottomCenterOf(sitio), d = Vec3.atBottomCenterOf(mira).subtract(v);
         p.teleportTo(nivel, v.x, v.y, v.z, (float) Math.toDegrees(Math.atan2(-d.x, d.z)), -10F);
         p.fallDistance = 0;
         Evento.sincronizar(p);
