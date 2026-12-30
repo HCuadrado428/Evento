@@ -65,7 +65,7 @@ final class Cuevas {
     private static final class Red {
         final List<Caverna> cavernas = new ArrayList<>();
         final List<Nodo> salas = new ArrayList<>();
-        final List<Bola> bocas = new ArrayList<>();
+        final List<Bola> bocas = new ArrayList<>(), todas = new ArrayList<>();
         /** Columnas de los túneles que llevan farol, y si es de los que indican la salida. */
         final Map<Long, Boolean> luces = new HashMap<>();
         final List<Boca> entradas = new ArrayList<>();
@@ -180,6 +180,7 @@ final class Cuevas {
 
     private static void bola(Red red, double x, double y, double z, double r, double ry, boolean boca) {
         Bola b = new Bola((float) x, (float) y, (float) z, (float) r, (float) ry, boca);
+        red.todas.add(b);
         if (boca) red.bocas.add(b);
         int m = (int) Math.ceil(r * 1.2) + 1;
         for (int i = Math.floorDiv((int) Math.floor(x) - m, 16); i <= Math.floorDiv((int) Math.ceil(x) + m, 16); i++)
@@ -310,6 +311,34 @@ final class Cuevas {
             if (m[indice(x, y, z)]) l.add(new BlockPos(x, y, z));
         }
         return l;
+    }
+
+    /** Un punto cualquiera del suelo de una caverna, una sala o un túnel, o null si no ha caído en buen sitio. */
+    static BlockPos sitioAlAzar(Random r) {
+        Red red = Unica.RED;
+        int x, y, z;
+        if (r.nextInt(3) == 0) {
+            Caverna c = red.cavernas.get(r.nextInt(red.cavernas.size()));
+            double a = r.nextDouble() * Math.PI * 2, n = Math.sqrt(r.nextDouble()) * c.radio * 0.85;
+            x = (int) (c.x + Math.cos(a) * n);
+            z = (int) (c.z + Math.sin(a) * n);
+            double d = c.d(x, z);
+            y = c.suelo(x, z, d) + 1;
+            if (d > 0.85 || c.liquido() != null && y <= c.y) return null;
+        } else {
+            Bola b = red.todas.get(r.nextInt(red.todas.size()));
+            if (b.boca) return null;
+            x = (int) Math.floor(b.x);
+            y = (int) Math.floor(b.y);
+            z = (int) Math.floor(b.z);
+        }
+        if (Math.max(Math.abs(x), Math.abs(z)) > Mapa.LADO / 2 - 40) return null;
+        boolean[] m = excavar(Math.floorDiv(x, 16) * 16, Math.floorDiv(z, 16) * 16);
+        while (y > Mapa.FONDO + 3 && m[indice(x, y - 1, z)]) y--;
+        if (!m[indice(x, y, z)] || !m[indice(x, y + 1, z)]) return null;
+        // Un túnel puede desembocar en el lago de una caverna.
+        for (Caverna c : red.cavernas) if (c.liquido() != null && y <= c.y && c.d(x, z) < 1) return null;
+        return new BlockPos(x, y, z);
     }
 
     static boolean hueco(int x, int y, int z) {

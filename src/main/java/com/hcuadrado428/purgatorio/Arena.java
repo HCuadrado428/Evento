@@ -222,14 +222,14 @@ public final class Arena {
         return libre && suelo.getFluidState().isEmpty() && suelo.isFaceSturdy(nivel, pos.below(), Direction.UP) ? pos : null;
     }
 
-    private static boolean seCabe(ServerLevel nivel, BlockPos pos) {
+    static boolean seCabe(ServerLevel nivel, BlockPos pos) {
         BlockState suelo = nivel.getBlockState(pos.below());
         return suelo.isFaceSturdy(nivel, pos.below(), Direction.UP) && nivel.getBlockState(pos).getCollisionShape(nivel, pos).isEmpty() && nivel.getFluidState(pos).isEmpty()
                 && nivel.getBlockState(pos.above()).getCollisionShape(nivel, pos.above()).isEmpty();
     }
 
     /** El sitio donde se puede estar de pie más cercano en vertical, o null. */
-    private static BlockPos hueco(ServerLevel nivel, BlockPos pos, int margen) {
+    static BlockPos hueco(ServerLevel nivel, BlockPos pos, int margen) {
         nivel.getChunk(pos);
         for (int k = 0; k <= margen; k++) {
             if (seCabe(nivel, pos.below(k))) return pos.below(k);
@@ -413,6 +413,7 @@ public final class Arena {
             // Los cofres, la zona y la puerta eran de sitios que ya no existen.
             datos.mapa = Mapa.VERSION;
             datos.cofres.clear();
+            datos.sobrantes.clear();
             datos.puerta = null;
             datos.zonaX = datos.zonaZ = 0;
             datos.zonaTam = datos.zonaObjetivo = Mapa.LADO;

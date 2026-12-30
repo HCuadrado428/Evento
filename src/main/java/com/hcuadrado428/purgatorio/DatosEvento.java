@@ -11,9 +11,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Estado del evento. Se guarda con el mundo, así que sobrevive a un reinicio del servidor. */
@@ -39,6 +41,8 @@ public class DatosEvento extends SavedData {
     public int gracia;
     public final Map<UUID, Ficha> fichas = new LinkedHashMap<>();
     public final Map<BlockPos, Cofres.Cofre> cofres = new LinkedHashMap<>();
+    /** Sitios de cofres de partidas anteriores que aún no se han podido retirar. */
+    public final Set<BlockPos> sobrantes = new LinkedHashSet<>();
     /** Lo que puede salir en los cofres, o null si todavía es el de serie. */
     public List<ItemStack> botin;
     /** Diseño del mapa al que corresponden los cofres, la zona y la puerta. */
@@ -77,7 +81,7 @@ public class DatosEvento extends SavedData {
         }
         for (Tag t : tag.getList("cofres", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;
-            d.cofres.put(BlockPos.of(c.getLong("pos")), new Cofres.Cofre(c.getLong("proxima")));
+            d.cofres.put(BlockPos.of(c.getLong("pos")), new Cofres.Cofre(c.getLong("proxima"), c.contains("mapa") ? c.getBoolean("mapa") : Mapa.cofres().contains(BlockPos.of(c.getLong("pos")))));
         }
         if (tag.contains("botin", Tag.TAG_LIST)) {
             d.botin = new ArrayList<>();
@@ -85,6 +89,7 @@ public class DatosEvento extends SavedData {
             d.botin.removeIf(ItemStack::isEmpty);
         }
         d.mapa = tag.getInt("mapa");
+        for (long p : tag.getLongArray("sobrantes")) d.sobrantes.add(BlockPos.of(p));
         if (tag.contains("zonaTam")) {
             d.zonaX = tag.getDouble("zonaX");
             d.zonaZ = tag.getDouble("zonaZ");
@@ -120,6 +125,7 @@ public class DatosEvento extends SavedData {
             CompoundTag c = new CompoundTag();
             c.putLong("pos", pos.asLong());
             c.putLong("proxima", cofre.proxima);
+            c.putBoolean("mapa", cofre.mapa);
             cofresNbt.add(c);
         });
         tag.put("cofres", cofresNbt);
@@ -129,6 +135,7 @@ public class DatosEvento extends SavedData {
             tag.put("botin", l);
         }
         tag.putInt("mapa", mapa);
+        tag.putLongArray("sobrantes", sobrantes.stream().mapToLong(BlockPos::asLong).toArray());
         tag.putDouble("zonaX", zonaX);
         tag.putDouble("zonaZ", zonaZ);
         tag.putDouble("zonaTam", zonaTam);

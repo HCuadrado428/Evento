@@ -73,6 +73,7 @@ public final class Evento {
             f.salvado = false;
         });
         // Todos empiezan con cofres recién llenos, aunque alguien los haya abierto antes de visita.
+        if (Config.COFRES_AZAR.get()) Cofres.barajar(server);
         Cofres.reponerTodos(server);
         datos.setDirty();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {

@@ -24,6 +24,7 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio zona centro <tamaño>` | Centra la zona donde estás |
 | `/purgatorio zona cerrar <tamaño> <segundos>` | La cierra poco a poco |
 | `/purgatorio cofres repartir <n>` / `reponer` / `quitar` | Cofres al azar |
+| `/purgatorio cofres barajar` | Cambia de sitio los cofres del mapa, también en las cuevas. Se hace solo al iniciar cada partida (`cofresAlAzar` en la config). Los puestos a mano no se mueven |
 | `/purgatorio cofres herramienta` | Cofres para colocar a mano |
 | `/purgatorio cofres botin` | Edita lo que puede salir. Todos los cofres sacan de la misma lista |
 | `/purgatorio mobs oleada <tipo> <n>` | Lanza `zombi`, `esqueleto`, `arana`, `creeper`, `elite` o `mezcla` |

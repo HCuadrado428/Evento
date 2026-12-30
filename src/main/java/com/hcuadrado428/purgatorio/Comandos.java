@@ -65,6 +65,7 @@ public final class Comandos {
                             Cofres.repartir(c.getSource().getServer(), n);
                             return decir(c, "purgatorio.comando.repartir", n);
                         })))
+                        .then(literal("barajar").executes(c -> decir(c, "purgatorio.comando.barajar", Cofres.barajar(c.getSource().getServer()))))
                         .then(literal("reponer").executes(c -> decir(c, "purgatorio.comando.reponer", Cofres.reponerTodos(c.getSource().getServer()))))
                         .then(literal("quitar").executes(c -> decir(c, "purgatorio.comando.quitar", Cofres.quitarTodos(c.getSource().getServer())))))
                 .then(literal("preparar").executes(c -> decir(c, "purgatorio.comando.preparar", Arena.preparar(c.getSource().getServer()))))

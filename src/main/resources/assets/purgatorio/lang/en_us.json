@@ -106,5 +106,6 @@
   "purgatorio.control.herramienta": "Dame cofres",
   "purgatorio.botin.peso.mucho": "Sale a menudo",
   "purgatorio.botin.peso.normal": "Sale a veces",
-  "purgatorio.botin.peso.poco": "Sale muy poco"
+  "purgatorio.botin.peso.poco": "Sale muy poco",
+  "purgatorio.comando.barajar": "%s cofres repartidos en sitios nuevos"
 }

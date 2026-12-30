@@ -37,6 +37,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -54,8 +55,16 @@ public final class Cofres {
         /** Momento (tiempo de juego) de la siguiente reposición; 0 si aún no se ha llenado nunca. */
         long proxima;
 
+        /** Lo puso el mapa y no un admin: cambia de sitio en cada partida. */
+        final boolean mapa;
+
         Cofre(long proxima) {
+            this(proxima, false);
+        }
+
+        Cofre(long proxima, boolean mapa) {
             this.proxima = proxima;
+            this.mapa = mapa;
         }
     }
 
@@ -172,6 +181,7 @@ public final class Cofres {
         ponerBloque(nivel, pos);
         DatosEvento datos = DatosEvento.de(nivel.getServer());
         datos.cofres.put(pos.immutable(), new Cofre(0));
+        datos.sobrantes.remove(pos);
         datos.setDirty();
     }
 
@@ -179,9 +189,48 @@ public final class Cofres {
     static int registrarMapa(MinecraftServer server) {
         DatosEvento datos = DatosEvento.de(server);
         int n = 0;
-        for (BlockPos pos : Mapa.cofres()) if (datos.cofres.putIfAbsent(pos, new Cofre(0)) == null) n++;
+        for (BlockPos pos : Mapa.cofres()) if (datos.cofres.putIfAbsent(pos, new Cofre(0, true)) == null) n++;
         datos.setDirty();
         return n;
+    }
+
+    /**
+     * Cambia de sitio los cofres del mapa, en la superficie y en las cuevas. Los que haya puesto un admin no se tocan.
+     * Los viejos se retiran según se cargue cada zona, para no cargar el mapa entero de golpe.
+     */
+    static int barajar(MinecraftServer server) {
+        DatosEvento datos = DatosEvento.de(server);
+        List<BlockPos> viejos = datos.cofres.entrySet().stream().filter(x -> x.getValue().mapa).map(Map.Entry::getKey).toList();
+        if (viejos.isEmpty()) return 0;
+        viejos.forEach(datos.cofres::remove);
+        datos.sobrantes.addAll(viejos);
+        List<BlockPos> nuevos = Mapa.cofresAlAzar(new java.util.Random());
+        for (BlockPos pos : nuevos) if (datos.cofres.putIfAbsent(pos, new Cofre(0, true)) == null) datos.sobrantes.remove(pos);
+        datos.setDirty();
+        return nuevos.size();
+    }
+
+    private static void retirarSobrantes(ServerLevel nivel, DatosEvento datos) {
+        if (datos.sobrantes.removeIf(pos -> {
+            if (!nivel.isLoaded(pos)) return false;
+            if (nivel.getBlockEntity(pos) instanceof ChestBlockEntity c) {
+                c.clearContent();
+                nivel.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            }
+            return true;
+        })) datos.setDirty();
+    }
+
+    /** Un sitio al azar puede caer en un tronco o una farola: se corre a un hueco cercano donde se pueda estar de pie. */
+    private static BlockPos hueco(ServerLevel nivel, DatosEvento datos, BlockPos pos) {
+        for (int r = 0; r <= 5; r++) for (int k = 0; k < (r == 0 ? 1 : 8); k++) {
+            double a = k * Math.PI / 4;
+            BlockPos q = pos.offset((int) Math.round(Math.cos(a) * r), 0, (int) Math.round(Math.sin(a) * r));
+            if (!nivel.isLoaded(q)) continue;
+            q = Arena.hueco(nivel, q, 2);
+            if (q != null && nivel.getBlockState(q).canBeReplaced() && !datos.cofres.containsKey(q)) return q;
+        }
+        return null;
     }
 
     static void repartir(MinecraftServer server, int cantidad) {
@@ -244,7 +293,10 @@ public final class Cofres {
             else repartirUno(nivel);
         }
         DatosEvento datos = DatosEvento.de(server);
-        if (server.getTickCount() % 20 != 0 || !datos.enMarcha && !Arena.hayVisita(server)) return;
+        if (server.getTickCount() % 20 != 0) return;
+        if (!datos.sobrantes.isEmpty()) retirarSobrantes(nivel, datos);
+        if (!datos.enMarcha && !Arena.hayVisita(server)) return;
+        Map<BlockPos, Cofre> movidos = new HashMap<>();
         long ahora = server.overworld().getGameTime();
         for (Iterator<Map.Entry<BlockPos, Cofre>> it = datos.cofres.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<BlockPos, Cofre> x = it.next();
@@ -254,6 +306,13 @@ public final class Cofres {
             int d = Config.DISTANCIA_REPOSICION.get();
             // La primera vez se llena aunque haya alguien al lado.
             if (cofre.proxima > 0 && d > 0 && nivel.players().stream().anyMatch(p -> Arena.participa(p) && p.blockPosition().closerThan(pos, d))) continue;
+            if (cofre.proxima == 0 && cofre.mapa && !(nivel.getBlockEntity(pos) instanceof ChestBlockEntity) && !Arena.seCabe(nivel, pos)) {
+                BlockPos otro = hueco(nivel, datos, pos);
+                it.remove();
+                if (otro != null) movidos.put(otro.immutable(), cofre);
+                datos.setDirty();
+                continue;
+            }
             if (cofre.proxima == 0 && nivel.getBlockState(pos).canBeReplaced()) ponerBloque(nivel, pos);
             if (nivel.getBlockEntity(pos) instanceof ChestBlockEntity c) {
                 llenar(c, botin(datos), nivel.getRandom().nextIntBetweenInclusive(3, 5), Config.ARMA_COFRE.get(), nivel.getRandom());
@@ -263,6 +322,7 @@ public final class Cofres {
             }
             datos.setDirty();
         }
+        movidos.forEach(datos.cofres::putIfAbsent);
     }
 
     private static void repartirUno(ServerLevel nivel) {
@@ -313,6 +373,7 @@ public final class Cofres {
         c.setCustomName(null);
         DatosEvento datos = DatosEvento.de(nivel.getServer());
         datos.cofres.put(e.getPos().immutable(), new Cofre(0));
+        datos.sobrantes.remove(e.getPos());
         datos.setDirty();
     }
 

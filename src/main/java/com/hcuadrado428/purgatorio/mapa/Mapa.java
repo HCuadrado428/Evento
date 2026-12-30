@@ -349,24 +349,34 @@ public final class Mapa {
 
     /** Se calcula una sola vez, al pedirla por primera vez desde cualquier hilo. */
     private static final class Repartidos {
-        static final List<BlockPos> COFRES = repartir();
+        private static final int N = LADO / 2 - 40;
+        private static final BitSet PISABLE = pisable(N);
+        static final List<BlockPos> COFRES = repartir(new Random(4242), false);
 
         /** De todos los sitios posibles se quedan los que guardan la distancia con los ya elegidos. */
-        private static List<BlockPos> repartir() {
+        static List<BlockPos> repartir(Random r, boolean azar) {
             List<BlockPos> l = new ArrayList<>();
-            int n = LADO / 2 - 40;
-            BitSet pisable = pisable(n);
-            for (Sitio s : sitios()) {
+            int n = N;
+            BitSet pisable = PISABLE;
+            List<Sitio> edificios = new ArrayList<>(sitios());
+            if (azar) java.util.Collections.shuffle(edificios, r);
+            for (Sitio s : edificios) {
+                // Al azar, unos edificios tienen cofre en esta partida y otros no.
+                if (azar && r.nextInt(5) < 2) continue;
                 // Un edificio pequeño puede haber caído donde no se llega andando.
                 if (s.radio == 14 && !pisable.get((s.x + 16 + n) * 2 * n + s.z + n) && !pisable.get((s.x - 16 + n) * 2 * n + s.z + n)) continue;
                 Obras.cofres(s, (x, y, z) -> probar(l, new BlockPos(x, y, z)));
             }
-            for (BlockPos p : Cuevas.rincones()) probar(l, p);
+            if (azar) for (int k = 0; k < 900; k++) {
+                BlockPos p = Cuevas.sitioAlAzar(r);
+                if (p != null) probar(l, p);
+            } else for (BlockPos p : Cuevas.rincones()) probar(l, p);
             // En pleno campo, para que también compense explorar lejos de los edificios.
-            Random r = new Random(4242);
             for (int k = 0; k < 6000; k++) {
                 int x = r.nextInt(2 * n) - n, z = r.nextInt(2 * n) - n, h = altura(x, z);
                 if (!pisable.get((x + n) * 2 * n + z + n) || h < AGUA || pendiente(x, z) > 1 || camino(x, z) < 5 || cercaDeObra(x, z, 8) || Cuevas.cercaDeBoca(x, z, 5) || rio(x, z) < 6) continue;
+                // Ni en la muralla del borde ni en lo alto de las mesas: sobre plano parecen accesibles y no lo son.
+                if (azar && (h > 94 || Math.max(Math.abs(x), Math.abs(z)) > 735)) continue;
                 probar(l, new BlockPos(x, h + 1, z));
             }
             return List.copyOf(l);
@@ -396,6 +406,11 @@ public final class Mapa {
             }
             l.add(p);
         }
+    }
+
+    /** Otro reparto con las mismas normas: ni juntos, ni donde no se llega. */
+    public static List<BlockPos> cofresAlAzar(Random r) {
+        return Repartidos.repartir(r, true);
     }
 
     /** Cofres pensados para el mapa. */
