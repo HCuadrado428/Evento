@@ -1,0 +1,18 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.8,
+  "downfall": 0.1,
+  "effects": {
+    "sky_color": 2828053,
+    "fog_color": 9206586,
+    "water_color": 4159204,
+    "water_fog_color": 329011,
+    "grass_color": 9206586,
+    "foliage_color": 9206586,
+    "ambient_sound": "minecraft:block.beacon.ambient"
+  },
+  "spawners": {},
+  "spawn_costs": {},
+  "carvers": {},
+  "features": []
+}

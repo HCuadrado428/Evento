@@ -47,7 +47,7 @@ public final class Generador extends ChunkGenerator {
         fuentes.register(bus);
     }
 
-    /** Un bioma por zona, en el orden de {@link Mapa.Zona}, y detrás uno por bioma subterráneo. */
+    /** Un bioma por zona, en el orden de {@link Mapa.Zona}, detrás uno por bioma subterráneo y al final el de las backrooms. */
     public static final class Biomas extends BiomeSource {
         static final Codec<Biomas> CODEC = Biome.CODEC.listOf().fieldOf("biomes").xmap(Biomas::new, b -> b.biomas).codec();
         private final List<Holder<Biome>> biomas;
@@ -118,12 +118,12 @@ public final class Generador extends ChunkGenerator {
 
     @Override
     public int getMinY() {
-        return -96;
+        return Nivel0.MINIMO;
     }
 
     @Override
     public int getGenDepth() {
-        return 416;
+        return 320 - Nivel0.MINIMO;
     }
 
     @Override

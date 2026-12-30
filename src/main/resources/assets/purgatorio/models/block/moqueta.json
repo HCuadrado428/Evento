@@ -1,0 +1,53 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/white_wool",
+    "lana": "minecraft:block/white_wool"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#lana",
+          "cullface": "down",
+          "tintindex": 0
+        },
+        "up": {
+          "texture": "#lana",
+          "cullface": "up",
+          "tintindex": 0
+        },
+        "north": {
+          "texture": "#lana",
+          "cullface": "north",
+          "tintindex": 0
+        },
+        "south": {
+          "texture": "#lana",
+          "cullface": "south",
+          "tintindex": 0
+        },
+        "west": {
+          "texture": "#lana",
+          "cullface": "west",
+          "tintindex": 0
+        },
+        "east": {
+          "texture": "#lana",
+          "cullface": "east",
+          "tintindex": 0
+        }
+      }
+    }
+  ]
+}

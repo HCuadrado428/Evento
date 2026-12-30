@@ -78,6 +78,8 @@ public final class Evento {
         Fauna.renovar(server);
         Modernos.apagarLocalizador(server);
         if (Config.COFRES_AZAR.get()) Cofres.barajar(server);
+        Backrooms.olvidar();
+        Backrooms.moverPuerta(server);
         Cofres.reponerTodos(server);
         datos.setDirty();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
@@ -313,6 +315,7 @@ public final class Evento {
         Cofres.alTick(server);
         Mobs.alTick(server);
         Fauna.alTick(server);
+        Backrooms.alTick(server);
         Minieventos.alTick(server);
         if (server.getTickCount() % 20 == 7 && Config.NOMBRES_LUGARES.get()) decirLugares(server);
 

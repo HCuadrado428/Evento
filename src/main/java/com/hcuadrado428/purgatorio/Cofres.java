@@ -1,6 +1,7 @@
 package com.hcuadrado428.purgatorio;
 
 import com.hcuadrado428.purgatorio.mapa.Mapa;
+import com.hcuadrado428.purgatorio.mapa.Nivel0;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -423,7 +424,8 @@ public final class Cofres {
             }
             if (cofre.proxima == 0 && nivel.getBlockState(pos).canBeReplaced()) ponerBloque(nivel, pos);
             if (nivel.getBlockEntity(pos) instanceof ChestBlockEntity c) {
-                if (enCaliente(datos, pos)) llenarCaliente(c, botin(datos), nivel.getRandom());
+                if (Nivel0.dentro(pos.getY())) llenarBackrooms(c, botin(datos), nivel.getRandom());
+                else if (enCaliente(datos, pos)) llenarCaliente(c, botin(datos), nivel.getRandom());
                 else llenar(c, botin(datos), nivel.getRandom());
                 cofre.proxima = ahora + Config.REPOSICION.get() * 20L;
             } else {
@@ -475,8 +477,24 @@ public final class Cofres {
             meter(c, Armas.repuesto(arma), r);
         }
         meter(c, algunos(sacar(opciones.stream().filter(Armas::esMunicion).toList(), r), r), r);
-        List<ItemStack> bueno = opciones.stream().filter(s -> !deFuego(s) && peso(s) < 6 && !Modernos.corriente(s)).toList();
-        enseres(c, bueno.isEmpty() ? opciones : bueno, 4, r);
+        enseres(c, buenos(opciones), 4, r);
+    }
+
+    /** En las backrooms: sin nada de lo corriente y con el doble de ocasiones de arma o munición que arriba. */
+    private static void llenarBackrooms(ChestBlockEntity c, List<ItemStack> opciones, RandomSource r) {
+        c.clearContent();
+        if (r.nextDouble() < Config.ARMA_COFRE.get() * 2) {
+            ItemStack arma = sacar(opciones.stream().filter(Armas::esArma).toList(), r);
+            Armas.vaciarAMedias(arma, r);
+            meter(c, arma, r);
+        }
+        if (r.nextDouble() < Config.MUNICION_COFRE.get() * 2) meter(c, balas(opciones, r), r);
+        enseres(c, buenos(opciones), 4, r);
+    }
+
+    private static List<ItemStack> buenos(List<ItemStack> opciones) {
+        List<ItemStack> l = opciones.stream().filter(s -> !deFuego(s) && peso(s) < 6 && !Modernos.corriente(s)).toList();
+        return l.isEmpty() ? opciones : l;
     }
 
     /** El del suministro: arma segura, cargada del todo, con repuesto y otro montón entero de munición. */

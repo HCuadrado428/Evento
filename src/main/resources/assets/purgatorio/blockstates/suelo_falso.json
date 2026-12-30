@@ -1,0 +1,165 @@
+{
+  "variants": {
+    "piel=amethyst_block": {
+      "model": "minecraft:block/amethyst_block"
+    },
+    "piel=calcite": {
+      "model": "minecraft:block/calcite"
+    },
+    "piel=smooth_basalt": {
+      "model": "minecraft:block/smooth_basalt"
+    },
+    "piel=snow_block": {
+      "model": "minecraft:block/snow_block"
+    },
+    "piel=packed_ice": {
+      "model": "minecraft:block/packed_ice"
+    },
+    "piel=netherrack": [
+      {
+        "model": "minecraft:block/netherrack"
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "x": 90
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "x": 180
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "x": 270
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "y": 90
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "x": 180,
+        "y": 90
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "x": 270,
+        "y": 90
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "y": 180
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "x": 180,
+        "y": 180
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "x": 270,
+        "y": 180
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "y": 270
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "x": 180,
+        "y": 270
+      },
+      {
+        "model": "minecraft:block/netherrack",
+        "x": 270,
+        "y": 270
+      }
+    ],
+    "piel=warped_nylium": {
+      "model": "minecraft:block/warped_nylium"
+    },
+    "piel=crimson_nylium": {
+      "model": "minecraft:block/crimson_nylium"
+    },
+    "piel=sand": [
+      {
+        "model": "minecraft:block/sand"
+      },
+      {
+        "model": "minecraft:block/sand",
+        "y": 90
+      },
+      {
+        "model": "minecraft:block/sand",
+        "y": 180
+      },
+      {
+        "model": "minecraft:block/sand",
+        "y": 270
+      }
+    ],
+    "piel=gravel": {
+      "model": "minecraft:block/gravel"
+    },
+    "piel=sculk": [
+      {
+        "model": "minecraft:block/sculk"
+      },
+      {
+        "model": "minecraft:block/sculk_mirrored"
+      },
+      {
+        "model": "minecraft:block/sculk",
+        "y": 180
+      },
+      {
+        "model": "minecraft:block/sculk_mirrored",
+        "y": 180
+      }
+    ],
+    "piel=deepslate_tiles": {
+      "model": "minecraft:block/deepslate_tiles"
+    },
+    "piel=tuff": {
+      "model": "minecraft:block/tuff"
+    },
+    "piel=dripstone_block": {
+      "model": "minecraft:block/dripstone_block"
+    },
+    "piel=moss_block": {
+      "model": "minecraft:block/moss_block"
+    },
+    "piel=mud": {
+      "model": "minecraft:block/mud"
+    },
+    "piel=mossy_cobblestone": {
+      "model": "minecraft:block/mossy_cobblestone"
+    },
+    "piel=weathered_cut_copper": {
+      "model": "minecraft:block/weathered_cut_copper"
+    },
+    "piel=oxidized_cut_copper": {
+      "model": "minecraft:block/oxidized_cut_copper"
+    },
+    "piel=soul_sand": {
+      "model": "minecraft:block/soul_sand"
+    },
+    "piel=soul_soil": {
+      "model": "minecraft:block/soul_soil"
+    }
+  }
+}

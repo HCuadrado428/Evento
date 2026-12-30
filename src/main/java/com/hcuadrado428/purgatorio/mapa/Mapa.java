@@ -19,7 +19,7 @@ import java.util.Random;
  */
 public final class Mapa {
     /** Se sube con cada cambio del diseño: los mundos con otro número regeneran la arena. */
-    public static final int VERSION = 7;
+    public static final int VERSION = 8;
     /** Lado de la zona segura inicial; más allá solo hay montaña. */
     public static final int LADO = 1600;
     static final int SUELO = 70, AGUA = 66, FONDO = -92;
@@ -394,7 +394,13 @@ public final class Mapa {
     private static final class Repartidos {
         private static final int N = LADO / 2 - 40;
         private static final BitSet PISABLE = pisable(N);
-        static final List<BlockPos> COFRES = repartir(new Random(4242), false);
+        static final List<BlockPos> COFRES = todos();
+
+        private static List<BlockPos> todos() {
+            List<BlockPos> l = new ArrayList<>(repartir(new Random(4242), false));
+            l.addAll(Nivel0.cofres(new Random(4242)));
+            return List.copyOf(l);
+        }
 
         /** De todos los sitios posibles se quedan los que guardan la distancia con los ya elegidos. */
         static List<BlockPos> repartir(Random r, boolean azar) {
@@ -453,7 +459,9 @@ public final class Mapa {
 
     /** Otro reparto con las mismas normas: ni juntos, ni donde no se llega. */
     public static List<BlockPos> cofresAlAzar(Random r) {
-        return Repartidos.repartir(r, true);
+        List<BlockPos> l = new ArrayList<>(Repartidos.repartir(r, true));
+        l.addAll(Nivel0.cofres(r));
+        return l;
     }
 
     /** Cofres pensados para el mapa. */
@@ -488,8 +496,9 @@ public final class Mapa {
         return Cuevas.orilla(Cuevas.caverna(Grutas.Gruta.valueOf(id.toUpperCase(java.util.Locale.ROOT))));
     }
 
-    /** Bioma subterráneo de un punto, o -1 si está cerca de la superficie. */
+    /** Bioma subterráneo de un punto, o -1 si está cerca de la superficie. El de las backrooms va detrás de todos. */
     static int bajoTierra(int x, int y, int z) {
+        if (Nivel0.dentro(y)) return Grutas.Gruta.values().length;
         return y > 44 || y > altura(x, z) - 10 ? -1 : Cuevas.gruta(x, y, z).ordinal();
     }
 
@@ -621,6 +630,8 @@ public final class Mapa {
         for (Cuevas.Boca b : Cuevas.bocas()) if (l.toca(b.x(), b.z(), 76)) Flora.boca(l, b);
         // Lo que haya crecido donde va un cofre.
         for (BlockPos p : cofres()) if (l.dentro(p.getX(), p.getZ())) l.caja(p.getX(), p.getY(), p.getZ(), p.getX(), p.getY() + 1, p.getZ(), Blocks.AIR);
+        Nivel0.trampa(l);
+        Nivel0.generar(l);
     }
 
     private static final Block[] BANDAS = {Blocks.TERRACOTTA, Blocks.TERRACOTTA, Blocks.ORANGE_TERRACOTTA, Blocks.TERRACOTTA, Blocks.RED_TERRACOTTA, Blocks.RED_TERRACOTTA,

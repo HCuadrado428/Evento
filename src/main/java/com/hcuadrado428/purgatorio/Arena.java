@@ -190,6 +190,16 @@ public final class Arena {
         velocidad(p);
     }
 
+    static void proteger(ServerPlayer p, int segundos) {
+        protegidos.put(p.getUUID(), p.server.getTickCount() + segundos * 20);
+    }
+
+    /** El portal del final: donde esté abierto, o donde se abrirá. */
+    static BlockPos portal(MinecraftServer server) {
+        BlockPos p = DatosEvento.de(server).puerta;
+        return p == null ? Mapa.puerta() : p;
+    }
+
     /** Un punto en la superficie, dentro de la zona, fuera del agua y, si se puede, lejos de otros. */
     static BlockPos sitioAleatorio(ServerLevel nivel, int separacion) {
         WorldBorder b = nivel.getWorldBorder();
@@ -425,6 +435,7 @@ public final class Arena {
             datos.faunaHostiles.clear();
             datos.faunaTanda++;
             datos.puerta = null;
+            datos.salida = null;
             datos.zonaX = datos.zonaZ = 0;
             datos.zonaTam = datos.zonaObjetivo = Mapa.LADO;
             datos.zonaMs = 0;

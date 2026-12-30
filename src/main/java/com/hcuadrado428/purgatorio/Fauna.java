@@ -68,7 +68,7 @@ public final class Fauna {
     private static final String DINOS = "ec_ad";
     private static final ResourceLocation GUARDIAN = new ResourceLocation(DINOS, "guardian_minion");
     /** Lo que se apunta en vez de la caverna: los de la superficie y los que llama otro. */
-    private static final int CAMPO = -1, ESBIRRO = -2;
+    private static final int CAMPO = -1, ESBIRRO = -2, BACKROOMS = -3;
     /** En la superficie: hasta dónde se cuentan los que ya hay, a qué distancia se van y cuánto separa a dos dinosaurios. */
     private static final int RADIO = 70, LEJOS = 110, ENTRE_DINOS = 140;
 
@@ -478,6 +478,15 @@ public final class Fauna {
         return nivel.addFreshEntity(m) ? m : null;
     }
 
+    /** Uno de los que persiguen a quien está en las backrooms. */
+    static Mob deBackrooms(ServerLevel nivel, EntityType<? extends Mob> tipo, BlockPos pos) {
+        return crear(nivel, b(tipo, 1, 1), pos, true, BACKROOMS);
+    }
+
+    static boolean esDeBackrooms(Entity e) {
+        return e.getPersistentData().contains(TANDA) && caverna(e) == BACKROOMS;
+    }
+
     private static boolean es(Entity e, boolean hostil) {
         return e != null && e.getPersistentData().contains(TANDA) && e.getPersistentData().getBoolean(HOSTIL) == hostil;
     }
@@ -558,7 +567,8 @@ public final class Fauna {
             if (caverna(m) == ESBIRRO) return;
             if (m.getMaxHealth() > 30) soltar(e, nivel, new ItemStack(Items.COOKED_BEEF, 2 + r.nextInt(3)));
         }
-        if (hostil && r.nextFloat() < (dino ? 1F : caverna(m) < 0 ? 0.12F : 0.25F)) soltar(e, nivel, Cofres.balasSueltas(nivel.getServer(), r));
+        // En las backrooms no se acaban nunca: si soltaran munición, bastaría con quedarse.
+        if (hostil && caverna(m) != BACKROOMS && r.nextFloat() < (dino ? 1F : caverna(m) < 0 ? 0.12F : 0.25F)) soltar(e, nivel, Cofres.balasSueltas(nivel.getServer(), r));
     }
 
     private static void soltar(LivingDropsEvent e, ServerLevel nivel, ItemStack s) {

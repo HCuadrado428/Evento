@@ -22,6 +22,7 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio arena <lugar> entrada` | A la entrada de las cuevas de esa zona que está junto al camino |
 | `/purgatorio arena cueva <bioma>` | A una caverna de ese bioma: `jardin`, `osario`, `mina`, `setas`, `raices`, `profunda`, `glaciar`, `geoda`, `goteras`, `templo`, `magma`, `carmesi`, `distorsion`, `mar`, `luciernagas`, `arrecife`, `panal`, `cobre`, `ruedo` |
 | `/purgatorio arena hito <lugar>` | A un lugar con nombre: `menhires`, `puente_roto`, `reloj`, `corro`, `barco`, `portico`, `galeon`, `geoda`, `mano`, `oasis`, `organo`, `hongo_azul` |
+| `/purgatorio arena backrooms` / `puerta_verde` | A un punto cualquiera de las backrooms, o junto a su salida |
 | `/purgatorio arena volver` | Te devuelve a donde estabas |
 | `/purgatorio zona centro <tamaño>` | Centra la zona donde estás |
 | `/purgatorio zona cerrar <tamaño> <segundos>` | La cierra poco a poco |
@@ -45,9 +46,17 @@ Todo está también en el panel, en «Controles...».
 
 ## Mapa
 
-La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques: 12 biomas alrededor de una plaza, cada uno con cuatro parajes distintos, ríos, barrancos y una red de caminos. Debajo hay dos pisos de cuevas con 19 biomas propios, 35 cavernas de 150 a 215 bloques de ancho y unos 45 de alto, galerías, pozos y 52 entradas. El mundo baja hasta la altura -96 para que quepan. El código está en `mapa/`: `Mapa` (terreno y caminos), `Parajes`, `Cauces` (ríos y barrancos), `Hito`, `Obras`, `Frentes` y `Flora` para la superficie; `Cuevas` (trazado) y `Grutas` (biomas) para el subsuelo. Con cada cambio del diseño hay que subir `Mapa.VERSION`. Al llegar a un sitio conocido se lee su nombre (`nombresLugares` en la configuración).
+La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques: 12 biomas alrededor de una plaza, cada uno con cuatro parajes distintos, ríos, barrancos y una red de caminos. Debajo hay dos pisos de cuevas con 19 biomas propios, 35 cavernas de 150 a 215 bloques de ancho y unos 45 de alto, galerías, pozos y 52 entradas. El mundo baja hasta la altura -112 para que quepan, con las backrooms al fondo. El código está en `mapa/`: `Mapa` (terreno y caminos), `Parajes`, `Cauces` (ríos y barrancos), `Hito`, `Obras`, `Frentes` y `Flora` para la superficie; `Cuevas` (trazado) y `Grutas` (biomas) para el subsuelo. Con cada cambio del diseño hay que subir `Mapa.VERSION`. Al llegar a un sitio conocido se lee su nombre (`nombresLugares` en la configuración).
 
 `worldgen/noise_settings/arena.json` ya no se usa, pero no se puede borrar: los mundos abiertos con la 0.2 lo nombran en su `level.dat` y sin él no arrancan.
+
+## Backrooms
+
+Debajo de las cuevas hay una capa de bedrock, y debajo, un laberinto de 193 x 193 bloques bajo la plaza. Se entra pisando suelo falso: hay unos 90 trozos repartidos por las cavernas del piso de abajo, iguales que el suelo de alrededor. De cerca se oye un zumbido y cae algo de polvo amarillo. Quien cae aparece en un punto al azar, sin daño.
+
+Dentro hay 14 cofres sin nada de lo corriente y con el doble de ocasiones de arma o munición. Los primeros 20 segundos no pasa nada; después puede haber un hostil más alrededor cada 25 segundos (`segundosBackrooms`), hasta 14, y los tipos van siendo peores. Persiguen a quien esté y no sueltan munición. Las paredes no se rompen ni se puede colocar nada.
+
+Se sale tocando la única puerta verde, que deja junto al portal de la plaza. Cambia de sitio en cada partida, y también si la zona la deja fuera. Si se cierran las cuevas, aquí también se hunden. El laberinto está en `mapa/Nivel0` y lo que pasa dentro, en `Backrooms`.
 
 ## Mobs
 

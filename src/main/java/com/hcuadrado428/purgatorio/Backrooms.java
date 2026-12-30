@@ -1,0 +1,280 @@
+package com.hcuadrado428.purgatorio;
+
+import com.hcuadrado428.purgatorio.mapa.Mapa;
+import com.hcuadrado428.purgatorio.mapa.Nivel0;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.FireChargeItem;
+import net.minecraft.world.item.FlintAndSteelItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.level.ExplosionEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
+
+/**
+ * Lo que pasa en las backrooms: se entra atravesando un suelo falso, cuanto más se tarda más hostiles vienen, y se
+ * sale tocando la puerta verde, que deja junto al portal de la plaza. El laberinto lo dibuja {@link Nivel0}.
+ */
+public final class Backrooms {
+    /** Segundos sin nadie más, segundos entre un hostil más y otro, y máximo alrededor de cada uno. */
+    private static final int CALMA = 20, MAXIMO = 14;
+    /** Hasta dónde se cuentan los que ya hay, y a qué distancia de todos se van. */
+    private static final int CERCA = 40, LEJOS = 60;
+
+    /** Ticks que lleva dentro cada uno. */
+    private static final Map<UUID, Integer> tiempo = new HashMap<>();
+    /** Quien ha tocado el fondo del agujero (true) o la puerta (false). Se le mueve en el tick, no a mitad de su paso. */
+    private static final Map<UUID, Boolean> pendientes = new HashMap<>();
+
+    private Backrooms() {}
+
+    static boolean dentro(Entity e) {
+        return e.level().dimension() == Arena.DIMENSION && Nivel0.dentro(e.getY());
+    }
+
+    static void cae(ServerPlayer p) {
+        if (p.isAlive() && !p.isSpectator() && p.level().dimension() == Arena.DIMENSION) pendientes.put(p.getUUID(), true);
+    }
+
+    static void sale(ServerPlayer p) {
+        if (p.isAlive() && !p.isSpectator() && dentro(p)) pendientes.put(p.getUUID(), false);
+    }
+
+    // ---------------------------------------------------------------- entrar y salir
+
+    private static void entrar(ServerPlayer p) {
+        ServerLevel nivel = Arena.nivel(p.server);
+        BlockPos b = sitio(nivel);
+        // Si la zona ya no deja nada de las backrooms dentro, no se puede mandar a nadie a morir allí.
+        if (b == null) {
+            Arena.aparecer(p);
+            return;
+        }
+        // Dos segundos a oscuras: mientras llega el terreno se vería el cielo.
+        p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 45, 0, false, false, false));
+        // Desde el techo, para que se note que se cae.
+        ir(p, nivel, Vec3.atBottomCenterOf(b.above(2)));
+        p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 20));
+        p.connection.send(new ClientboundSetSubtitleTextPacket(Component.translatable("purgatorio.backrooms.sub").withStyle(ChatFormatting.GRAY)));
+        p.connection.send(new ClientboundSetTitleTextPacket(Component.translatable("purgatorio.backrooms").withStyle(ChatFormatting.YELLOW)));
+        p.playNotifySound(SoundEvents.BEACON_DEACTIVATE, SoundSource.MASTER, 1F, 0.5F);
+    }
+
+    /** Un sitio de dentro de la zona, lejos de los demás y sin la puerta a la vista. */
+    static BlockPos sitio(ServerLevel nivel) {
+        Random r = new Random(nivel.getRandom().nextLong());
+        BlockPos puerta = DatosEvento.de(nivel.getServer()).salida;
+        for (int separacion = 32; separacion >= 0; separacion -= 16) {
+            int s = separacion;
+            BlockPos b = Nivel0.sitio(r, q -> enZona(nivel, q, 4) && (puerta == null || s == 0 || !q.closerThan(puerta, 45)) && (s == 0 || nivel.getNearestPlayer(q.getX(), q.getY(), q.getZ(), s, false) == null));
+            if (b != null) return b;
+        }
+        return null;
+    }
+
+    private static boolean enZona(ServerLevel nivel, BlockPos b, int margen) {
+        return nivel.getWorldBorder().getDistanceToBorder(b.getX(), b.getZ()) > margen;
+    }
+
+    private static void salir(ServerPlayer p) {
+        ServerLevel nivel = Arena.nivel(p.server);
+        BlockPos portal = Arena.portal(p.server), sitio = null;
+        for (int k = 0; k < 60 && sitio == null; k++) {
+            double a = nivel.getRandom().nextDouble() * Math.PI * 2, d = 6 + nivel.getRandom().nextDouble() * 6;
+            BlockPos b = Arena.superficie(nivel, portal.getX() + Math.cos(a) * d, portal.getZ() + Math.sin(a) * d);
+            // A ras de la plaza, no en lo alto del arco.
+            if (b != null && Math.abs(b.getY() - portal.getY()) <= 4 && enZona(nivel, b, 1)) sitio = b;
+        }
+        if (sitio == null) sitio = Arena.sitioAleatorio(nivel, 30);
+        ir(p, nivel, Vec3.atBottomCenterOf(sitio));
+        p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(portal.above(3)));
+        Arena.proteger(p, 3);
+        p.displayClientMessage(Component.translatable("purgatorio.backrooms.fuera").withStyle(ChatFormatting.GREEN), true);
+        p.playNotifySound(SoundEvents.IRON_DOOR_CLOSE, SoundSource.MASTER, 1F, 0.8F);
+    }
+
+    private static void ir(ServerPlayer p, ServerLevel nivel, Vec3 v) {
+        p.stopRiding();
+        p.teleportTo(nivel, v.x, v.y, v.z, p.getRandom().nextFloat() * 360F, 0F);
+        p.setDeltaMovement(Vec3.ZERO);
+        p.resetFallDistance();
+    }
+
+    // ---------------------------------------------------------------- la puerta verde
+
+    /** La cambia de sitio. Si nada de las backrooms queda dentro de la zona, no hay. */
+    static void moverPuerta(MinecraftServer server) {
+        ServerLevel nivel = Arena.nivel(server);
+        DatosEvento datos = DatosEvento.de(server);
+        BlockPos antes = datos.salida;
+        if (antes != null) for (int y = 0; y < 2; y++) nivel.setBlockAndUpdate(antes.above(y), Blocks.AIR.defaultBlockState());
+        Random r = new Random(nivel.getRandom().nextLong());
+        Nivel0.Puerta p = Nivel0.puerta(r, b -> enZona(nivel, b, 12) && (antes == null || !b.closerThan(antes, 50)) && !datos.cofres.containsKey(b));
+        if (p == null) p = Nivel0.puerta(r, b -> enZona(nivel, b, 3) && !datos.cofres.containsKey(b));
+        datos.salida = p == null ? null : p.pos();
+        datos.setDirty();
+        if (p == null) return;
+        BlockState s = Bloques.PUERTA_VERDE.get().defaultBlockState().setValue(Bloques.PuertaVerde.MIRA, p.mira());
+        nivel.setBlockAndUpdate(p.pos(), s.setValue(Bloques.PuertaVerde.MITAD, DoubleBlockHalf.LOWER));
+        nivel.setBlockAndUpdate(p.pos().above(), s.setValue(Bloques.PuertaVerde.MITAD, DoubleBlockHalf.UPPER));
+    }
+
+    /** Dónde está ahora, o null. La pone si hacía falta. */
+    static BlockPos puerta(MinecraftServer server) {
+        DatosEvento datos = DatosEvento.de(server);
+        ServerLevel nivel = Arena.nivel(server);
+        if (datos.salida == null || !enZona(nivel, datos.salida, 2) || nivel.isLoaded(datos.salida) && !nivel.getBlockState(datos.salida).is(Bloques.PUERTA_VERDE.get())) moverPuerta(server);
+        return datos.salida;
+    }
+
+    // ---------------------------------------------------------------- tick
+
+    static void alTick(MinecraftServer server) {
+        if (!pendientes.isEmpty()) {
+            Map<UUID, Boolean> ahora = new HashMap<>(pendientes);
+            pendientes.clear();
+            ahora.forEach((id, cae) -> {
+                ServerPlayer p = server.getPlayerList().getPlayer(id);
+                if (p == null || !p.isAlive() || p.level().dimension() != Arena.DIMENSION) return;
+                if (cae) entrar(p);
+                else salir(p);
+            });
+        }
+        if (server.getTickCount() % 20 != 7) return;
+        ServerLevel nivel = Arena.nivel(server);
+        List<ServerPlayer> gente = nivel.players().stream().filter(p -> p.isAlive() && dentro(p) && (Arena.participa(p) || Arena.visita(p))).toList();
+        tiempo.keySet().removeIf(id -> gente.stream().noneMatch(p -> p.getUUID().equals(id)));
+        List<Mob> suyos = Fauna.vivos(server).stream().filter(Fauna::esDeBackrooms).toList();
+        for (Mob m : suyos) if (gente.stream().noneMatch(p -> p.distanceToSqr(m) < LEJOS * LEJOS)) m.discard();
+        if (gente.isEmpty()) return;
+        puerta(server);
+        DatosEvento datos = DatosEvento.de(server);
+        boolean salen = datos.fauna.admite(true) && !datos.faunaParada && !Mobs.pacifico(server);
+        List<Mob> vivos = new ArrayList<>(suyos);
+        vivos.removeIf(Entity::isRemoved);
+        for (ServerPlayer p : gente) {
+            int s = tiempo.merge(p.getUUID(), 1, Integer::sum);
+            if (!salen || s < CALMA) continue;
+            if (vivos.stream().filter(m -> m.distanceToSqr(p) < CERCA * CERCA).count() >= tope(s)) continue;
+            // Al principio uno cada diez segundos, más o menos; a los cinco minutos, uno cada dos o tres.
+            if (nivel.getRandom().nextInt(Math.max(2, 10 - s / 40)) != 0) continue;
+            Mob m = sacar(nivel, p, gente, s);
+            if (m != null) vivos.add(m);
+        }
+    }
+
+    /** Uno más cada {@link Config#BACKROOMS_RITMO} segundos. */
+    static int tope(int segundos) {
+        return Math.min(MAXIMO, 1 + (segundos - CALMA) / Config.BACKROOMS_RITMO.get());
+    }
+
+    /** Al principio, de los flojos. Los que disparan, envenenan o pegan fuerte vienen después. */
+    static List<EntityType<? extends Mob>> quienes(int segundos) {
+        List<EntityType<? extends Mob>> l = new ArrayList<>(List.of(EntityType.HUSK, EntityType.HUSK, EntityType.SILVERFISH, EntityType.ZOMBIE));
+        if (segundos > 90) l.addAll(List.of(EntityType.ZOMBIE_VILLAGER, EntityType.SPIDER, EntityType.SKELETON, EntityType.CREEPER));
+        if (segundos > 180) l.addAll(List.of(EntityType.ENDERMAN, EntityType.CAVE_SPIDER, EntityType.HUSK, EntityType.STRAY));
+        if (segundos > 300) l.addAll(List.of(EntityType.WITHER_SKELETON, EntityType.VINDICATOR, EntityType.VINDICATOR, EntityType.WITHER_SKELETON));
+        return l;
+    }
+
+    /** Detrás de alguna pared, para que nadie lo vea aparecer, y yendo ya a por él. */
+    private static Mob sacar(ServerLevel nivel, ServerPlayer p, List<ServerPlayer> gente, int segundos) {
+        List<EntityType<? extends Mob>> l = quienes(segundos);
+        EntityType<? extends Mob> tipo = l.get(nivel.getRandom().nextInt(l.size()));
+        for (int k = 0; k < 40; k++) {
+            double a = nivel.getRandom().nextDouble() * Math.PI * 2, d = 13 + nivel.getRandom().nextDouble() * 15;
+            BlockPos b = BlockPos.containing(p.getX() + Math.cos(a) * d, Nivel0.PIE, p.getZ() + Math.sin(a) * d);
+            if (!Nivel0.libre(b.getX(), b.getZ()) || !nivel.isPositionEntityTicking(b) || !enZona(nivel, b, 2)) continue;
+            Vec3 v = Vec3.atCenterOf(b.above());
+            if (gente.stream().anyMatch(q -> q.distanceToSqr(v) < 144 || q.distanceToSqr(v) < 64 * 64
+                    && nivel.clip(new ClipContext(q.getEyePosition(), v, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, q)).getType() == HitResult.Type.MISS)) continue;
+            Mob m = Fauna.deBackrooms(nivel, tipo, b);
+            if (m == null) continue;
+            AttributeInstance vista = m.getAttribute(Attributes.FOLLOW_RANGE);
+            if (vista != null) vista.setBaseValue(48);
+            if (Arena.participa(p)) m.setTarget(p);
+            return m;
+        }
+        return null;
+    }
+
+    static void olvidar() {
+        tiempo.clear();
+        pendientes.clear();
+    }
+
+    // ---------------------------------------------------------------- las paredes no se tocan
+
+    /** Sin esto se iría en línea recta a picotazos. Un admin en creativo sí puede. */
+    private static boolean prohibido(LevelAccessor nivel, BlockPos pos, Entity quien) {
+        return nivel instanceof Level l && l.dimension() == Arena.DIMENSION && Nivel0.dentro(pos.getY()) && !(quien instanceof ServerPlayer p && p.isCreative());
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void alRomper(BlockEvent.BreakEvent e) {
+        if (prohibido(e.getLevel(), e.getPos(), e.getPlayer())) e.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void alColocar(BlockEvent.EntityPlaceEvent e) {
+        if (prohibido(e.getLevel(), e.getPos(), e.getEntity())) e.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void alUsar(PlayerInteractEvent.RightClickBlock e) {
+        Item i = e.getItemStack().getItem();
+        // Con un cubo o un mechero se saltaría lo anterior.
+        if (!e.getLevel().isClientSide && (i instanceof BucketItem || i instanceof FlintAndSteelItem || i instanceof FireChargeItem) && prohibido(e.getLevel(), e.getPos(), e.getEntity())) e.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void alUsar(PlayerInteractEvent.RightClickItem e) {
+        if (!e.getLevel().isClientSide && e.getItemStack().getItem() instanceof BucketItem && prohibido(e.getLevel(), e.getPos(), e.getEntity())) e.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void alExplotar(ExplosionEvent.Detonate e) {
+        if (e.getLevel().dimension() == Arena.DIMENSION) e.getAffectedBlocks().removeIf(b -> Nivel0.dentro(b.getY()));
+    }
+
+    @SubscribeEvent
+    public static void alCerrar(ServerStoppedEvent e) {
+        olvidar();
+    }
+}

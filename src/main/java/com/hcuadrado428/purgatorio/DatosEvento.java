@@ -63,6 +63,8 @@ public class DatosEvento extends SavedData {
     public int mapa = Mapa.VERSION;
     public double zonaX, zonaZ, zonaTam = Mapa.LADO, zonaObjetivo = Mapa.LADO;
     public long zonaMs;
+    /** Dónde está la puerta verde de las backrooms, o null si aún no se ha puesto. */
+    public BlockPos salida;
     /** Base central de la puerta, o null si está cerrada. */
     public BlockPos puerta;
     public Direction.Axis puertaEje = Direction.Axis.X;
@@ -126,6 +128,7 @@ public class DatosEvento extends SavedData {
             d.zonaObjetivo = tag.getDouble("zonaObjetivo");
             d.zonaMs = tag.getLong("zonaMs");
         }
+        if (tag.contains("salida")) d.salida = BlockPos.of(tag.getLong("salida"));
         if (tag.contains("puerta")) {
             d.puerta = BlockPos.of(tag.getLong("puerta"));
             d.puertaEje = tag.getBoolean("puertaEjeZ") ? Direction.Axis.Z : Direction.Axis.X;
@@ -170,6 +173,7 @@ public class DatosEvento extends SavedData {
         }
         tag.putBoolean("modernos", modernos);
         tag.putInt("mapa", mapa);
+        if (salida != null) tag.putLong("salida", salida.asLong());
         tag.putInt("cuevas", cuevas);
         if (caliente != null) tag.putString("caliente", caliente);
         tag.putInt("calienteTicks", calienteTicks);

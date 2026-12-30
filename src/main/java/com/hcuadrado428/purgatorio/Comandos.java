@@ -70,6 +70,8 @@ public final class Comandos {
         var hito = literal("hito");
         for (String h : Mapa.hitos()) hito.then(literal(h).executes(c -> visitar(c, p -> Arena.visitar(p, Mapa.junto(h), Mapa.hito(h), false))));
         arena.then(cueva).then(hito);
+        arena.then(literal("backrooms").executes(c -> visitar(c, p -> visitarBackrooms(p, Backrooms.sitio(Arena.nivel(p.server))))));
+        arena.then(literal("puerta_verde").executes(c -> visitar(c, p -> visitarBackrooms(p, Backrooms.puerta(p.server)))));
         arena.then(literal("volver").executes(c -> responder(c, Arena.volver(c.getSource().getPlayerOrException()), "arena.volver")));
 
         e.getDispatcher().register(literal("purgatorio").requires(s -> s.hasPermission(2))
@@ -170,6 +172,11 @@ public final class Comandos {
             c.getSource().sendSuccess(() -> Component.translatable("purgatorio.comando.arena.preparar").withStyle(ChatFormatting.YELLOW), false);
         }
         return 1;
+    }
+
+    /** Sin sitio, porque la zona ya no llega, no se mueve a nadie. */
+    private static void visitarBackrooms(ServerPlayer p, net.minecraft.core.BlockPos b) {
+        if (b != null) Arena.visitar(p, b, b.offset(20, 0, 0), true);
     }
 
     private static int responder(CommandContext<CommandSourceStack> c, boolean bien, String clave) {

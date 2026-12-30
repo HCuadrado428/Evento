@@ -122,7 +122,8 @@ public final class Minieventos {
             }
             BlockPos salida = Mapa.salidaCercana(p.getBlockX(), p.getBlockZ());
             int lejos = (int) Math.hypot(salida.getX() - p.getX(), salida.getZ() - p.getZ());
-            MutableComponent aviso = datos.cuevas > 0 ? Component.translatable("purgatorio.cuevas.sal", reloj(quedan), salida.getX(), salida.getZ(), lejos).withStyle(ChatFormatting.YELLOW)
+            MutableComponent aviso = Backrooms.dentro(p) ? Component.translatable(datos.cuevas > 0 ? "purgatorio.backrooms.cierran" : "purgatorio.backrooms.cerradas", reloj(quedan)).withStyle(datos.cuevas > 0 ? ChatFormatting.YELLOW : ChatFormatting.RED)
+                    : datos.cuevas > 0 ? Component.translatable("purgatorio.cuevas.sal", reloj(quedan), salida.getX(), salida.getZ(), lejos).withStyle(ChatFormatting.YELLOW)
                     : Component.translatable("purgatorio.cuevas.fuera", salida.getX(), salida.getZ(), lejos).withStyle(ChatFormatting.RED);
             p.displayClientMessage(aviso, true);
             if (datos.cuevas > 0) continue;
