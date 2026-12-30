@@ -26,9 +26,10 @@ public final class Config {
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> FACTORES_ARMAS;
     public static final ForgeConfigSpec.DoubleValue DANO_ARMAS;
     public static final ForgeConfigSpec.DoubleValue CABEZA_MAXIMO;
+    public static final ForgeConfigSpec.DoubleValue LANZA_MAXIMO;
     public static final ForgeConfigSpec.DoubleValue ARMA_COFRE, MUNICION_COFRE, MUNICION_CANTIDAD;
     public static final ForgeConfigSpec.IntValue PRECINTO;
-    public static final ForgeConfigSpec.IntValue ANIMALES_CERCA, HOSTILES_CERCA, REPOBLAR_CUEVAS;
+    public static final ForgeConfigSpec.IntValue ANIMALES_ALREDEDOR, HOSTILES_ALREDEDOR, VUELVEN_CUEVAS;
     public static final ForgeConfigSpec.DoubleValue FUERZA_DINOS;
 
     static {
@@ -53,6 +54,7 @@ public final class Config {
                         "antiqueatlas", "antique_atlas", "mapfrontiers", "justmap", "atlasmap"), x -> x instanceof String s && !s.isBlank());
         DANO_ARMAS = b.comment("Daño general de las armas de fuego contra jugadores (1 = equilibrado, 1.2 = un 20 % más letal)").defineInRange("danoArmas", 1.0, 0, 10);
         CABEZA_MAXIMO = b.comment("Multiplicador máximo de un disparo a la cabeza").defineInRange("cabezaMaximo", 1.6, 1, 10);
+        LANZA_MAXIMO = b.comment("Daño máximo de un golpe de lanza a un jugador, antes de restar la armadura (20 = toda la vida)").defineInRange("lanzaMaximo", 12.0, 1, 1000);
         FACTORES_ARMAS = b.comment("Parte del daño original que conserva cada arma. * es para las que no están en la lista")
                 .defineList("factoresArmas", List.of("tacz:glock_17=0.50", "tacz:m9a4=0.45", "tacz:m1911=0.38", "tacz:db_short=0.34", "tacz:uzi=0.27", "tacz:hk_mp5a5=0.27", "tacz:ump45=0.24", "tacz:m870=0.25", "tacz:sks_tactical=0.35", "tacz:kar98=0.46", "tacz:ak47=0.29", "tacz:m4a1=0.30", "tacz:scar_l=0.33", "tacz:m700=0.54", "*=0.30"), x -> x instanceof String s && s.contains("="));
         PRECINTO = b.comment("Segundos que tarda en poder abrirse un suministro desde que cae").defineInRange("precintoSuministro", 60, 0, 600);
@@ -60,9 +62,9 @@ public final class Config {
         ARMA_COFRE = b.comment("Probabilidad de que un cofre traiga un arma de fuego. Sale con el cargador a medias y sin repuesto").defineInRange("probabilidadArma", 0.12, 0, 1);
         MUNICION_COFRE = b.comment("Probabilidad de que un cofre traiga munición suelta").defineInRange("probabilidadMunicion", 0.25, 0, 1);
         MUNICION_CANTIDAD = b.comment("Cuánta munición trae cada montón respecto a la que se ve en /purgatorio cofres botin (1 = toda)").defineInRange("cantidadMunicion", 0.35, 0.05, 1);
-        ANIMALES_CERCA = b.comment("Animales que puede haber a la vez alrededor de cada grupo de jugadores en la superficie (0 = ninguno)").defineInRange("animalesCerca", 4, 0, 30);
-        HOSTILES_CERCA = b.comment("Lo mismo para los hostiles").defineInRange("hostilesCerca", 3, 0, 30);
-        REPOBLAR_CUEVAS = b.comment("Minutos hasta que una caverna repone los mobs que le falten (0 = salen una sola vez)").defineInRange("repoblarCuevas", 10, 0, 600);
+        ANIMALES_ALREDEDOR = b.comment("Animales que puede haber a la vez alrededor de cada grupo de jugadores en la superficie (0 = ninguno)").defineInRange("animalesAlrededor", 8, 0, 30);
+        HOSTILES_ALREDEDOR = b.comment("Lo mismo para los hostiles").defineInRange("hostilesAlrededor", 5, 0, 30);
+        VUELVEN_CUEVAS = b.comment("Segundos entre los mobs que van volviendo a una caverna a la que le faltan (0 = salen una sola vez)").defineInRange("segundosMobsCuevas", 60, 0, 36000);
         FUERZA_DINOS = b.comment("Parte de la vida y del daño originales que conservan los dinosaurios de Archie's Dinosaurs").defineInRange("fuerzaDinosaurios", 0.5, 0.1, 2);
         SPEC = b.build();
     }

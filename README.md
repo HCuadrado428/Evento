@@ -29,6 +29,7 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio cofres barajar` | Cambia de sitio los cofres del mapa, también en las cuevas. Se hace solo al iniciar cada partida (`cofresAlAzar` en la config). Los puestos a mano no se mueven |
 | `/purgatorio cofres herramienta` | Cofres para colocar a mano |
 | `/purgatorio cofres botin` | Edita lo que puede salir. Todos los cofres sacan de la misma lista |
+| `/purgatorio cofres botin armas` | Lo mismo, con las armas de fuego y su munición, que van en otro cofre porque todo junto no cabe |
 | `/purgatorio mobs oleada <tipo> <n>` | Lanza `zombi`, `esqueleto`, `arana`, `creeper`, `elite` o `mezcla` |
 | `/purgatorio mobs mantener <n>` | Mantiene ese número cerca de los jugadores (0 = ninguno) |
 | `/purgatorio mobs limpiar` | Quita todos los mobs, también los naturales, que no vuelven a salir hasta la próxima partida o hasta usar `mobs naturales` |
@@ -50,7 +51,7 @@ La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques: 12 b
 
 ## Mobs
 
-Durante la partida, y en las visitas de los admins, aparecen solos animales y hostiles según el bioma, siempre pocos. En la superficie hay como mucho 4 animales y 3 hostiles alrededor de cada grupo de jugadores (`animalesCerca` y `hostilesCerca`), y se van cuando no queda nadie cerca. En las cuevas cada caverna tiene los suyos, y repone los que falten a los 10 minutos (`repoblarCuevas`). La lista de cada sitio está en `Fauna`. No se usa la aparición natural de vanilla.
+Durante la partida, y en las visitas de los admins, van apareciendo solos animales y hostiles según el bioma. De cada tipo solo salen si hay pocos de ese tipo cerca, y en total hay un tope: en la superficie, 8 animales y 5 hostiles alrededor de cada grupo de jugadores (`animalesAlrededor` y `hostilesAlrededor`), que se van cuando no queda nadie cerca; en cada caverna, 7 y 5, y los que falten van volviendo de uno en uno cada minuto (`segundosMobsCuevas`), siempre lejos de la vista. La lista de cada sitio está en `Fauna`. No se usa la aparición natural de vanilla.
 
 Con Archie's Dinosaurs instalado salen también Sculkraptor, Lushsaur, Therimoss, Obsidiceratops, Coralosaur y Chorusoatl, pero no el jefe. Conservan la mitad de su vida y de su daño (`fuerzaDinosaurios`), no se doman ni se montan durante la partida y al morir dan comida y munición en vez de sus piezas. Ese mod pide Forge 47.4.28 o posterior.
 
@@ -59,6 +60,14 @@ En la arena ningún mob rompe ni cambia bloques, aunque `mobGriefing` esté acti
 ## Armas de fuego
 
 Si está TaCZ, los cofres traen 14 de sus armas y siete calibres. Las armas son raras (`probabilidadArma`, 12 % de los cofres), salen a medio cargar y sin repuesto; la munición suelta va aparte (`probabilidadMunicion`, 25 %, y `cantidadMunicion`). El suministro sí trae un arma llena, repuesto y otro montón. Contra jugadores, cada arma conserva solo la parte de daño indicada en `factoresArmas`; `danoArmas` las sube o baja todas a la vez. El texto del arma sigue mostrando el daño original. En el evento no se pueden usar sus mesas de fabricación.
+
+## Lanzas y cobre
+
+Con Vanilla Backport (y su librería Platform) los cofres traen también lanzas de piedra, cobre, hierro y diamante, armadura y herramientas de cobre y bolsas. La lista está en `Modernos`. Un mundo que ya tuviera su botín recibe estas cosas una sola vez; lo que se quite después no vuelve.
+
+Pinchar con la lanza hace poco daño (de 2 a 4) pero llega más lejos que una espada. Cargar pega según la velocidad de los dos: corriendo, de 5 a 7; de frente contra otro que también corre, de 10 a 12. Un golpe nunca pasa de `lanzaMaximo` (12, seis corazones antes de restar la armadura). En tregua las lanzas tampoco empujan.
+
+Ese mod añade además la barra localizadora, que señala a los demás jugadores. El evento apaga su regla (`locatorBar`) al arrancar el servidor y al empezar cada partida.
 
 ## Minimapas
 

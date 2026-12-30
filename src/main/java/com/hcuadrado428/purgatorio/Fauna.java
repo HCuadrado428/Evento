@@ -33,7 +33,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.ForgeEventFactory;
@@ -56,8 +58,9 @@ import java.util.Random;
 
 /**
  * Los mobs que aparecen solos, según el bioma: animales y hostiles vanilla y, si está Archie's Dinosaurs, sus dinosaurios
- * menos el jefe. Siempre pocos. En las cuevas cada caverna tiene los suyos; en la superficie salen cerca de quien juega y
- * se van cuando no queda nadie alrededor. No se usa la aparición de vanilla porque llena el mapa y no distingue las cuevas.
+ * menos el jefe. Van saliendo poco a poco mientras no haya bastantes, y de cada tipo solo si hay pocos de ese tipo. En las
+ * cuevas cada caverna tiene los suyos; en la superficie salen cerca de quien juega y se van cuando no queda nadie alrededor.
+ * No se usa la aparición de vanilla porque llena el mapa y no distingue las cuevas.
  */
 public final class Fauna {
     /** Partida o tanda a la que pertenece cada uno: los de otra se van al cargarse su chunk. */
@@ -68,6 +71,9 @@ public final class Fauna {
     private static final int CAMPO = -1, ESBIRRO = -2;
     /** En la superficie: hasta dónde se cuentan los que ya hay, a qué distancia se van y cuánto separa a dos dinosaurios. */
     private static final int RADIO = 70, LEJOS = 110, ENTRE_DINOS = 140;
+
+    /** Los que puede haber a la vez en una caverna. */
+    private static final int MANSOS_CAVERNA = 7, HOSTILES_CAVERNA = 5;
 
     public enum Modo {
         NINGUNO, PACIFICOS, HOSTILES, TODOS;
@@ -88,38 +94,52 @@ public final class Fauna {
 
     // ---------------------------------------------------------------- quién vive en cada sitio
 
-    private record Bicho(EntityType<? extends Mob> tipo, int desde, int hasta, boolean agua) {}
+    /** Dónde sale: los peces en el agua, y los lavagantes sobre la lava, porque fuera de ella tiritan. */
+    private enum Medio {
+        SUELO, AGUA, LAVA;
+
+        static Medio de(FluidState f) {
+            return f.is(FluidTags.WATER) ? AGUA : f.is(FluidTags.LAVA) ? LAVA : SUELO;
+        }
+    }
+
+    /** {@code hasta} es también el máximo de ese tipo que puede haber cerca: con tantos ya no salen más. */
+    private record Bicho(EntityType<? extends Mob> tipo, int desde, int hasta, Medio medio) {}
 
     private static Bicho b(EntityType<? extends Mob> tipo, int desde, int hasta) {
-        return new Bicho(tipo, desde, hasta, false);
+        return new Bicho(tipo, desde, hasta, Medio.SUELO);
     }
 
     private static Bicho agua(EntityType<? extends Mob> tipo, int desde, int hasta) {
-        return new Bicho(tipo, desde, hasta, true);
+        return new Bicho(tipo, desde, hasta, Medio.AGUA);
+    }
+
+    private static Bicho lava(EntityType<? extends Mob> tipo, int desde, int hasta) {
+        return new Bicho(tipo, desde, hasta, Medio.LAVA);
     }
 
     /** Un dinosaurio, o null si no está el mod. */
     @SuppressWarnings("unchecked")
-    private static Bicho dino(String nombre, int desde, int hasta, boolean agua) {
+    private static Bicho dino(String nombre, int desde, int hasta, Medio medio) {
         ResourceLocation id = new ResourceLocation(DINOS, nombre);
-        return ForgeRegistries.ENTITY_TYPES.containsKey(id) ? new Bicho((EntityType<? extends Mob>) ForgeRegistries.ENTITY_TYPES.getValue(id), desde, hasta, agua) : null;
+        return ForgeRegistries.ENTITY_TYPES.containsKey(id) ? new Bicho((EntityType<? extends Mob>) ForgeRegistries.ENTITY_TYPES.getValue(id), desde, hasta, medio) : null;
     }
 
     private static List<Bicho> mansos(Mapa.Zona z) {
         return switch (z) {
             case BOSQUE -> List.of(b(EntityType.COW, 2, 3), b(EntityType.PIG, 2, 3), b(EntityType.SHEEP, 2, 3), b(EntityType.CHICKEN, 2, 3), b(EntityType.RABBIT, 2, 3),
-                    b(EntityType.WOLF, 2, 2), b(EntityType.FOX, 2, 2), b(EntityType.HORSE, 2, 2), b(EntityType.BEE, 2, 3), b(EntityType.PANDA, 1, 2), b(EntityType.OCELOT, 2, 2));
-            case CEMENTERIO -> List.of(b(EntityType.CAT, 2, 2), b(EntityType.BAT, 2, 3), b(EntityType.RABBIT, 2, 3), b(EntityType.SHEEP, 2, 3), b(EntityType.SKELETON_HORSE, 1, 2));
+                    b(EntityType.WOLF, 2, 2), b(EntityType.FOX, 2, 2), b(EntityType.HORSE, 2, 2), b(EntityType.BEE, 2, 3));
+            case CEMENTERIO -> List.of(b(EntityType.CAT, 2, 2), b(EntityType.BAT, 2, 3), b(EntityType.RABBIT, 2, 3), b(EntityType.SKELETON_HORSE, 1, 2));
             case CIUDAD -> List.of(b(EntityType.CAT, 2, 3), b(EntityType.CHICKEN, 2, 3), b(EntityType.PIG, 2, 3), b(EntityType.COW, 2, 2), b(EntityType.WOLF, 2, 2), b(EntityType.DONKEY, 1, 2));
-            case HONGOS -> List.of(b(EntityType.MOOSHROOM, 2, 3), b(EntityType.RABBIT, 2, 3), b(EntityType.FROG, 2, 3), b(EntityType.PIG, 2, 3), b(EntityType.SNIFFER, 1, 1));
-            case PANTANO -> List.of(b(EntityType.FROG, 2, 3), b(EntityType.TURTLE, 2, 2), b(EntityType.CHICKEN, 2, 3), b(EntityType.PIG, 2, 3), b(EntityType.OCELOT, 2, 2));
-            case ABISMO -> List.of(b(EntityType.BAT, 2, 3), b(EntityType.LLAMA, 2, 2), b(EntityType.RABBIT, 2, 3), b(EntityType.SKELETON_HORSE, 1, 2));
+            case HONGOS -> List.of(b(EntityType.MOOSHROOM, 2, 4), b(EntityType.FROG, 2, 3), b(EntityType.SNIFFER, 1, 1));
+            case PANTANO -> List.of(b(EntityType.FROG, 2, 3), b(EntityType.TURTLE, 2, 2), b(EntityType.CHICKEN, 2, 3), b(EntityType.PIG, 2, 3));
+            case ABISMO -> List.of(b(EntityType.BAT, 2, 4), b(EntityType.SKELETON_HORSE, 1, 2));
             case HIELO -> List.of(b(EntityType.FOX, 2, 3), b(EntityType.POLAR_BEAR, 1, 1), b(EntityType.RABBIT, 2, 3), b(EntityType.WOLF, 2, 2), b(EntityType.SHEEP, 2, 3));
-            case CRISTAL -> List.of(b(EntityType.ALLAY, 2, 2), b(EntityType.PARROT, 2, 3), b(EntityType.SHEEP, 2, 3), b(EntityType.LLAMA, 2, 2), b(EntityType.HORSE, 2, 2));
-            case HUESOS -> List.of(b(EntityType.SKELETON_HORSE, 1, 2), b(EntityType.DONKEY, 1, 2), b(EntityType.RABBIT, 2, 3), b(EntityType.LLAMA, 2, 2));
-            case DESIERTO -> List.of(b(EntityType.CAMEL, 1, 2), b(EntityType.RABBIT, 2, 3), b(EntityType.DONKEY, 1, 2), b(EntityType.LLAMA, 2, 2), b(EntityType.CHICKEN, 2, 3));
-            case CENIZA -> List.of(b(EntityType.STRIDER, 2, 2), b(EntityType.RABBIT, 2, 3), b(EntityType.LLAMA, 2, 2), b(EntityType.HORSE, 2, 2));
-            case CARMESI -> List.of(b(EntityType.STRIDER, 2, 2), b(EntityType.MOOSHROOM, 2, 3), b(EntityType.PARROT, 2, 3), b(EntityType.SNIFFER, 1, 1), b(EntityType.PIG, 2, 3));
+            case CRISTAL -> List.of(b(EntityType.ALLAY, 2, 3), b(EntityType.SHEEP, 2, 3), b(EntityType.HORSE, 2, 2));
+            case HUESOS -> List.of(b(EntityType.SKELETON_HORSE, 1, 2), b(EntityType.DONKEY, 1, 2), b(EntityType.RABBIT, 2, 3));
+            case DESIERTO -> List.of(b(EntityType.CAMEL, 1, 2), b(EntityType.RABBIT, 2, 3), b(EntityType.DONKEY, 1, 2), b(EntityType.LLAMA, 2, 2));
+            case CENIZA -> List.of(lava(EntityType.STRIDER, 2, 4));
+            case CARMESI -> List.of(b(EntityType.MOOSHROOM, 2, 4));
             case CENTRO -> List.of(b(EntityType.CHICKEN, 2, 3), b(EntityType.CAT, 2, 2), b(EntityType.RABBIT, 2, 3), b(EntityType.COW, 2, 2), b(EntityType.SHEEP, 2, 2));
         };
     }
@@ -142,8 +162,12 @@ public final class Fauna {
         };
     }
 
-    private static List<Bicho> rio(boolean hostil) {
-        return hostil ? List.of(agua(EntityType.DROWNED, 1, 2)) : List.of(agua(EntityType.SALMON, 2, 3), agua(EntityType.COD, 2, 3), agua(EntityType.SQUID, 1, 2), agua(EntityType.TROPICAL_FISH, 2, 3));
+    /** En lo poco profundo no salen calamares: se quedan varados. */
+    private static List<Bicho> rio(boolean hostil, boolean hondo) {
+        if (hostil) return List.of(agua(EntityType.DROWNED, 1, 2));
+        List<Bicho> l = new ArrayList<>(List.of(agua(EntityType.SALMON, 2, 3), agua(EntityType.COD, 2, 3), agua(EntityType.TROPICAL_FISH, 2, 3)));
+        if (hondo) l.add(agua(EntityType.SQUID, 1, 2));
+        return l;
     }
 
     private static List<Bicho> mansos(String gruta) {
@@ -151,19 +175,19 @@ public final class Fauna {
             case "jardin" -> List.of(agua(EntityType.AXOLOTL, 3, 4), b(EntityType.RABBIT, 3, 4), b(EntityType.FROG, 3, 4), b(EntityType.BEE, 3, 4));
             case "osario" -> List.of(b(EntityType.SKELETON_HORSE, 2, 2), b(EntityType.BAT, 3, 4));
             case "ruedo" -> List.of(b(EntityType.SKELETON_HORSE, 2, 2), b(EntityType.HORSE, 2, 2));
-            case "mina" -> List.of(b(EntityType.PARROT, 3, 4), b(EntityType.BAT, 3, 4), b(EntityType.DONKEY, 2, 2));
+            case "mina" -> List.of(b(EntityType.BAT, 3, 4), b(EntityType.DONKEY, 2, 2));
             case "setas" -> List.of(b(EntityType.MOOSHROOM, 3, 4), b(EntityType.SNIFFER, 2, 2));
-            case "raices" -> List.of(b(EntityType.SNIFFER, 2, 2), b(EntityType.PANDA, 2, 2), b(EntityType.OCELOT, 3, 3));
+            case "raices" -> List.of(b(EntityType.SNIFFER, 2, 2), b(EntityType.RABBIT, 3, 4), b(EntityType.BAT, 3, 4));
             case "geoda" -> List.of(b(EntityType.ALLAY, 3, 4), b(EntityType.BAT, 3, 4));
             case "glaciar" -> List.of(b(EntityType.FOX, 3, 4), b(EntityType.POLAR_BEAR, 2, 2), b(EntityType.RABBIT, 3, 4));
             case "templo" -> List.of(b(EntityType.CAMEL, 2, 2), b(EntityType.CAT, 3, 3));
-            case "magma", "distorsion" -> List.of(b(EntityType.STRIDER, 3, 4));
-            case "carmesi" -> List.of(b(EntityType.MOOSHROOM, 3, 4), b(EntityType.STRIDER, 3, 4));
+            case "magma" -> List.of(lava(EntityType.STRIDER, 3, 4));
+            case "distorsion" -> List.of(b(EntityType.ALLAY, 3, 4));
+            case "carmesi" -> List.of(b(EntityType.MOOSHROOM, 3, 4));
             case "mar" -> List.of(agua(EntityType.GLOW_SQUID, 3, 4), agua(EntityType.DOLPHIN, 2, 2), agua(EntityType.COD, 3, 4), agua(EntityType.TROPICAL_FISH, 3, 4));
             case "luciernagas" -> List.of(b(EntityType.FROG, 3, 4), b(EntityType.BEE, 3, 4));
-            case "arrecife" -> List.of(b(EntityType.TURTLE, 3, 4), b(EntityType.PARROT, 3, 4));
+            case "arrecife" -> List.of(b(EntityType.TURTLE, 3, 4));
             case "panal" -> List.of(b(EntityType.BEE, 3, 4));
-            case "cobre" -> List.of(b(EntityType.BAT, 3, 4), b(EntityType.LLAMA, 2, 2));
             default -> List.of(b(EntityType.BAT, 3, 4));
         };
     }
@@ -175,7 +199,7 @@ public final class Fauna {
             case "setas" -> List.of(b(EntityType.CREEPER, 2, 2), b(EntityType.SLIME, 2, 3), b(EntityType.WITCH, 2, 2));
             case "jardin" -> List.of(b(EntityType.SLIME, 2, 3), b(EntityType.SPIDER, 2, 3));
             case "raices" -> List.of(b(EntityType.SPIDER, 2, 3), b(EntityType.CREEPER, 2, 2));
-            case "profunda" -> List.of(b(EntityType.VINDICATOR, 2, 2), b(EntityType.ENDERMAN, 2, 2), b(EntityType.ZOMBIE, 2, 3));
+            case "profunda" -> List.of(b(EntityType.ENDERMAN, 2, 2), b(EntityType.SKELETON, 2, 3), b(EntityType.ZOMBIE, 2, 3));
             case "glaciar" -> List.of(b(EntityType.STRAY, 2, 3), b(EntityType.ZOMBIE, 2, 3));
             case "templo" -> List.of(b(EntityType.HUSK, 2, 3), b(EntityType.PILLAGER, 2, 2));
             case "ruedo" -> List.of(b(EntityType.HUSK, 2, 3), b(EntityType.VINDICATOR, 2, 2));
@@ -193,24 +217,24 @@ public final class Fauna {
 
     /** El único dinosaurio que no busca pelea es el Therimoss; los demás cuentan como hostiles. */
     private static Bicho dino(Mapa.Zona z, boolean hostil) {
-        if (!hostil) return z == Mapa.Zona.BOSQUE ? dino("therimoss", 1, 1, false) : null;
+        if (!hostil) return z == Mapa.Zona.BOSQUE ? dino("therimoss", 1, 1, Medio.SUELO) : null;
         return switch (z) {
-            case ABISMO -> dino("sculkraptor", 2, 2, false);
-            case HONGOS, PANTANO -> dino("lushsaur", 1, 1, false);
-            case CENIZA, CARMESI -> dino("obsidiceratops", 1, 1, false);
-            case CRISTAL -> dino("chorusoatl", 1, 1, false);
+            case ABISMO -> dino("sculkraptor", 2, 2, Medio.SUELO);
+            case HONGOS, PANTANO -> dino("lushsaur", 1, 1, Medio.SUELO);
+            case CENIZA, CARMESI -> dino("obsidiceratops", 1, 1, Medio.SUELO);
+            // Mide cinco bloques de alto y vuela: en una cueva acaba metido en el techo.
+            case CRISTAL -> dino("chorusoatl", 1, 1, Medio.SUELO);
             default -> null;
         };
     }
 
     private static Bicho dino(String gruta, boolean hostil) {
-        if (!hostil) return gruta.equals("raices") ? dino("therimoss", 1, 1, false) : null;
+        if (!hostil) return gruta.equals("raices") ? dino("therimoss", 1, 1, Medio.SUELO) : null;
         return switch (gruta) {
-            case "profunda" -> dino("sculkraptor", 2, 3, false);
-            case "jardin", "luciernagas" -> dino("lushsaur", 1, 1, false);
-            case "magma", "carmesi" -> dino("obsidiceratops", 1, 1, false);
-            case "mar" -> dino("coralosaur", 1, 1, true);
-            case "distorsion" -> dino("chorusoatl", 1, 1, false);
+            case "profunda" -> dino("sculkraptor", 2, 3, Medio.SUELO);
+            case "jardin", "luciernagas" -> dino("lushsaur", 1, 1, Medio.SUELO);
+            case "magma", "carmesi", "distorsion" -> dino("obsidiceratops", 1, 1, Medio.SUELO);
+            case "mar" -> dino("coralosaur", 1, 1, Medio.AGUA);
             default -> null;
         };
     }
@@ -274,70 +298,100 @@ public final class Fauna {
         }
     }
 
-    /** Cada caverna se puebla al acercarse alguien. Pasado un rato se reponen los que falten, sin que nadie los vea salir. */
+    /** Uno al azar de los tipos de los que hay pocos, o null si ya hay bastantes de todos. */
+    private static Bicho falta(List<Bicho> l, List<Mob> cerca, Random r) {
+        List<Bicho> pocos = l.stream().filter(b -> faltan(b, cerca) > 0).toList();
+        return pocos.isEmpty() ? null : pocos.get(r.nextInt(pocos.size()));
+    }
+
+    private static int faltan(Bicho b, List<Mob> cerca) {
+        return b.hasta - (int) cerca.stream().filter(m -> m.getType() == b.tipo).count();
+    }
+
+    /** Cada caverna se puebla al acercarse alguien. Después van volviendo los que falten, sin que nadie los vea salir. */
     private static void cuevas(ServerLevel nivel, DatosEvento datos, ServerPlayer p, List<Mob> vivos, boolean hostil) {
         BitSet hechas = hostil ? datos.faunaHostiles : datos.faunaMansos;
-        int ahora = nivel.getServer().getTickCount(), espera = Config.REPOBLAR_CUEVAS.get() * 1200;
+        int ahora = nivel.getServer().getTickCount(), espera = Config.VUELVEN_CUEVAS.get() * 20, tope = hostil ? HOSTILES_CAVERNA : MANSOS_CAVERNA;
         for (int i = 0; i < Mapa.cuantasCavernas(); i++) {
-            if (!Mapa.cercaDeCaverna(i, p.getX(), p.getY(), p.getZ(), 40)) continue;
-            int turno = i * 2 + (hostil ? 1 : 0), caverna = i;
             boolean otraVez = hechas.get(i);
+            // Para reponer hay que estar dentro: desde lejos no se ven los del otro extremo y saldrían de más.
+            if (!Mapa.cercaDeCaverna(i, p.getX(), p.getY(), p.getZ(), otraVez ? 0 : 40)) continue;
+            int turno = i * 2 + (hostil ? 1 : 0), caverna = i;
             if (otraVez && (espera == 0 || ahora < turnos.computeIfAbsent(turno, k -> ahora + espera))) continue;
             Random r = new Random(nivel.getRandom().nextLong());
             String gruta = Mapa.tipoCaverna(i);
-            Bicho q = r.nextBoolean() ? dino(gruta, hostil) : null;
-            if (q == null) {
-                List<Bicho> l = hostil ? hostiles(gruta) : mansos(gruta);
-                q = l.get(r.nextInt(l.size()));
+            List<Mob> suyos = new ArrayList<>(vivos.stream().filter(m -> caverna(m) == caverna && es(m, hostil)).toList());
+            boolean salen = suyos.size() >= tope;
+            // La primera vez salen de varios tipos; luego, de uno en uno.
+            for (int k = 0; k < (otraVez ? 1 : 4) && suyos.size() < tope; k++) {
+                // Un dinosaurio muerto tarda bastante más en tener relevo.
+                Bicho q = k == 0 && r.nextInt(otraVez ? 10 : 2) == 0 && suyos.stream().noneMatch(Fauna::esDino) ? dino(gruta, hostil) : null;
+                if (q == null) q = falta(hostil ? hostiles(gruta) : mansos(gruta), suyos, r);
+                if (q == null) {
+                    salen = true;
+                    break;
+                }
+                int quiero = Math.min(tope - suyos.size(), Math.min(faltan(q, suyos), q.desde + r.nextInt(q.hasta - q.desde + 1)));
+                List<Mob> nuevos = poblar(nivel, i, q, quiero, otraVez ? 28 : 16, hostil, r);
+                suyos.addAll(nuevos);
+                vivos.addAll(nuevos);
+                salen |= !nuevos.isEmpty();
             }
-            // Las cavernas son grandes: sale uno más, salvo de los grandes o fuertes.
-            int quiero = q.desde + r.nextInt(q.hasta - q.desde + 1) + (q.hasta > 2 && !esDino(q.tipo) ? 1 : 0) - (int) vivos.stream().filter(m -> caverna(m) == caverna && es(m, hostil)).count();
             // Si no encuentra sitio ahora, por ejemplo porque aún no se ha cargado, lo vuelve a intentar luego.
-            if (quiero > 0 && !poblar(nivel, i, q, quiero, otraVez ? 28 : 16, hostil, vivos, r)) continue;
+            if (!salen) continue;
             hechas.set(i);
             turnos.put(turno, ahora + espera);
             datos.setDirty();
         }
     }
 
-    private static boolean poblar(ServerLevel nivel, int caverna, Bicho q, int quiero, int lejos, boolean hostil, List<Mob> vivos, Random r) {
-        int puestos = 0;
-        for (int k = 0; k < 160 && puestos < quiero; k++) {
-            BlockPos pos = Mapa.sitioEnCaverna(caverna, r, q.agua);
+    private static List<Mob> poblar(ServerLevel nivel, int caverna, Bicho q, int quiero, int lejos, boolean hostil, Random r) {
+        List<Mob> l = new ArrayList<>();
+        for (int k = 0; k < 160 && l.size() < quiero; k++) {
+            BlockPos pos = Mapa.sitioEnCaverna(caverna, r, q.medio == Medio.AGUA ? Blocks.WATER : q.medio == Medio.LAVA ? Blocks.LAVA : null);
             if (pos == null || !nivel.isPositionEntityTicking(pos) || !nivel.getWorldBorder().isWithinBounds(pos)) continue;
             if (nivel.getNearestPlayer(pos.getX(), pos.getY(), pos.getZ(), lejos, false) != null) continue;
-            if (!q.agua) pos = Arena.hueco(nivel, pos, 3);
-            else if (!nivel.getFluidState(pos).is(FluidTags.WATER)) continue;
+            if (q.medio == Medio.SUELO) pos = Arena.hueco(nivel, pos, 3);
+            else if (Medio.de(nivel.getFluidState(pos)) != q.medio) continue;
             Mob m = pos == null ? null : crear(nivel, q, pos, hostil, caverna);
-            if (m == null) continue;
-            vivos.add(m);
-            puestos++;
+            if (m != null) l.add(m);
         }
-        return puestos > 0;
+        return l;
     }
 
     /** Alrededor de quien está en la superficie, hasta un tope que comparten los que van juntos. */
     private static void campo(ServerLevel nivel, ServerPlayer p, List<ServerPlayer> gente, List<Mob> vivos, boolean hostil) {
         RandomSource r = nivel.getRandom();
-        int tope = (hostil ? Config.HOSTILES_CERCA : Config.ANIMALES_CERCA).get();
-        int hay = (int) vivos.stream().filter(m -> caverna(m) == CAMPO && es(m, hostil) && m.distanceToSqr(p) < RADIO * RADIO).count();
-        // Los primeros tardan unos diez segundos; los siguientes, cerca de un minuto: matar al que hay no trae otro enseguida.
-        if (hay >= tope || r.nextInt(hay == 0 ? 6 : 24) != 0) return;
+        int tope = (hostil ? Config.HOSTILES_ALREDEDOR : Config.ANIMALES_ALREDEDOR).get();
+        List<Mob> cerca = vivos.stream().filter(m -> caverna(m) == CAMPO && es(m, hostil) && m.distanceToSqr(p) < RADIO * RADIO).toList();
+        int hay = cerca.size();
+        // Con menos de la mitad salen cada diez segundos, más o menos; de ahí al tope, cada medio minuto.
+        if (hay >= tope || r.nextInt(hay * 2 < tope ? 5 : 15) != 0) return;
+        Random azar = new Random(r.nextLong());
         for (int k = 0; k < 16; k++) {
             double a = r.nextDouble() * Math.PI * 2, d = 26 + r.nextDouble() * 22;
             int x = Mth.floor(p.getX() + Math.cos(a) * d), z = Mth.floor(p.getZ() + Math.sin(a) * d);
             BlockPos pos = sitio(nivel, x, z);
             if (pos == null || !discreto(nivel, gente, pos)) continue;
-            boolean agua = !nivel.getFluidState(pos).isEmpty();
-            Bicho q = agua || r.nextInt(4) != 0 || vivos.stream().anyMatch(m -> esDino(m) && m.blockPosition().closerThan(pos, ENTRE_DINOS)) ? null : dino(Mapa.zona(x, z), hostil);
+            Medio medio = Medio.de(nivel.getFluidState(pos));
+            Bicho q = medio != Medio.SUELO || r.nextInt(8) != 0 || vivos.stream().anyMatch(m -> esDino(m) && Math.hypot(m.getX() - x, m.getZ() - z) < ENTRE_DINOS) ? null : dino(Mapa.zona(x, z), hostil);
             if (q == null) {
-                List<Bicho> l = agua ? rio(hostil) : hostil ? hostiles(Mapa.zona(x, z)) : mansos(Mapa.zona(x, z));
-                q = l.get(r.nextInt(l.size()));
+                List<Bicho> l = medio == Medio.AGUA ? rio(hostil, nivel.getFluidState(pos.below(2)).is(FluidTags.WATER)) : hostil ? hostiles(Mapa.zona(x, z)) : mansos(Mapa.zona(x, z));
+                q = falta(l, cerca, azar);
+                if (q == null) continue;
             }
-            int quiero = Math.min(tope - hay, q.desde + r.nextInt(q.hasta - q.desde + 1)), puestos = 0;
+            // La lava es poca: a quien vive en ella se le busca un sitio cerca.
+            for (int j = 0; j < 80 && q.medio == Medio.LAVA && medio != Medio.LAVA; j++) {
+                BlockPos otro = sitio(nivel, x + r.nextInt(49) - 24, z + r.nextInt(49) - 24);
+                if (otro == null || Medio.de(nivel.getFluidState(otro)) != Medio.LAVA || !discreto(nivel, gente, otro)) continue;
+                pos = otro;
+                medio = Medio.LAVA;
+            }
+            if (medio != q.medio) continue;
+            int quiero = Math.min(tope - hay, Math.min(faltan(q, cerca), q.desde + r.nextInt(q.hasta - q.desde + 1))), puestos = 0;
             for (int j = 0; j < 12 && puestos < quiero; j++) {
-                BlockPos otro = j == 0 ? pos : sitio(nivel, x + r.nextInt(9) - 4, z + r.nextInt(9) - 4);
-                if (otro == null || nivel.getFluidState(otro).isEmpty() == agua) continue;
+                BlockPos otro = j == 0 ? pos : sitio(nivel, pos.getX() + r.nextInt(9) - 4, pos.getZ() + r.nextInt(9) - 4);
+                if (otro == null || Medio.de(nivel.getFluidState(otro)) != medio) continue;
                 Mob m = crear(nivel, q, otro, hostil, CAMPO);
                 if (m == null && j == 0) break;
                 if (m == null) continue;
@@ -348,13 +402,13 @@ public final class Fauna {
         }
     }
 
-
-    /** Suelo firme a ras del terreno, no una copa ni un tejado, o dentro del agua si la hay y cubre. */
+    /** Suelo firme a ras del terreno, no una copa ni un tejado; dentro del agua si la hay y cubre, o la superficie de la lava. */
     private static BlockPos sitio(ServerLevel nivel, int x, int z) {
         BlockPos pos = new BlockPos(x, 0, z);
         if (!nivel.isPositionEntityTicking(pos) || !nivel.getWorldBorder().isWithinBounds(pos)) return null;
         pos = pos.atY(nivel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 2);
         if (nivel.getFluidState(pos).is(FluidTags.WATER) && nivel.getFluidState(pos.above()).is(FluidTags.WATER)) return pos;
+        if (nivel.getFluidState(pos.above()).is(FluidTags.LAVA)) return pos.above();
         pos = Arena.superficie(nivel, x, z);
         return pos != null && Math.abs(pos.getY() - Mapa.pie(x, z)) <= 2 ? pos : null;
     }
@@ -389,7 +443,7 @@ public final class Fauna {
         m.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, r.nextFloat() * 360F, 0F);
         // Los anchos no caben a ras de suelo donde hay escalones: se dejan caer desde un poco más arriba.
         for (int k = 0; !nivel.noCollision(m); k++) {
-            if (q.agua || m.getBbWidth() < 1.5F || k == 2) return null;
+            if (q.medio != Medio.SUELO || m.getBbWidth() < 1.5F || k == 2) return null;
             m.setPos(m.getX(), m.getY() + 1, m.getZ());
         }
         SpawnGroupData grupo = m instanceof Zombie ? new Zombie.ZombieGroupData(false, false) : null;
@@ -504,7 +558,7 @@ public final class Fauna {
             if (caverna(m) == ESBIRRO) return;
             if (m.getMaxHealth() > 30) soltar(e, nivel, new ItemStack(Items.COOKED_BEEF, 2 + r.nextInt(3)));
         }
-        if (hostil && r.nextFloat() < (dino ? 1F : caverna(m) < 0 ? 0.2F : 0.4F)) soltar(e, nivel, Cofres.balasSueltas(nivel.getServer(), r));
+        if (hostil && r.nextFloat() < (dino ? 1F : caverna(m) < 0 ? 0.12F : 0.25F)) soltar(e, nivel, Cofres.balasSueltas(nivel.getServer(), r));
     }
 
     private static void soltar(LivingDropsEvent e, ServerLevel nivel, ItemStack s) {

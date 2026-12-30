@@ -508,15 +508,15 @@ public final class Mapa {
         return Math.hypot(c.x() - x, c.z() - z) < c.radio() + margen && y > c.y() - 24 && y < c.y() + c.alto() + 24;
     }
 
-    /** Un punto cualquiera del suelo, o del agua si se pide, o null si no ha caído en buen sitio. */
-    public static BlockPos sitioEnCaverna(int i, Random r, boolean agua) {
+    /** Un punto cualquiera del suelo, o del agua o la lava si se pide, o null si no ha caído en buen sitio. */
+    public static BlockPos sitioEnCaverna(int i, Random r, Block liquido) {
         Cuevas.Caverna c = Cuevas.cavernas().get(i);
         double a = r.nextDouble() * Math.PI * 2, n = Math.sqrt(r.nextDouble()) * c.radio();
         int x = (int) (c.x() + Math.cos(a) * n), z = (int) (c.z() + Math.sin(a) * n);
         double d = c.d(x, z);
         int s = c.suelo(x, z, d);
         if (d > 0.84 || Cuevas.cercaDePozo(x, z, 7)) return null;
-        if (agua) return c.liquido() == Blocks.WATER && s < c.y() - 3 ? new BlockPos(x, c.y() - 2, z) : null;
+        if (liquido != null) return c.liquido() == liquido && s < c.y() - 3 ? new BlockPos(x, c.y() - (liquido == Blocks.LAVA ? 1 : 2), z) : null;
         return c.liquido() != null && s < c.y() - 1 ? null : new BlockPos(x, s + 1, z);
     }
 

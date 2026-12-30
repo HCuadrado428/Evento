@@ -83,7 +83,14 @@ public final class Cofres {
 
     /** Todos los cofres sacan de aquí. Cuanto más peso, más a menudo sale. */
     static List<ItemStack> botin(DatosEvento datos) {
+        boolean modernos = Modernos.hay();
         if (datos.botin == null) datos.botin = botinInicial();
+        // Un mundo que ya tenía su lista recibe lo nuevo una sola vez: lo que quite un admin no vuelve.
+        else if (modernos && !datos.modernos) Modernos.sumar(datos.botin);
+        if (datos.modernos != modernos) {
+            datos.modernos = modernos;
+            datos.setDirty();
+        }
         return datos.botin;
     }
 
@@ -96,7 +103,7 @@ public final class Cofres {
         return s;
     }
 
-    private static int peso(ItemStack s) {
+    static int peso(ItemStack s) {
         return s.getTag() != null && s.getTag().contains(PESO) ? Math.max(1, s.getTag().getInt(PESO)) : PESO_NORMAL;
     }
 
@@ -139,6 +146,7 @@ public final class Cofres {
         // Como mucho dos piezas de diamante: el conjunto completo casi triplica lo que aguanta un jugador.
         for (Item i : List.of(Items.DIAMOND_SWORD, Items.DIAMOND_HELMET, Items.DIAMOND_BOOTS, Items.ENDER_PEARL)) l.add(conPeso(new ItemStack(i), 1));
         l.add(conPeso(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.STRONG_HEALING), 1));
+        Modernos.sumar(l);
         l.addAll(Armas.botin());
         return l;
     }
@@ -147,24 +155,35 @@ public final class Cofres {
     static void restaurarBotin(MinecraftServer server) {
         DatosEvento datos = DatosEvento.de(server);
         datos.botin = botinInicial();
+        datos.modernos = Modernos.hay();
         datos.setDirty();
     }
 
-    /** Un cofre grande donde el admin deja lo que puede salir. Repetir un objeto lo hace más probable. */
-    static void editarBotin(ServerPlayer p) {
+    /**
+     * Un cofre grande donde el admin deja lo que puede salir. Repetir un objeto lo hace más probable.
+     * Las armas de fuego y su munición van en otro cofre: todo junto no cabe.
+     */
+    static void editarBotin(ServerPlayer p, boolean deFuego) {
         DatosEvento datos = DatosEvento.de(p.server);
+        List<ItemStack> actual = botin(datos).stream().filter(s -> deFuego(s) == deFuego).toList();
+        List<ItemStack> noCaben = actual.subList(Math.min(54, actual.size()), actual.size());
         SimpleContainer caja = new SimpleContainer(54) {
             @Override
             public void stopOpen(Player quien) {
                 List<ItemStack> l = new ArrayList<>();
                 for (int i = 0; i < getContainerSize(); i++) if (!getItem(i).isEmpty()) l.add(getItem(i).copy());
+                l.addAll(noCaben);
+                botin(datos).stream().filter(s -> deFuego(s) != deFuego).forEach(l::add);
                 datos.botin = l;
                 datos.setDirty();
             }
         };
-        List<ItemStack> actual = botin(datos);
         for (int i = 0; i < actual.size() && i < 54; i++) caja.setItem(i, actual.get(i).copy());
-        p.openMenu(new SimpleMenuProvider((id, inv, q) -> ChestMenu.sixRows(id, inv, caja), Component.translatable("purgatorio.cofre.botin")));
+        p.openMenu(new SimpleMenuProvider((id, inv, q) -> ChestMenu.sixRows(id, inv, caja), Component.translatable(deFuego ? "purgatorio.cofre.botin.armas" : "purgatorio.cofre.botin")));
+    }
+
+    private static boolean deFuego(ItemStack s) {
+        return Armas.esArma(s) || Armas.esMunicion(s);
     }
 
     // ---------------------------------------------------------------- colocar
@@ -456,7 +475,7 @@ public final class Cofres {
             meter(c, Armas.repuesto(arma), r);
         }
         meter(c, algunos(sacar(opciones.stream().filter(Armas::esMunicion).toList(), r), r), r);
-        List<ItemStack> bueno = opciones.stream().filter(s -> !Armas.esArma(s) && !Armas.esMunicion(s) && peso(s) < 6).toList();
+        List<ItemStack> bueno = opciones.stream().filter(s -> !deFuego(s) && peso(s) < 6 && !Modernos.corriente(s)).toList();
         enseres(c, bueno.isEmpty() ? opciones : bueno, 4, r);
     }
 
@@ -471,7 +490,7 @@ public final class Cofres {
     }
 
     private static void enseres(ChestBlockEntity c, List<ItemStack> opciones, int cuantos, RandomSource r) {
-        List<ItemStack> resto = opciones.stream().filter(s -> !Armas.esArma(s) && !Armas.esMunicion(s)).toList();
+        List<ItemStack> resto = opciones.stream().filter(s -> !deFuego(s)).toList();
         for (int i = 0; i < cuantos; i++) meter(c, algunos(sacar(resto, r), r), r);
     }
 

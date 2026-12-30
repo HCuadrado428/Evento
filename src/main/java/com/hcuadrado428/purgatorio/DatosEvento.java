@@ -57,6 +57,8 @@ public class DatosEvento extends SavedData {
     public final BitSet faunaMansos = new BitSet(), faunaHostiles = new BitSet();
     /** Lo que puede salir en los cofres, o null si todavía es el de serie. */
     public List<ItemStack> botin;
+    /** El botín ya tiene lo de Vanilla Backport. */
+    public boolean modernos;
     /** Diseño del mapa al que corresponden los cofres, la zona y la puerta. */
     public int mapa = Mapa.VERSION;
     public double zonaX, zonaZ, zonaTam = Mapa.LADO, zonaObjetivo = Mapa.LADO;
@@ -104,6 +106,7 @@ public class DatosEvento extends SavedData {
             for (Tag t : tag.getList("botin", Tag.TAG_COMPOUND)) d.botin.add(ItemStack.of((CompoundTag) t));
             d.botin.removeIf(ItemStack::isEmpty);
         }
+        d.modernos = tag.getBoolean("modernos");
         d.mapa = tag.getInt("mapa");
         d.cuevas = tag.contains("cuevas") ? tag.getInt("cuevas") : -1;
         if (tag.contains("caliente") && Mapa.lugares().contains(tag.getString("caliente"))) d.caliente = tag.getString("caliente");
@@ -165,6 +168,7 @@ public class DatosEvento extends SavedData {
             for (ItemStack s : botin) l.add(s.save(new CompoundTag()));
             tag.put("botin", l);
         }
+        tag.putBoolean("modernos", modernos);
         tag.putInt("mapa", mapa);
         tag.putInt("cuevas", cuevas);
         if (caliente != null) tag.putString("caliente", caliente);

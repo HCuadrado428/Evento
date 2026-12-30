@@ -76,6 +76,7 @@ public final class Evento {
         // Todos empiezan con cofres recién llenos, aunque alguien los haya abierto antes de visita.
         Minieventos.olvidar(server);
         Fauna.renovar(server);
+        Modernos.apagarLocalizador(server);
         if (Config.COFRES_AZAR.get()) Cofres.barajar(server);
         Cofres.reponerTodos(server);
         datos.setDirty();

@@ -36,9 +36,12 @@ public final class Comandos {
             return 1;
         });
         var botin = literal("botin").executes(c -> {
-            Cofres.editarBotin(c.getSource().getPlayerOrException());
+            Cofres.editarBotin(c.getSource().getPlayerOrException(), false);
             return 1;
-        });
+        }).then(literal("armas").executes(c -> {
+            Cofres.editarBotin(c.getSource().getPlayerOrException(), true);
+            return 1;
+        }));
 
         var oleada = literal("oleada");
         oleada.then(oleada("mezcla", null));

@@ -412,6 +412,7 @@ public final class Arena {
 
     @SubscribeEvent
     public static void alArrancar(ServerStartedEvent e) {
+        Modernos.apagarLocalizador(e.getServer());
         DatosEvento datos = DatosEvento.de(e.getServer());
         if (datos.mapa != Mapa.VERSION) {
             // Los cofres, la zona y la puerta eran de sitios que ya no existen.
@@ -603,6 +604,12 @@ public final class Arena {
         if (hasta == null || e.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
         if (p.server.getTickCount() < hasta) e.setCanceled(true);
         else protegidos.remove(p.getUUID());
+    }
+
+    /** Ahora mismo ningún otro jugador puede hacerle nada: hay tregua o acaba de aparecer. */
+    static boolean intocable(ServerPlayer p) {
+        Integer hasta = protegidos.get(p.getUUID());
+        return Evento.enGracia(p.server) || hasta != null && p.server.getTickCount() < hasta;
     }
 
     /**
