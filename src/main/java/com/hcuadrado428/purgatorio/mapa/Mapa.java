@@ -18,7 +18,7 @@ import java.util.Random;
  */
 public final class Mapa {
     /** Se sube con cada cambio del diseño: los mundos con otro número regeneran la arena. */
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
     /** Lado de la zona segura inicial; más allá solo hay montaña. */
     public static final int LADO = 1600;
     static final int SUELO = 70, AGUA = 66, FONDO = -24;
@@ -31,6 +31,11 @@ public final class Mapa {
         CENTRO(0, 0);
 
         final int x, z;
+
+        /** Como se escribe en los comandos y en las traducciones. */
+        public String id() {
+            return this == CENTRO ? "plaza" : this == CENIZA ? "volcan" : name().toLowerCase(java.util.Locale.ROOT);
+        }
 
         Zona(int distancia, int grados) {
             x = (int) Math.round(Math.cos(Math.toRadians(grados)) * distancia);
@@ -46,6 +51,8 @@ public final class Mapa {
     private static final Zona[][] CAMINOS = {{Zona.CENTRO, Zona.BOSQUE}, {Zona.CENTRO, Zona.CEMENTERIO}, {Zona.CENTRO, Zona.CIUDAD}, {Zona.CENTRO, Zona.HONGOS},
             {Zona.BOSQUE, Zona.PANTANO}, {Zona.BOSQUE, Zona.CARMESI}, {Zona.CEMENTERIO, Zona.ABISMO}, {Zona.CEMENTERIO, Zona.HIELO},
             {Zona.CIUDAD, Zona.CRISTAL}, {Zona.CIUDAD, Zona.HUESOS}, {Zona.HONGOS, Zona.DESIERTO}, {Zona.HONGOS, Zona.CENIZA}};
+
+    static final int LOMA_X = 526, LOMA_Z = 132;
 
     private static final SimplexNoise RUIDO = new SimplexNoise(RandomSource.create(66613L));
     private static final SimplexNoise RUIDO2 = new SimplexNoise(RandomSource.create(1321L));
@@ -142,8 +149,9 @@ public final class Mapa {
             case CEMENTERIO -> 3 + enorme * 4 + grande * 4 + medio * 1.5;
             case CIUDAD -> 1 + grande * 1.8 + medio;
             case HONGOS -> 7 + enorme * 5 + Math.sin(grande * 5) * 4 + medio * 2.5;
-            case PANTANO -> -4.4 + grande * 2.2 + medio * 2.6 + fino;
-            case ABISMO -> 5 + grande * 5 + medio * 2 - Math.pow(cresta, 9) * 17 - sima(x, z);
+            // Con una loma seca junto al camino para que quepa una entrada a las cuevas.
+            case PANTANO -> -4.4 + grande * 2.2 + medio * 2.6 + fino + 14 * (1 - suave(12, 42, Math.hypot(x - LOMA_X, z - LOMA_Z)));
+            case ABISMO -> 5 + grande * 5 + medio * 2 - Math.pow(cresta, 6) * 11 * suave(70, 130, lejos(q, x, z)) - sima(x, z);
             case HIELO -> 7 + enorme * 8 + Math.pow(cresta, 4) * 20 + medio * 2;
             case CRISTAL -> 4 + grande * 6 + Math.pow(1 - Math.abs(ruido(x + 800, z, 75)), 5) * 13 + fino;
             case HUESOS -> 4 + enorme * 4 + grande * 5 + Math.sin((x * 0.7 + z * 0.45) / 11 + grande * 3) * 2.6;
@@ -361,6 +369,13 @@ public final class Mapa {
         return Cuevas.orilla(Cuevas.caverna(q));
     }
 
+    /** A la entrada más cercana al camino de esa zona; {@code atras} son los bloques que faltan para pisar la rampa. */
+    public static BlockPos entrada(Zona q, int atras) {
+        Cuevas.Boca b = Cuevas.boca(q);
+        int x = (int) Math.round(b.x() - b.dx() * atras), z = (int) Math.round(b.z() - b.dz() * atras);
+        return new BlockPos(x, altura(x, z) + 1, z);
+    }
+
     /** Bloque del suelo bajo el centro del arco de la plaza, donde se abre la puerta final. */
     public static BlockPos puerta() {
         return new BlockPos(0, SUELO + 3, 0);
@@ -380,6 +395,7 @@ public final class Mapa {
         for (Sitio s : sitios()) if (l.toca(s.x, s.z, s.radio + 10)) Obras.construir(l, s);
         Flora.sembrar(l);
         faroles(l);
+        for (Cuevas.Boca b : Cuevas.bocas()) if (l.toca(b.x(), b.z(), 76)) Flora.boca(l, b);
         // Lo que haya crecido donde va un cofre.
         for (BlockPos p : cofres()) if (l.dentro(p.getX(), p.getZ()) && p.getY() < SUELO - 15) l.caja(p.getX(), p.getY(), p.getZ(), p.getX(), p.getY() + 1, p.getZ(), Blocks.AIR);
     }

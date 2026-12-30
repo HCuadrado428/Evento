@@ -15,6 +15,10 @@ public final class Cliente {
         SinMinimapa.poner(m.apagar());
     }
 
+    public static void recibir(Red.Niebla m) {
+        Niebla.poner(m.cerrada());
+    }
+
     public static void recibir(Red.Panel m) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof PantallaPanel panel) panel.actualizar(m);

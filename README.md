@@ -15,10 +15,13 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio panel` | Rangos, vidas e inicio o fin del evento |
 | `/purgatorio iniciar` / `detener` / `estado` | Control del evento |
 | `/purgatorio gracia <minutos>` | Alarga o acorta la tregua sin PvP del principio (30 minutos, `gracia` en la configuración); 0 la termina |
+| `/purgatorio desafios` | Lista la regla de cada bioma y si está activa |
+| `/purgatorio desafios <lugar\|todos> <si\|no>` | Activa o apaga esa regla |
 | `/purgatorio rol <jugador> <rango>` | Cambia el rango |
 | `/purgatorio vidas <jugador> <n>` / `revivir <jugador>` | Cambia las vidas o readmite a un eliminado |
 | `/purgatorio preparar` | Centra la zona, registra los cofres del mapa y genera el terreno |
 | `/purgatorio arena [lugar] [cueva]` | Visita la arena sin empezar partida. Lugares: `plaza`, `bosque`, `cementerio`, `ciudad`, `hongos`, `pantano`, `abismo`, `hielo`, `cristal`, `huesos`, `desierto`, `volcan`, `carmesi`. Con `cueva` detrás, a la caverna que hay debajo |
+| `/purgatorio arena <lugar> entrada` | A la entrada de las cuevas de esa zona que está junto al camino |
 | `/purgatorio arena volver` | Te devuelve a donde estabas |
 | `/purgatorio zona centro <tamaño>` | Centra la zona donde estás |
 | `/purgatorio zona cerrar <tamaño> <segundos>` | La cierra poco a poco |

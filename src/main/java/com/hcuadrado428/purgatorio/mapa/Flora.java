@@ -58,12 +58,12 @@ final class Flora {
                     case PANTANO -> 0.12 + espeso * 0.32;
                     case HIELO -> 0.05 + espeso * 0.2;
                     case CRISTAL -> 0.05 + espeso * 0.2;
-                    case ABISMO -> 0.05 + espeso * 0.12;
+                    case ABISMO -> 0.14 + espeso * 0.2;
                     case CEMENTERIO -> 0.08 + espeso * 0.34;
                     case CIUDAD -> 0.08 + espeso * 0.24;
                     case CENIZA -> 0.05 + espeso * 0.14;
                     case DESIERTO -> 0.05 + espeso * 0.12;
-                    case HUESOS -> 0.05 + espeso * 0.14;
+                    case HUESOS -> 0.10 + espeso * 0.26;
                     default -> 0.03;
                 };
                 if (dado > prob || Mapa.camino(x, z) < 7 || Mapa.cercaDeObra(x, z, 5) || Cuevas.cercaDeBoca(x, z, 5) || cercaDeCofre(x, z)) continue;
@@ -113,8 +113,9 @@ final class Flora {
                 else roca(l, x, h, z, 1.6 + r.nextDouble() * 1.6, Blocks.SMOOTH_BASALT, Blocks.CALCITE);
             }
             case HUESOS -> {
-                if (t < 45) costilla(l, x, h, z, r);
-                else if (t < 75) aguja(l, x, h, z, 4 + r.nextInt(6), 1.4, 0.1, r, Blocks.CALCITE, Blocks.DIORITE);
+                if (t < 22) espinazo(l, x, z, r);
+                else if (t < 50) for (int k = 0; k <= r.nextInt(3); k++) costilla(l, x + k * 3, Mapa.altura(x + k * 3, z), z, r);
+                else if (t < 72) aguja(l, x, h, z, 4 + r.nextInt(6), 1.4, 0.1, r, Blocks.CALCITE, Blocks.DIORITE);
                 else roca(l, x, h, z, 1.6 + r.nextDouble() * 1.6, Blocks.CALCITE, Blocks.DIORITE);
             }
             case DESIERTO -> {
@@ -130,7 +131,15 @@ final class Flora {
                 } else if (t < 75) arbol(l, x, h, z, r, Blocks.POLISHED_BASALT, null);
                 else roca(l, x, h, z, 1.6 + r.nextDouble() * 1.6, Blocks.BLACKSTONE, Blocks.BLACKSTONE, Blocks.MAGMA_BLOCK);
             }
-            case ABISMO -> tentaculo(l, x, h, z, 6 + r.nextInt(8), r);
+            case ABISMO -> {
+                if (t < 45) tentaculo(l, x, h, z, 6 + r.nextInt(8), r);
+                else if (t < 80) {
+                    // Fuegos fatuos: lo único que alumbra el Abismo.
+                    l.disco(x, h, z, 1.5, Blocks.SOUL_SOIL);
+                    l.pon(x, h + 1, z, Blocks.SOUL_FIRE);
+                    if (t < 65) for (int k = 0; k < 3; k++) aguja(l, x + (int) Math.round(Math.cos(k * 2.1) * 3), h, z + (int) Math.round(Math.sin(k * 2.1) * 3), 3 + r.nextInt(3), 1, 0.15, r, Blocks.DEEPSLATE, Blocks.SCULK);
+                } else roca(l, x, h, z, 1.6 + r.nextDouble() * 1.6, Blocks.COBBLED_DEEPSLATE, Blocks.SCULK);
+            }
             case CEMENTERIO -> {
                 if (t < 52) for (int k = 0; k < 4; k++) lapida(l, x + (k % 2) * 4, z + (k / 2) * 5, r);
                 else if (t < 88) arbol(l, x, h, z, r, r.nextInt(3) == 0 ? Blocks.STRIPPED_DARK_OAK_LOG : Blocks.DARK_OAK_LOG, null);
@@ -375,6 +384,64 @@ final class Flora {
             px = fx;
             py = fy;
             pz = fz;
+        }
+    }
+
+    /** Restos de otros animales grandes: el lomo medio enterrado y las costillas a pares. */
+    private static void espinazo(Lienzo l, int x, int z, Random r) {
+        double a = r.nextDouble() * Math.PI, n = 2.4 + r.nextDouble() * 1.8;
+        int tramos = 4 + r.nextInt(3);
+        for (int i = 0; i < tramos; i++) {
+            double px = x + Math.cos(a) * (i - tramos / 2.0) * 2.2, pz = z + Math.sin(a) * (i - tramos / 2.0) * 2.2, tam = n * (1 - Math.abs(i - tramos / 2.0) / tramos);
+            int h = Mapa.altura((int) Math.floor(px), (int) Math.floor(pz));
+            l.linea(px, h + tam * 1.5, pz, px + Math.cos(a) * 2.2, h + tam * 1.5, pz + Math.sin(a) * 2.2, 0, 0, Blocks.BONE_BLOCK);
+            for (int lado = -1; lado <= 1; lado += 2) {
+                double fx = px - Math.sin(a) * tam * lado, fz = pz + Math.cos(a) * tam * lado;
+                l.linea(px, h + tam * 1.5, pz, fx, h + tam, fz, 0, 0, Blocks.BONE_BLOCK);
+                l.linea(fx, h + tam, fz, px - Math.sin(a) * tam * 0.8 * lado, h, pz + Math.cos(a) * tam * 0.8 * lado, 0, 0, Blocks.BONE_BLOCK);
+            }
+        }
+    }
+
+    /** Rocas a los lados y encima de la entrada a una cueva, y dos faroles naranjas que la señalan. */
+    static void boca(Lienzo l, Cuevas.Boca b) {
+        if (b.zona() == Zona.ABISMO && Mapa.altura(b.x(), b.z()) < 50) return;
+        Random r = Lienzo.azar(b.x(), b.z(), 71);
+        for (int lado = -1; lado <= 1; lado += 2) {
+            for (int d = 7; d <= 21; d += 7) penasco(l, b, d, lado * (9.5 + r.nextDouble()), 2.6 + d * 0.1 + r.nextDouble() * 0.8);
+            int x = 0, z = 0, h = 0;
+            // Lo más cerca posible, pero en suelo firme.
+            for (int k = 7; k <= 14; k++) {
+                x = (int) Math.round(b.x() - b.dz() * k * lado);
+                z = (int) Math.round(b.z() + b.dx() * k * lado);
+                h = Mapa.altura(x, z);
+                if (!Cuevas.hueco(x, h, z)) break;
+            }
+            // Un bloque entero de luz: se distingue de lejos y no se confunde con los farolillos azules del camino.
+            l.caja(x, h - 1, z, x, h + 4, z, Blocks.DARK_OAK_LOG);
+            l.pon(x, h + 5, z, Blocks.SHROOMLIGHT);
+            l.pon(x, h + 6, z, Blocks.DARK_OAK_SLAB);
+        }
+        // El dintel va donde el túnel ya tiene techo.
+        for (int d = 14; d <= 60; d++) {
+            int x = (int) Math.round(b.x() + b.dx() * d), z = (int) Math.round(b.z() + b.dz() * d);
+            if (Cuevas.cercaDeBoca(x, z, 0)) continue;
+            for (int k = -1; k <= 1; k++) penasco(l, b, d + (k == 0 ? 5 : 3), k * 7, k == 0 ? 7.5 : 5.5);
+            break;
+        }
+    }
+
+    private static void penasco(Lienzo l, Cuevas.Boca b, double d, double lado, double radio) {
+        int cx = (int) Math.round(b.x() + b.dx() * d - b.dz() * lado), cz = (int) Math.round(b.z() + b.dz() * d + b.dx() * lado), n = (int) Math.ceil(radio) + 1, ch = Mapa.altura(cx, cz);
+        for (int dx = -n; dx <= n; dx++) for (int dz = -n; dz <= n; dz++) {
+            int x = cx + dx, z = cz + dz;
+            // Solo sobre suelo firme: nunca dentro de la rampa.
+            if (!l.dentro(x, z) || Cuevas.cercaDeBoca(x, z, 0.5) && Cuevas.hueco(x, Mapa.altura(x, z), z)) continue;
+            int h = Mapa.altura(x, z);
+            for (int y = h; y <= ch + n; y++) {
+                int dy = y - ch;
+                if (dx * dx + dy * dy * 1.3 + dz * dz < radio * radio * (1 + Mapa.ruido3(x, y, z, 3.5) * 0.45)) l.pon(x, y, z, Mapa.roca(b.zona(), x, y, z));
+            }
         }
     }
 

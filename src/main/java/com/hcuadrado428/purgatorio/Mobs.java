@@ -35,7 +35,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Mobs vanilla retocados. Solo salen cuando lo pide un admin. */
+/** Mobs vanilla retocados. Los saca un admin, o el cementerio si su desafío está activo. */
 public final class Mobs {
     private static final String MARCA = "purgatorio_mob";
     /** Cuántos mantener cerca de los jugadores; 0 = ninguno. */
@@ -146,6 +146,11 @@ public final class Mobs {
         List<Entity> l = new ArrayList<>();
         for (Entity e : Arena.nivel(server).getAllEntities()) if (e.isAlive() && e.getPersistentData().contains(MARCA)) l.add(e);
         return l;
+    }
+
+    /** Cuántos hay alrededor de un punto. */
+    static int cerca(ServerLevel nivel, Vec3 v, double radio) {
+        return nivel.getEntitiesOfClass(Mob.class, net.minecraft.world.phys.AABB.ofSize(v, radio * 2, radio * 2, radio * 2), m -> m.isAlive() && m.getPersistentData().contains(MARCA)).size();
     }
 
     static int limpiar(MinecraftServer server) {

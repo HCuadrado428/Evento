@@ -18,7 +18,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.RegisterCommandsEvent;
 
 import java.util.Collection;
-import java.util.Locale;
 
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
@@ -50,15 +49,26 @@ public final class Comandos {
             return decir(c, "purgatorio.comando.botin.restaurar");
         }));
 
-        var arena = literal("arena").executes(c -> visitar(c, Mapa.Zona.CENTRO, false));
+        var arena = literal("arena").executes(c -> visitar(c, Mapa.Zona.CENTRO, ""));
         for (Mapa.Zona z : Mapa.Zona.values()) {
-            String nombre = z == Mapa.Zona.CENTRO ? "plaza" : z == Mapa.Zona.CENIZA ? "volcan" : z.name().toLowerCase(Locale.ROOT);
-            arena.then(literal(nombre).executes(c -> visitar(c, z, false)).then(literal("cueva").executes(c -> visitar(c, z, true))));
+            arena.then(literal(z.id()).executes(c -> visitar(c, z, "")).then(literal("cueva").executes(c -> visitar(c, z, "cueva"))).then(literal("entrada").executes(c -> visitar(c, z, "entrada"))));
         }
+
+        var desafios = literal("desafios").executes(c -> {
+            for (Mapa.Zona z : Mapa.Zona.values()) {
+                if (z == Mapa.Zona.CENTRO) continue;
+                boolean si = Desafios.activo(c.getSource().getServer(), z);
+                c.getSource().sendSuccess(() -> Component.literal(z.id() + ": ").withStyle(si ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY).append(Desafios.regla(z).withStyle(si ? ChatFormatting.GRAY : ChatFormatting.DARK_GRAY)), false);
+            }
+            return 1;
+        });
+        desafios.then(desafio("todos", null));
+        for (Mapa.Zona z : Mapa.Zona.values()) if (z != Mapa.Zona.CENTRO) desafios.then(desafio(z.id(), z));
         arena.then(literal("volver").executes(c -> responder(c, Arena.volver(c.getSource().getPlayerOrException()), "arena.volver")));
 
         e.getDispatcher().register(literal("purgatorio").requires(s -> s.hasPermission(2))
                 .then(arena)
+                .then(desafios)
                 .then(literal("cofres")
                         .then(herramienta)
                         .then(botin)
@@ -136,10 +146,19 @@ public final class Comandos {
         return datos.fichas.entrySet().stream().filter(x -> datos.eliminado(x.getKey())).map(x -> x.getValue().nombre);
     }
 
-    private static int visitar(CommandContext<CommandSourceStack> c, Mapa.Zona zona, boolean cueva) throws CommandSyntaxException {
+    private static LiteralArgumentBuilder<CommandSourceStack> desafio(String nombre, Mapa.Zona z) {
+        return literal(nombre).then(literal("si").executes(c -> desafio(c, nombre, z, true))).then(literal("no").executes(c -> desafio(c, nombre, z, false)));
+    }
+
+    private static int desafio(CommandContext<CommandSourceStack> c, String nombre, Mapa.Zona z, boolean si) {
+        Desafios.poner(c.getSource().getServer(), z, si);
+        return decir(c, si ? "purgatorio.comando.desafio.si" : "purgatorio.comando.desafio.no", nombre);
+    }
+
+    private static int visitar(CommandContext<CommandSourceStack> c, Mapa.Zona zona, String donde) throws CommandSyntaxException {
         ServerPlayer p = c.getSource().getPlayerOrException();
         if (Arena.participa(p)) return responder(c, false, "arena");
-        Arena.visitar(p, zona, cueva);
+        Arena.visitar(p, zona, donde);
         c.getSource().sendSuccess(() -> Component.translatable("purgatorio.comando.arena"), false);
         if (DatosEvento.de(p.server).cofres.isEmpty()) {
             c.getSource().sendSuccess(() -> Component.translatable("purgatorio.comando.arena.preparar").withStyle(ChatFormatting.YELLOW), false);

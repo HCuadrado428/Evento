@@ -58,11 +58,14 @@ final class Cuevas {
 
     private record Nodo(double x, double y, double z, Caverna caverna) {}
 
+    /** Entrada desde la superficie y hacia dónde baja. */
+    record Boca(Zona zona, int x, int z, double dx, double dz) {}
+
     private static final class Red {
         final List<Caverna> cavernas = new ArrayList<>();
         final List<Nodo> salas = new ArrayList<>();
         final List<Bola> bocas = new ArrayList<>();
-        final List<BlockPos> entradas = new ArrayList<>();
+        final List<Boca> entradas = new ArrayList<>();
         final Map<Long, List<Bola>> porChunk = new HashMap<>();
     }
 
@@ -157,12 +160,16 @@ final class Cuevas {
         double curva = Math.min(16, largo * 0.16);
         for (int i = 0; i <= pasos; i++) {
             double t = (double) i / pasos, libre = Mapa.suave(0, 0.25, t) * (1 - Mapa.suave(0.75, 1, t));
-            double lado = Mapa.ruido(sal, i * 1.4, 38) * curva * libre, ancho = radio + Mapa.ruido(sal + 50, i * 1.4, 17) * 0.9 + (boca ? 1.6 * (1 - Mapa.suave(0, 0.3, t)) : 0);
+            double lado = Mapa.ruido(sal, i * 1.4, 38) * curva * libre, ancho = radio + Mapa.ruido(sal + 50, i * 1.4, 17) * 0.9 + (boca ? 2.6 * (1 - Mapa.suave(0.1, 0.4, t)) : 0);
             double x = a[0] + (b[0] - a[0]) * t + nx * lado, z = a[2] + (b[2] - a[2]) * t + nz * lado;
             double y = a[1] + (b[1] - a[1]) * t + (boca ? 0 : Mapa.ruido(sal + 90, i * 1.4, 45) * 3 * libre);
-            // La boca deja de poder romper el techo en cuanto queda enterrada.
-            if (boca && y + ancho < Mapa.altura((int) Math.floor(x), (int) Math.floor(z)) - 7) boca = false;
-            bola(red, x, y, z, ancho, Math.max(2.7, ancho * 0.95), boca);
+            // Solo rompe la superficie donde el túnel pasa cerca de ella: al empezar, y en las hondonadas que lo cortarían.
+            boolean abierta = false;
+            if (boca) {
+                int px = (int) Math.floor(x), pz = (int) Math.floor(z), h = Mapa.altura(px, pz);
+                abierta = y + ancho > h - 7 && (h > Mapa.AGUA + 1 || Mapa.zona(px, pz) != Zona.PANTANO) && Mapa.camino(px, pz) > 7;
+            }
+            bola(red, x, y, z, ancho, Math.max(2.7, ancho * 0.95), abierta);
         }
     }
 
@@ -180,39 +187,69 @@ final class Cuevas {
     }
 
     private static void entradas(Red red, List<Nodo> nodos, Random r) {
-        List<int[]> sitios = new ArrayList<>();
-        sitios.add(new int[]{Zona.ABISMO.x, Zona.ABISMO.z});
-        for (int k = 0; k < 4000 && sitios.size() < 44; k++) {
-            int n = Mapa.LADO / 2 - 70, x = r.nextInt(2 * n) - n, z = r.nextInt(2 * n) - n;
-            boolean vale = Math.hypot(x, z) > 95 && Mapa.camino(x, z) > 13 && !Mapa.cercaDeObra(x, z, 26) && Mapa.lejos(Zona.CENIZA, x, z) > 90 && Mapa.lejos(Zona.ABISMO, x, z) > 100;
-            for (int i = 0; i < 8 && vale; i++) if (Mapa.altura(x + (int) (Math.cos(i * 0.785) * 14), z + (int) (Math.sin(i * 0.785) * 14)) < Mapa.AGUA + 2) vale = false;
-            for (int[] s : sitios) if (vale && Math.hypot(s[0] - x, s[1] - z) < 175) vale = false;
-            if (vale) sitios.add(new int[]{x, z});
-        }
-        for (int[] s : sitios) {
-            int h = Mapa.altura(s[0], s[1]);
-            Nodo mejor = null;
-            double cerca = 230;
-            double[] hasta = null;
-            for (Nodo o : nodos) {
-                double[] fin = borde(o, new Nodo(s[0], h, s[1], null));
-                double d = Math.hypot(fin[0] - s[0], fin[2] - s[1]);
-                if (d < cerca && d > (h - fin[1]) * 1.65 && !cruzaObra(s[0], s[1], fin[0], fin[2])) {
-                    cerca = d;
-                    mejor = o;
-                    hasta = fin;
-                }
+        abrir(red, nodos, Zona.ABISMO, Zona.ABISMO.x, Zona.ABISMO.z, r);
+        // Primero una junto al camino en cada zona, a la vista de quien pase.
+        for (Zona q : Zona.values()) {
+            if (q == Zona.ABISMO) continue;
+            boolean hecha = q == Zona.PANTANO && abrir(red, nodos, q, Mapa.LOMA_X, Mapa.LOMA_Z, r);
+            for (int k = 0; k < 6000 && !hecha; k++) {
+                double a = r.nextDouble() * Math.PI * 2, d = q == Zona.CENTRO ? 52 + r.nextInt(30) : 40 + r.nextInt(170);
+                int x = q.x + (int) (Math.cos(a) * d), z = q.z + (int) (Math.sin(a) * d);
+                double c = Mapa.camino(x, z);
+                hecha = Mapa.zona(x, z) == q && c > 13 && c < (k < 4000 ? 24 : 60) && valeBoca(red, x, z, 60) && abrir(red, nodos, q, x, z, r);
             }
-            if (mejor == null) continue;
-            tunel(red, new double[]{s[0], h + 2, s[1]}, hasta, 3.1, true, r);
-            red.entradas.add(new BlockPos(s[0], h, s[1]));
         }
+        for (int k = 0; k < 6000 && red.entradas.size() < 46; k++) {
+            int n = Mapa.LADO / 2 - 70, x = r.nextInt(2 * n) - n, z = r.nextInt(2 * n) - n;
+            if (Math.hypot(x, z) > 95 && Mapa.camino(x, z) > 13 && valeBoca(red, x, z, 165)) abrir(red, nodos, Mapa.zona(x, z), x, z, r);
+        }
+    }
+
+    private static boolean valeBoca(Red red, int x, int z, int separacion) {
+        if (Mapa.cercaDeObra(x, z, 24) || Mapa.lejos(Zona.CENIZA, x, z) < 95 || Mapa.lejos(Zona.ABISMO, x, z) < 110) return false;
+        for (Boca b : red.entradas) if (Math.hypot(b.x - x, b.z - z) < separacion) return false;
+        for (int i = 0; i < 8; i++) {
+            int h = Mapa.altura(x + (int) (Math.cos(i * 0.785) * 12), z + (int) (Math.sin(i * 0.785) * 12));
+            if (h < Mapa.AGUA + 2 || Math.abs(h - Mapa.altura(x, z)) > 7) return false;
+        }
+        return true;
+    }
+
+    /** Rampa desde la superficie hasta la sala más cercana a la que se pueda bajar sin mucha pendiente. */
+    private static boolean abrir(Red red, List<Nodo> nodos, Zona q, int x, int z, Random r) {
+        int h = Mapa.altura(x, z);
+        boolean sima = q == Zona.ABISMO && red.entradas.isEmpty();
+        double cerca = 240;
+        double[] hasta = null;
+        for (Nodo o : nodos) {
+            double[] fin = borde(o, new Nodo(x, h, z, null));
+            double d = Math.hypot(fin[0] - x, fin[2] - z);
+            if (d < cerca && d > (h - fin[1] + 4) * 1.75 && (sima || !cruzaObra(x, z, fin[0], fin[2])) && !cruzaBarranco(x, h + (sima ? 2 : 5.2), z, fin)) {
+                cerca = d;
+                hasta = fin;
+            }
+        }
+        if (hasta == null) return false;
+        // Empieza a ras de suelo, no como un pozo.
+        tunel(red, new double[]{x, h + (sima ? 2 : 5.2), z}, hasta, 3.3, true, r);
+        red.entradas.add(new Boca(q, x, z, (hasta[0] - x) / cerca, (hasta[2] - z) / cerca));
+        return true;
+    }
+
+    /** Si el terreno baja por debajo del suelo del túnel, quien vaya por él se caería en vez de seguir. */
+    private static boolean cruzaBarranco(double x, double y, double z, double[] fin) {
+        double d = Math.hypot(fin[0] - x, fin[2] - z);
+        for (double k = 0; k < d; k += 4) {
+            double t = k / d;
+            if (Mapa.altura((int) Math.floor(x + (fin[0] - x) * t), (int) Math.floor(z + (fin[2] - z) * t)) < y + (fin[1] - y) * t - 6) return true;
+        }
+        return false;
     }
 
     /** El primer tramo va a cielo abierto y no puede pasar por debajo de un edificio ni por un camino. */
     private static boolean cruzaObra(double x, double z, double fx, double fz) {
         double d = Math.hypot(fx - x, fz - z);
-        for (int k = 0; k <= 36; k += 6) {
+        for (int k = 0; k <= 42; k += 6) {
             int px = (int) (x + (fx - x) * k / d), pz = (int) (z + (fz - z) * k / d);
             if (Mapa.cercaDeObra(px, pz, 12) || Mapa.camino(px, pz) < 9 || Mapa.altura(px, pz) < 50 != Mapa.altura((int) x, (int) z) < 50 && k < 12) return true;
         }
@@ -227,7 +264,17 @@ final class Cuevas {
     }
 
     static List<BlockPos> entradas() {
+        return bocas().stream().map(b -> new BlockPos(b.x, Mapa.altura(b.x, b.z), b.z)).toList();
+    }
+
+    static List<Boca> bocas() {
         return Collections.unmodifiableList(Unica.RED.entradas);
+    }
+
+    /** La primera de cada zona es la que está junto al camino. */
+    static Boca boca(Zona q) {
+        for (Boca b : bocas()) if (b.zona == q) return b;
+        return bocas().get(0);
     }
 
     static Caverna caverna(Zona q) {
@@ -258,6 +305,10 @@ final class Cuevas {
             if (m[indice(x, y, z)]) l.add(new BlockPos(x, y, z));
         }
         return l;
+    }
+
+    static boolean hueco(int x, int y, int z) {
+        return y < TECHO && excavar(Math.floorDiv(x, 16) * 16, Math.floorDiv(z, 16) * 16)[indice(x, y, z)];
     }
 
     static int indice(int x, int y, int z) {
