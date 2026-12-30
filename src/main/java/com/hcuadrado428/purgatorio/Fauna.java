@@ -29,8 +29,8 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Los que viven en las cuevas, según el bioma de cada una. Muy pocos: uno o dos por caverna, que salen una sola vez,
- * cuando alguien se acerca. Los pide un admin y elige si son mansos, hostiles o de los dos.
+ * Los que viven en las cuevas, según el bioma de cada una. Pocos: tres o cuatro mansos y dos o tres hostiles por caverna,
+ * que salen una sola vez, cuando alguien se acerca. De los grandes o los fuertes, dos. Los pide un admin y elige si son mansos, hostiles o de los dos.
  */
 public final class Fauna {
     /** Partida o tanda a la que pertenece cada uno: los de otra se van al cargarse su chunk. */
@@ -52,55 +52,55 @@ public final class Fauna {
         }
     }
 
-    private record Bicho(EntityType<? extends Mob> tipo, int cuantos, boolean agua, ItemStack mano) {}
+    private record Bicho(EntityType<? extends Mob> tipo, int desde, int hasta, boolean agua, ItemStack mano) {}
 
-    private static Bicho b(EntityType<? extends Mob> tipo, int cuantos) {
-        return new Bicho(tipo, cuantos, false, ItemStack.EMPTY);
+    private static Bicho b(EntityType<? extends Mob> tipo, int desde, int hasta) {
+        return new Bicho(tipo, desde, hasta, false, ItemStack.EMPTY);
     }
 
-    private static Bicho agua(EntityType<? extends Mob> tipo, int cuantos) {
-        return new Bicho(tipo, cuantos, true, ItemStack.EMPTY);
+    private static Bicho agua(EntityType<? extends Mob> tipo, int desde, int hasta) {
+        return new Bicho(tipo, desde, hasta, true, ItemStack.EMPTY);
     }
 
-    private static Bicho con(EntityType<? extends Mob> tipo, net.minecraft.world.item.Item mano) {
-        return new Bicho(tipo, 1, false, new ItemStack(mano));
+    private static Bicho con(EntityType<? extends Mob> tipo, int hasta, net.minecraft.world.item.Item mano) {
+        return new Bicho(tipo, 2, hasta, false, new ItemStack(mano));
     }
 
     private static Bicho manso(String gruta) {
         return switch (gruta) {
-            case "jardin" -> agua(EntityType.AXOLOTL, 2);
-            case "osario", "ruedo" -> b(EntityType.SKELETON_HORSE, 1);
-            case "mina" -> b(EntityType.PARROT, 1);
-            case "setas", "carmesi" -> b(EntityType.MOOSHROOM, 2);
-            case "raices" -> b(EntityType.SNIFFER, 1);
-            case "geoda" -> b(EntityType.ALLAY, 1);
-            case "glaciar" -> b(EntityType.FOX, 2);
-            case "templo" -> b(EntityType.CAMEL, 1);
-            case "magma", "distorsion" -> b(EntityType.STRIDER, 2);
-            case "mar" -> agua(EntityType.GLOW_SQUID, 2);
-            case "luciernagas" -> b(EntityType.FROG, 2);
-            case "arrecife" -> b(EntityType.TURTLE, 2);
-            case "panal" -> b(EntityType.BEE, 2);
-            default -> b(EntityType.BAT, 2);
+            case "jardin" -> agua(EntityType.AXOLOTL, 3, 4);
+            case "osario", "ruedo" -> b(EntityType.SKELETON_HORSE, 2, 2);
+            case "mina" -> b(EntityType.PARROT, 3, 4);
+            case "setas", "carmesi" -> b(EntityType.MOOSHROOM, 3, 4);
+            case "raices" -> b(EntityType.SNIFFER, 2, 2);
+            case "geoda" -> b(EntityType.ALLAY, 3, 4);
+            case "glaciar" -> b(EntityType.FOX, 3, 4);
+            case "templo" -> b(EntityType.CAMEL, 2, 2);
+            case "magma", "distorsion" -> b(EntityType.STRIDER, 3, 4);
+            case "mar" -> agua(EntityType.GLOW_SQUID, 3, 4);
+            case "luciernagas" -> b(EntityType.FROG, 3, 4);
+            case "arrecife" -> b(EntityType.TURTLE, 3, 4);
+            case "panal" -> b(EntityType.BEE, 3, 4);
+            default -> b(EntityType.BAT, 3, 4);
         };
     }
 
     private static Bicho hostil(String gruta) {
         return switch (gruta) {
-            case "osario" -> con(EntityType.WITHER_SKELETON, Items.STONE_SWORD);
-            case "mina" -> con(EntityType.SKELETON, Items.BOW);
-            case "setas" -> b(EntityType.CREEPER, 1);
-            case "jardin" -> b(EntityType.SLIME, 1);
-            case "profunda" -> con(EntityType.VINDICATOR, Items.IRON_AXE);
-            case "glaciar" -> con(EntityType.STRAY, Items.BOW);
-            case "templo", "ruedo" -> b(EntityType.HUSK, 1);
-            case "magma" -> b(EntityType.MAGMA_CUBE, 1);
-            case "carmesi" -> b(EntityType.HOGLIN, 1);
-            case "distorsion" -> con(EntityType.PIGLIN, Items.GOLDEN_SWORD);
-            case "mar" -> new Bicho(EntityType.DROWNED, 1, true, new ItemStack(Items.TRIDENT));
-            case "geoda" -> b(EntityType.SILVERFISH, 2);
-            case "raices", "luciernagas", "arrecife", "panal" -> b(EntityType.SPIDER, 1);
-            default -> b(EntityType.ZOMBIE, 1);
+            case "osario" -> con(EntityType.WITHER_SKELETON, 2, Items.STONE_SWORD);
+            case "mina" -> con(EntityType.SKELETON, 3, Items.BOW);
+            case "setas" -> b(EntityType.CREEPER, 2, 2);
+            case "jardin" -> b(EntityType.SLIME, 2, 3);
+            case "profunda" -> con(EntityType.VINDICATOR, 2, Items.IRON_AXE);
+            case "glaciar" -> con(EntityType.STRAY, 3, Items.BOW);
+            case "templo", "ruedo" -> b(EntityType.HUSK, 2, 3);
+            case "magma" -> b(EntityType.MAGMA_CUBE, 2, 3);
+            case "carmesi" -> b(EntityType.HOGLIN, 2, 2);
+            case "distorsion" -> con(EntityType.PIGLIN, 3, Items.GOLDEN_SWORD);
+            case "mar" -> new Bicho(EntityType.DROWNED, 2, 2, true, new ItemStack(Items.TRIDENT));
+            case "geoda" -> b(EntityType.SILVERFISH, 3, 4);
+            case "raices", "luciernagas", "arrecife", "panal" -> b(EntityType.SPIDER, 2, 3);
+            default -> b(EntityType.ZOMBIE, 2, 3);
         };
     }
 
@@ -156,8 +156,8 @@ public final class Fauna {
     /** Si no encuentra sitio ahora, por ejemplo porque aún no se ha cargado, lo vuelve a intentar luego. */
     private static boolean poblar(ServerLevel nivel, int caverna, Bicho q, boolean hostil) {
         Random r = new Random(nivel.getRandom().nextLong());
-        int puestos = 0;
-        for (int k = 0; k < 40 && puestos < q.cuantos; k++) {
+        int puestos = 0, quiero = q.desde + r.nextInt(q.hasta - q.desde + 1);
+        for (int k = 0; k < 160 && puestos < quiero; k++) {
             BlockPos pos = Mapa.sitioEnCaverna(caverna, r, q.agua);
             if (pos == null || !nivel.isPositionEntityTicking(pos) || !nivel.getWorldBorder().isWithinBounds(pos)) continue;
             // Ni encima de alguien ni a la vista de quien acaba de entrar.

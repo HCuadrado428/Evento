@@ -210,9 +210,9 @@
   "purgatorio.comando.caliente.error": "Ese lugar está fuera de la zona",
   "purgatorio.comando.caliente.terminar": "Punto caliente terminado",
   "purgatorio.comando.caliente.terminar.error": "No hay ningún punto caliente",
-  "purgatorio.comando.mobs.cuevas.pacificos": "Animales mansos en las cuevas: uno o dos por caverna, según se llega a ellas",
-  "purgatorio.comando.mobs.cuevas.hostiles": "Mobs hostiles en las cuevas: uno por caverna, según se llega a ellas",
-  "purgatorio.comando.mobs.cuevas.mezcla": "Animales y hostiles en las cuevas: muy pocos, según se llega a ellas",
+  "purgatorio.comando.mobs.cuevas.pacificos": "Animales mansos en las cuevas: tres o cuatro por caverna, según se llega a ellas",
+  "purgatorio.comando.mobs.cuevas.hostiles": "Mobs hostiles en las cuevas: dos o tres por caverna, según se llega a ellas",
+  "purgatorio.comando.mobs.cuevas.mezcla": "Animales y hostiles en las cuevas: unos seis por caverna, según se llega a ellas",
   "purgatorio.control.cuevas_cerrar": "Cerrar cuevas",
   "purgatorio.control.caliente": "Punto caliente",
   "purgatorio.control.fauna": "Animales en cuevas"
