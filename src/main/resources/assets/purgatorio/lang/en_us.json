@@ -90,7 +90,7 @@
   "purgatorio.comando.mobs.error": "No hay nadie jugando en la arena",
   "purgatorio.comando.mobs.pacifico.error": "La dificultad está en pacífico: no pueden salir mobs",
   "purgatorio.comando.mobs.mantener": "Se mantendrán %s mobs cerca de los jugadores",
-  "purgatorio.comando.mobs.limpiar": "Quitados %s mobs",
+  "purgatorio.comando.mobs.limpiar": "Quitados %s mobs. No saldrán más hasta la próxima partida o /purgatorio mobs naturales",
   "purgatorio.comando.botin.restaurar": "Botín de serie restaurado",
   "purgatorio.gracia.inicio": "Tregua de %s minutos: no podéis haceros daño",
   "purgatorio.gracia.quedan": "Tregua sin PvP: quedan %s min",
@@ -210,10 +210,11 @@
   "purgatorio.comando.caliente.error": "Ese lugar está fuera de la zona",
   "purgatorio.comando.caliente.terminar": "Punto caliente terminado",
   "purgatorio.comando.caliente.terminar.error": "No hay ningún punto caliente",
-  "purgatorio.comando.mobs.cuevas.pacificos": "Animales mansos en las cuevas: tres o cuatro por caverna, según se llega a ellas",
-  "purgatorio.comando.mobs.cuevas.hostiles": "Mobs hostiles en las cuevas: dos o tres por caverna, según se llega a ellas",
-  "purgatorio.comando.mobs.cuevas.mezcla": "Animales y hostiles en las cuevas: unos seis por caverna, según se llega a ellas",
+  "purgatorio.comando.mobs.naturales.todos": "Aparecerán solos animales y hostiles, pocos, en la superficie y en las cuevas",
+  "purgatorio.comando.mobs.naturales.pacificos": "Aparecerán solos únicamente animales",
+  "purgatorio.comando.mobs.naturales.hostiles": "Aparecerán solos únicamente hostiles",
+  "purgatorio.comando.mobs.naturales.ninguno": "Ya no aparecerán mobs solos",
   "purgatorio.control.cuevas_cerrar": "Cerrar cuevas",
   "purgatorio.control.caliente": "Punto caliente",
-  "purgatorio.control.fauna": "Animales en cuevas"
+  "purgatorio.control.fauna": "Mobs naturales"
 }

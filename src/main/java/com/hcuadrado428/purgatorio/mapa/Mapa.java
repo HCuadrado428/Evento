@@ -19,10 +19,10 @@ import java.util.Random;
  */
 public final class Mapa {
     /** Se sube con cada cambio del diseño: los mundos con otro número regeneran la arena. */
-    public static final int VERSION = 6;
+    public static final int VERSION = 7;
     /** Lado de la zona segura inicial; más allá solo hay montaña. */
     public static final int LADO = 1600;
-    static final int SUELO = 70, AGUA = 66, FONDO = -60;
+    static final int SUELO = 70, AGUA = 66, FONDO = -92;
     /** Separación mínima entre dos cofres del mapa. */
     static final int ENTRE_COFRES = 95;
 

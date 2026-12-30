@@ -49,7 +49,9 @@ public class DatosEvento extends SavedData {
     /** Lugar que es punto caliente, o null, y cuánto le queda. */
     public String caliente;
     public int calienteTicks, calienteTotal;
-    public Fauna.Modo fauna = Fauna.Modo.NADA;
+    /** Qué mobs aparecen solos, y si un admin los ha quitado hasta la próxima partida. */
+    public Fauna.Modo fauna = Fauna.Modo.TODOS;
+    public boolean faunaParada;
     public int faunaTanda;
     /** Cavernas que ya tienen a los suyos. */
     public final BitSet faunaMansos = new BitSet(), faunaHostiles = new BitSet();
@@ -107,7 +109,9 @@ public class DatosEvento extends SavedData {
         if (tag.contains("caliente") && Mapa.lugares().contains(tag.getString("caliente"))) d.caliente = tag.getString("caliente");
         d.calienteTicks = tag.getInt("calienteTicks");
         d.calienteTotal = tag.getInt("calienteTotal");
-        d.fauna = Fauna.Modo.values()[Math.min(tag.getByte("fauna"), Fauna.Modo.values().length - 1)];
+        // Hasta la 0.12 se llamaba "fauna" y venía apagado: con otro nombre, los mundos de entonces estrenan el valor nuevo.
+        if (tag.contains("naturales")) d.fauna = Fauna.Modo.values()[Math.min(tag.getByte("naturales"), Fauna.Modo.values().length - 1)];
+        d.faunaParada = tag.getBoolean("faunaParada");
         d.faunaTanda = tag.getInt("faunaTanda");
         d.faunaMansos.or(BitSet.valueOf(tag.getLongArray("faunaMansos")));
         d.faunaHostiles.or(BitSet.valueOf(tag.getLongArray("faunaHostiles")));
@@ -166,7 +170,8 @@ public class DatosEvento extends SavedData {
         if (caliente != null) tag.putString("caliente", caliente);
         tag.putInt("calienteTicks", calienteTicks);
         tag.putInt("calienteTotal", calienteTotal);
-        tag.putByte("fauna", (byte) fauna.ordinal());
+        tag.putByte("naturales", (byte) fauna.ordinal());
+        tag.putBoolean("faunaParada", faunaParada);
         tag.putInt("faunaTanda", faunaTanda);
         tag.putLongArray("faunaMansos", faunaMansos.toLongArray());
         tag.putLongArray("faunaHostiles", faunaHostiles.toLongArray());

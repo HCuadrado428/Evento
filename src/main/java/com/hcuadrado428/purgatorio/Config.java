@@ -28,6 +28,8 @@ public final class Config {
     public static final ForgeConfigSpec.DoubleValue CABEZA_MAXIMO;
     public static final ForgeConfigSpec.DoubleValue ARMA_COFRE, MUNICION_COFRE, MUNICION_CANTIDAD;
     public static final ForgeConfigSpec.IntValue PRECINTO;
+    public static final ForgeConfigSpec.IntValue ANIMALES_CERCA, HOSTILES_CERCA, REPOBLAR_CUEVAS;
+    public static final ForgeConfigSpec.DoubleValue FUERZA_DINOS;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -58,6 +60,10 @@ public final class Config {
         ARMA_COFRE = b.comment("Probabilidad de que un cofre traiga un arma de fuego. Sale con el cargador a medias y sin repuesto").defineInRange("probabilidadArma", 0.12, 0, 1);
         MUNICION_COFRE = b.comment("Probabilidad de que un cofre traiga munición suelta").defineInRange("probabilidadMunicion", 0.25, 0, 1);
         MUNICION_CANTIDAD = b.comment("Cuánta munición trae cada montón respecto a la que se ve en /purgatorio cofres botin (1 = toda)").defineInRange("cantidadMunicion", 0.35, 0.05, 1);
+        ANIMALES_CERCA = b.comment("Animales que puede haber a la vez alrededor de cada grupo de jugadores en la superficie (0 = ninguno)").defineInRange("animalesCerca", 4, 0, 30);
+        HOSTILES_CERCA = b.comment("Lo mismo para los hostiles").defineInRange("hostilesCerca", 3, 0, 30);
+        REPOBLAR_CUEVAS = b.comment("Minutos hasta que una caverna repone los mobs que le falten (0 = salen una sola vez)").defineInRange("repoblarCuevas", 10, 0, 600);
+        FUERZA_DINOS = b.comment("Parte de la vida y del daño originales que conservan los dinosaurios de Archie's Dinosaurs").defineInRange("fuerzaDinosaurios", 0.5, 0.1, 2);
         SPEC = b.build();
     }
 

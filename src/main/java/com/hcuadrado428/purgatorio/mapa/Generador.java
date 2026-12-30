@@ -118,12 +118,12 @@ public final class Generador extends ChunkGenerator {
 
     @Override
     public int getMinY() {
-        return -64;
+        return -96;
     }
 
     @Override
     public int getGenDepth() {
-        return 384;
+        return 416;
     }
 
     @Override

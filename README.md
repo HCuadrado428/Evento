@@ -30,12 +30,13 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio cofres herramienta` | Cofres para colocar a mano |
 | `/purgatorio cofres botin` | Edita lo que puede salir. Todos los cofres sacan de la misma lista |
 | `/purgatorio mobs oleada <tipo> <n>` | Lanza `zombi`, `esqueleto`, `arana`, `creeper`, `elite` o `mezcla` |
-| `/purgatorio mobs mantener <n>` / `limpiar` | Mantiene ese número cerca de los jugadores (0 = ninguno) o los quita |
+| `/purgatorio mobs mantener <n>` | Mantiene ese número cerca de los jugadores (0 = ninguno) |
+| `/purgatorio mobs limpiar` | Quita todos los mobs, también los naturales, que no vuelven a salir hasta la próxima partida o hasta usar `mobs naturales` |
 | `/purgatorio cofres botin restaurar` | Vuelve al botín de serie (hazlo si instalas TaCZ después) |
 | `/purgatorio suministro` | Cae un cofre con arma llena y munición, señalado con un rayo de luz. Tarda un minuto en poder abrirse (`precintoSuministro`) y se retira al rato |
 | `/purgatorio cuevas cerrar [minutos]` / `abrir` | Avisa y, al acabar la cuenta (5 minutos si no se dice otra cosa), quien siga bajo tierra recibe daño |
 | `/purgatorio caliente <lugar> [minutos]` / `azar` / `terminar` | Punto caliente: los cofres de ese lugar traen mucho mejor botín durante 10 minutos, con rayo de luz y barra |
-| `/purgatorio mobs cuevas [pacificos\|hostiles\|mezcla]` | Tres o cuatro animales por caverna, o dos o tres hostiles que guardan algo de munición (de los grandes o fuertes, dos). Salen una sola vez, al acercarse alguien. `mobs limpiar` los quita |
+| `/purgatorio mobs naturales [todos\|pacificos\|hostiles\|ninguno]` | Qué mobs aparecen solos. De serie, todos |
 | `/purgatorio revelar <segundos>` | Hace brillar a los que juegan |
 | `/purgatorio puerta abrir` / `cerrar` | Puerta final en la plaza central. Con `abrir aqui`, delante de ti |
 
@@ -43,9 +44,17 @@ Todo está también en el panel, en «Controles...».
 
 ## Mapa
 
-La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques: 12 biomas alrededor de una plaza, cada uno con cuatro parajes distintos, ríos, barrancos y una red de caminos. Debajo hay dos pisos de cuevas con 19 biomas propios, 35 cavernas, galerías, pozos y 52 entradas. El código está en `mapa/`: `Mapa` (terreno y caminos), `Parajes`, `Cauces` (ríos y barrancos), `Hito`, `Obras`, `Frentes` y `Flora` para la superficie; `Cuevas` (trazado) y `Grutas` (biomas) para el subsuelo. Con cada cambio del diseño hay que subir `Mapa.VERSION`. Al llegar a un sitio conocido se lee su nombre (`nombresLugares` en la configuración).
+La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques: 12 biomas alrededor de una plaza, cada uno con cuatro parajes distintos, ríos, barrancos y una red de caminos. Debajo hay dos pisos de cuevas con 19 biomas propios, 35 cavernas de 150 a 215 bloques de ancho y unos 45 de alto, galerías, pozos y 52 entradas. El mundo baja hasta la altura -96 para que quepan. El código está en `mapa/`: `Mapa` (terreno y caminos), `Parajes`, `Cauces` (ríos y barrancos), `Hito`, `Obras`, `Frentes` y `Flora` para la superficie; `Cuevas` (trazado) y `Grutas` (biomas) para el subsuelo. Con cada cambio del diseño hay que subir `Mapa.VERSION`. Al llegar a un sitio conocido se lee su nombre (`nombresLugares` en la configuración).
 
 `worldgen/noise_settings/arena.json` ya no se usa, pero no se puede borrar: los mundos abiertos con la 0.2 lo nombran en su `level.dat` y sin él no arrancan.
+
+## Mobs
+
+Durante la partida, y en las visitas de los admins, aparecen solos animales y hostiles según el bioma, siempre pocos. En la superficie hay como mucho 4 animales y 3 hostiles alrededor de cada grupo de jugadores (`animalesCerca` y `hostilesCerca`), y se van cuando no queda nadie cerca. En las cuevas cada caverna tiene los suyos, y repone los que falten a los 10 minutos (`repoblarCuevas`). La lista de cada sitio está en `Fauna`. No se usa la aparición natural de vanilla.
+
+Con Archie's Dinosaurs instalado salen también Sculkraptor, Lushsaur, Therimoss, Obsidiceratops, Coralosaur y Chorusoatl, pero no el jefe. Conservan la mitad de su vida y de su daño (`fuerzaDinosaurios`), no se doman ni se montan durante la partida y al morir dan comida y munición en vez de sus piezas. Ese mod pide Forge 47.4.28 o posterior.
+
+En la arena ningún mob rompe ni cambia bloques, aunque `mobGriefing` esté activado en el servidor.
 
 ## Armas de fuego
 

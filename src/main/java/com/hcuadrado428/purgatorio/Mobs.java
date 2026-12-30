@@ -17,25 +17,29 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.DerivedLevelData;
+import net.minecraft.world.level.storage.WorldData;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.level.ExplosionEvent;
+import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Mobs vanilla retocados. Solo salen cuando lo pide un admin. */
+/** Mobs vanilla retocados, que solo salen cuando lo pide un admin. Los que aparecen solos están en {@link Fauna}. */
 public final class Mobs {
     private static final String MARCA = "purgatorio_mob";
     /** Cuántos mantener cerca de los jugadores; 0 = ninguno. */
@@ -152,9 +156,7 @@ public final class Mobs {
         mantener = 0;
         List<Entity> l = vivos(server);
         l.forEach(Entity::discard);
-        int fauna = Fauna.vivos(server).size();
-        Fauna.poner(server, Fauna.Modo.NADA);
-        return l.size() + fauna;
+        return l.size() + Fauna.parar(server);
     }
 
     static void mantener(int cantidad) {
@@ -180,9 +182,28 @@ public final class Mobs {
         }
     }
 
+    /**
+     * En la arena ningún mob cambia bloques, diga lo que diga mobGriefing en el resto del servidor: ni creepers, ni endermen,
+     * ni los dinosaurios que embisten. La regla es de todo el servidor, así que a la arena se le da una copia que solo cambia eso.
+     */
     @SubscribeEvent
-    public static void alExplotar(ExplosionEvent.Detonate e) {
-        if (e.getExplosion().getDirectSourceEntity() instanceof Creeper c && es(c, Tipo.CREEPER)) e.getAffectedBlocks().clear();
+    public static void alCargarNivel(LevelEvent.Load e) {
+        if (!(e.getLevel() instanceof ServerLevel nivel) || nivel.dimension() != Arena.DIMENSION) return;
+        WorldData mundo = nivel.getServer().getWorldData();
+        GameRules quietos = new GameRules();
+        quietos.getRule(GameRules.RULE_MOBGRIEFING).set(false, null);
+        GameRules reglas = new GameRules() {
+            @Override
+            public <T extends GameRules.Value<T>> T getRule(GameRules.Key<T> k) {
+                return (RULE_MOBGRIEFING.equals(k) ? quietos : mundo.getGameRules()).getRule(k);
+            }
+        };
+        ObfuscationReflectionHelper.setPrivateValue(Level.class, nivel, new DerivedLevelData(mundo, mundo.overworldData()) {
+            @Override
+            public GameRules getGameRules() {
+                return reglas;
+            }
+        }, "f_46442_");
     }
 
     @SubscribeEvent

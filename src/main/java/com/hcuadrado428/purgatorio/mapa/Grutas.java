@@ -82,10 +82,10 @@ final class Grutas {
             // Tarima de tres escalones en el centro: quien la tiene, manda, pero se sube por los cuatro lados.
             case PROFUNDA -> eje < 4 ? 9 * (1 - Mapa.suave(0.10, 0.50, d)) : 3 * (3 - Mapa.suave(0.16, 0.175, d) - Mapa.suave(0.29, 0.305, d) - Mapa.suave(0.42, 0.435, d));
             // Garganta con un borde alto a cada lado.
-            case TEMPLO -> 6 * (Math.abs(Math.abs(dx) - radio * 0.42) < 6 ? Mapa.suave(4, 18, Math.abs(dz)) : Mapa.suave(10, 11, Math.abs(dz)));
-            // Río de lava que cruza la cueva, con pasos firmes cada poco.
+            case TEMPLO -> 8 * (Math.abs(Math.abs(dx) - radio * 0.42) < 6 ? Mapa.suave(5, 25, Math.abs(dz)) : Mapa.suave(14, 15, Math.abs(dz)));
+            // Dos ríos de lava que cruzan la cueva, con pasos firmes cada poco.
             case MAGMA -> {
-                double rio = Math.abs(dz + 13 * Math.sin(dx / 16)), paso = Math.abs(Math.IEEEremainder(dx + 5, 24));
+                double rio = Math.abs(Math.abs(dz) - 28 + 13 * Math.sin(dx / 16)), paso = Math.abs(Math.IEEEremainder(dx + 5, 24));
                 yield (paso < 3 ? 0 : -4 * (1 - Mapa.suave(5, 6.5, rio))) + 3 * Mapa.suave(0.1, 0.4, amplio) * Mapa.suave(9, 18, rio);
             }
             // Lago en anillo con una isla y cuatro pasos.
@@ -208,7 +208,7 @@ final class Grutas {
             case LUCIERNAGAS -> {
                 l.pon(x, s, z, mancha > -0.1 ? Blocks.MOSS_BLOCK : mancha < -0.45 ? Blocks.MUD : Blocks.MOSSY_COBBLESTONE);
                 planta(l, x, s, z, mancha <= -0.1 ? null : a < 0.1 ? Blocks.FERN : a < 0.2 ? Blocks.MOSS_CARPET : null);
-                if (cabe && b < 0.10) bayas(l, x, t, z, Math.min(11, alto - 3), 0.85);
+                if (cabe && b < 0.10) bayas(l, x, t, z, Math.min(alto > 28 ? 20 : 11, alto - 3), 0.85);
                 else if (b < 0.24) l.pon(x, t - 1, z, Blocks.GLOW_LICHEN.defaultBlockState().setValue(MultifaceBlock.getFaceProperty(Direction.UP), true));
             }
             case ARRECIFE -> {
@@ -267,7 +267,7 @@ final class Grutas {
     private static void estalactita(Lienzo l, int x, int s, int t, int z, double a, double b, double prob) {
         int alto = t - s - 1;
         if (alto < 5) return;
-        if (b < prob) punta(l, x, t, z, Direction.DOWN, 1 + (int) (Mapa.azar(x, 4, z) * Math.min(6, alto - 4)));
+        if (b < prob) punta(l, x, t, z, Direction.DOWN, 1 + (int) (Mapa.azar(x, 4, z) * Math.min(alto > 28 ? 13 : 6, alto - 4)));
         else if (a < prob * 0.25) punta(l, x, s, z, Direction.UP, 1 + (int) (Mapa.azar(x, 5, z) * 3));
     }
 
@@ -307,12 +307,26 @@ final class Grutas {
     static void construir(Lienzo l, Caverna c) {
         BlockPos claro = Cuevas.orilla(c);
         switch (c.tipo()) {
-            case JARDIN -> repartir(l, c, claro, 14, 0.7, 0.8, 1, (x, s, z, t, r) -> {
-                if (t - s > 12 && r.nextInt(3) > 0) Flora.arbol(l, x, s, z, r, Blocks.OAK_LOG, r.nextBoolean() ? HOJA : FLOR);
-                else Flora.columna(l, x, s, z, t, 1.6, Blocks.MOSS_BLOCK, Blocks.MOSSY_COBBLESTONE);
-            });
+            case JARDIN -> {
+                // Azaleas viejas, de copa ancha.
+                repartir(l, c, claro, 36, 0.85, 0.7, 2, (x, s, z, t, r) -> {
+                    int alto = Math.min(t - s - 9, 13 + r.nextInt(9));
+                    if (alto < 11) return;
+                    l.linea(x, s - 1, z, x, s + alto, z, 1.9, 1.1, Blocks.OAK_LOG);
+                    for (int k = 0; k < 5; k++) {
+                        double a = k * 1.257 + r.nextDouble(), n = 4 + r.nextDouble() * 3, y = s + alto - r.nextInt(alto / 3);
+                        l.linea(x, y - 3, z, x + Math.cos(a) * n, y, z + Math.sin(a) * n, 0.8, 0.4, Blocks.OAK_LOG);
+                        Flora.copa(l, x + Math.cos(a) * n, y + 1, z + Math.sin(a) * n, 3.6, (k & 1) == 0 ? HOJA : FLOR);
+                    }
+                    Flora.copa(l, x, s + alto + 1, z, 4.5, HOJA);
+                });
+                repartir(l, c, claro, 14, 0.7, 0.8, 1, (x, s, z, t, r) -> {
+                    if (t - s > 12 && r.nextInt(3) > 0) Flora.arbol(l, x, s, z, r, Blocks.OAK_LOG, r.nextBoolean() ? HOJA : FLOR);
+                    else Flora.columna(l, x, s, z, t, 1.7 + r.nextDouble(), Blocks.MOSS_BLOCK, Blocks.MOSSY_COBBLESTONE);
+                });
+            }
             case OSARIO -> {
-                repartir(l, c, claro, 13, 0.85, 0.84, 1, (x, s, z, t, r) -> Flora.columna(l, x, s, z, t, 1.6, r.nextInt(3) == 0 ? new Block[]{Blocks.BONE_BLOCK} : new Block[]{Blocks.DEEPSLATE_BRICKS, Blocks.DEEPSLATE_BRICKS, Blocks.CRACKED_DEEPSLATE_BRICKS}));
+                repartir(l, c, claro, 13, 0.85, 0.84, 1, (x, s, z, t, r) -> Flora.columna(l, x, s, z, t, 1.6 + r.nextDouble() * 0.9, r.nextInt(3) == 0 ? new Block[]{Blocks.BONE_BLOCK} : new Block[]{Blocks.DEEPSLATE_BRICKS, Blocks.DEEPSLATE_BRICKS, Blocks.CRACKED_DEEPSLATE_BRICKS}));
                 // Sepulcros de piedra, a media altura.
                 repartir(l, c, claro, 16, 0.7, 0.78, 2, (x, s, z, t, r) -> {
                     boolean ejeX = r.nextBoolean();
@@ -332,7 +346,10 @@ final class Grutas {
                     l.disco(x, s + 5, z, 5, Blocks.SHROOMLIGHT, Blocks.MUSHROOM_STEM, Blocks.MUSHROOM_STEM, Blocks.MUSHROOM_STEM);
                     espiral(l, x, z, s, s + 6, r.nextDouble() * 6);
                 });
-                repartir(l, c, claro, 13, 0.55, 0.8, 2, (x, s, z, t, r) -> Flora.seta(l, x, s, z, Math.min(t - s - 4, 3 + r.nextInt(9)), 2 + r.nextInt(3), r.nextInt(3) > 0));
+                repartir(l, c, claro, 13, 0.55, 0.8, 2, (x, s, z, t, r) -> {
+                    int alto = Math.max(2, Math.min(t - s - 9, 3 + r.nextInt(r.nextInt(3) == 0 ? 24 : 9)));
+                    Flora.seta(l, x, s, z, alto, Math.min(9, 2 + alto / 3), r.nextInt(3) > 0);
+                });
             }
             case RAICES -> repartir(l, c, claro, 17, 0.85, 0.82, 1, (x, s, z, t, r) -> {
                 // Raíces del gran árbol que atraviesan el techo y se clavan en el suelo, algunas en arco.
@@ -348,12 +365,12 @@ final class Grutas {
                 }
                 // Marco vacío en lo alto de la tarima, y los restos de la ciudad alrededor.
                 en(l, c, claro, c.x(), c.z(), 1, (x, s, z, t, r) -> {
-                    for (int dx = -6; dx <= 6; dx++) for (int k = 0; k <= 9; k++) if (Math.abs(dx) > 4 || k > 7) l.caja(x + dx, s + k, z, x + dx, s + k, z + 1, Math.abs(dx) == 5 && k < 8 ? Blocks.CHISELED_DEEPSLATE : Blocks.POLISHED_DEEPSLATE);
+                    for (int dz = -9; dz <= 9; dz++) for (int k = 0; k <= 15; k++) if (Math.abs(dz) > 7 || k > 13) l.caja(x, s + k, z + dz, x + 1, s + k, z + dz, Math.abs(dz) == 8 && k < 14 ? Blocks.CHISELED_DEEPSLATE : Blocks.POLISHED_DEEPSLATE);
                 });
                 repartir(l, c, claro, 19, 0.8, 0.9, 2, (x, s, z, t, r) -> {
                     if (c.d(x, z) < 0.5) return;
                     boolean ejeX = r.nextBoolean();
-                    int alto = 3 + r.nextInt(3), n = 3 + r.nextInt(3);
+                    int alto = 3 + r.nextInt(6), n = 3 + r.nextInt(5);
                     for (int k = -n; k <= n; k++) {
                         if (Math.abs(k) < 1) continue;
                         int px = x + (ejeX ? k : 0), pz = z + (ejeX ? 0 : k);
@@ -364,7 +381,7 @@ final class Grutas {
             }
             case GLACIAR -> {
                 repartir(l, c, claro, 15, 0.75, 0.8, 1, (x, s, z, t, r) -> {
-                    if (r.nextInt(3) == 0) Flora.columna(l, x, s, z, t, 1.8, Blocks.PACKED_ICE, Blocks.PACKED_ICE, Blocks.BLUE_ICE);
+                    if (r.nextInt(3) == 0) Flora.columna(l, x, s, z, t, 1.8 + r.nextDouble() * 1.2, Blocks.PACKED_ICE, Blocks.PACKED_ICE, Blocks.BLUE_ICE);
                     else {
                         double a = r.nextDouble() * Math.PI;
                         for (int w = -4; w <= 4; w++) {
@@ -376,11 +393,11 @@ final class Grutas {
             }
             case GEODA -> repartir(l, c, claro, 13, 0.7, 0.86, 1, (x, s, z, t, r) -> {
                 Flora.roca(l, x, s, z, 2.3, Blocks.SMOOTH_BASALT, Blocks.AMETHYST_BLOCK);
-                Flora.cristales(l, x, s, z, Math.min(t - s - 3, 6 + r.nextInt(r.nextInt(3) == 0 ? 14 : 6)), r);
-                if (r.nextInt(3) == 0) Flora.cristal(l, x + 4, t + 1, z, x + 4 + r.nextInt(6), t - Math.min(9, (t - s) / 2), z + r.nextInt(7) - 3, 1.5);
+                Flora.cristales(l, x, s, z, Math.min(t - s - 3, 6 + r.nextInt(r.nextInt(3) == 0 ? 22 : 8)), r);
+                if (r.nextInt(3) == 0) Flora.cristal(l, x + 4, t + 1, z, x + 4 + r.nextInt(6), t - Math.min(16, (t - s) / 2), z + r.nextInt(7) - 3, 1.5);
             });
             case GOTERAS -> {
-                repartir(l, c, claro, 15, 0.75, 0.82, 1, (x, s, z, t, r) -> Flora.columna(l, x, s, z, t, 1.4 + r.nextDouble(), Blocks.DRIPSTONE_BLOCK));
+                repartir(l, c, claro, 15, 0.75, 0.82, 1, (x, s, z, t, r) -> Flora.columna(l, x, s, z, t, 1.6 + r.nextDouble() * 1.4, Blocks.DRIPSTONE_BLOCK));
                 repartir(l, c, claro, 22, 0.6, 0.7, 2, (x, s, z, t, r) -> {
                     // Charcas de un bloque con el borde levantado.
                     l.disco(x, s, z, 4.2, Blocks.DRIPSTONE_BLOCK);
@@ -392,15 +409,15 @@ final class Grutas {
             case TEMPLO -> {
                 for (int lado = -1; lado <= 1; lado += 2) {
                     int px = c.x() + (int) (lado * c.radio() * 0.16);
-                    for (int dz = -12; dz <= 12; dz++) for (int w = -1; w <= 1; w++) {
-                        l.pon(px + w, c.y() + 7, c.z() + dz, Blocks.CUT_RED_SANDSTONE);
-                        if (w != 0 && Math.floorMod(dz, 6) < 3) l.pon(px + w, c.y() + 8, c.z() + dz, Blocks.RED_SANDSTONE_WALL);
+                    for (int dz = -16; dz <= 16; dz++) for (int w = -1; w <= 1; w++) {
+                        l.pon(px + w, c.y() + 9, c.z() + dz, Blocks.CUT_RED_SANDSTONE);
+                        if (w != 0 && Math.floorMod(dz, 6) < 3) l.pon(px + w, c.y() + 10, c.z() + dz, Blocks.RED_SANDSTONE_WALL);
                     }
                 }
                 // Columnas talladas en lo alto de cada borde, unas enteras y otras partidas.
-                for (int lado = -1; lado <= 1; lado += 2) for (int k = -5; k <= 5; k++) {
+                for (int lado = -1; lado <= 1; lado += 2) for (int k = -7; k <= 7; k++) {
                     final int n = k;
-                    en(l, c, claro, c.x() + k * 9, c.z() + lado * 15, 0.86, (x, s, z, t, r) -> {
+                    en(l, c, claro, c.x() + k * 10, c.z() + lado * 20, 0.86, (x, s, z, t, r) -> {
                         int alto = r.nextInt(3) == 0 ? 2 + r.nextInt(3) : t - s;
                         for (int v = -1; v <= alto; v++) l.disco(x, s + v, z, v < 2 ? 1.5 : 1, v == 1 ? Blocks.CHISELED_RED_SANDSTONE : Blocks.CUT_RED_SANDSTONE);
                         if (alto < 6) l.pon(x, s + alto + 1, z, (n & 1) == 0 ? Blocks.OCHRE_FROGLIGHT : Blocks.CHISELED_RED_SANDSTONE);
@@ -410,18 +427,21 @@ final class Grutas {
             }
             case MAGMA -> repartir(l, c, claro, 12, 0.6, 0.85, 1, (x, s, z, t, r) -> {
                 for (int k = 0; k < 7; k++) {
-                    int px = x + r.nextInt(6) - 3, pz = z + r.nextInt(6) - 3, n = 2 + r.nextInt(Math.max(1, Math.min(9, t - s - 5)));
+                    int px = x + r.nextInt(6) - 3, pz = z + r.nextInt(6) - 3, n = 2 + r.nextInt(Math.max(1, Math.min(r.nextInt(3) == 0 ? 17 : 8, t - s - 5)));
                     l.caja(px, s - 2, pz, px, s + n, pz, k % 3 == 0 ? Blocks.POLISHED_BASALT : Blocks.BASALT);
                 }
             });
             case CARMESI, DISTORSION -> {
                 boolean azul = c.tipo() == Gruta.DISTORSION;
                 repartir(l, c, claro, 19, 0.75, 0.78, 1, (x, s, z, t, r) -> {
-                    double a = r.nextDouble() * Math.PI, ax = Math.cos(a) * 6, az = Math.sin(a) * 6;
-                    l.linea(x - ax, s - 1, z - az, x, s + 5, z, 1.4, 1, azul ? Blocks.WARPED_HYPHAE : Blocks.CRIMSON_HYPHAE);
-                    l.linea(x, s + 5, z, x + ax, s - 1, z + az, 1, 1.4, azul ? Blocks.WARPED_HYPHAE : Blocks.CRIMSON_HYPHAE);
+                    double a = r.nextDouble() * Math.PI, ax = Math.cos(a) * 9, az = Math.sin(a) * 9;
+                    l.linea(x - ax, s - 1, z - az, x, s + 8, z, 1.4, 1, azul ? Blocks.WARPED_HYPHAE : Blocks.CRIMSON_HYPHAE);
+                    l.linea(x, s + 8, z, x + ax, s - 1, z + az, 1, 1.4, azul ? Blocks.WARPED_HYPHAE : Blocks.CRIMSON_HYPHAE);
                 });
-                repartir(l, c, claro, 14, 0.6, 0.8, 2, (x, s, z, t, r) -> Flora.hongo(l, x, s, z, Math.max(4, Math.min(t - s - 4, 6 + r.nextInt(9))), 2.6 + r.nextDouble() * 1.4, r, azul));
+                repartir(l, c, claro, 14, 0.6, 0.8, 2, (x, s, z, t, r) -> {
+                    int alto = Math.max(4, Math.min(t - s - 4, 6 + r.nextInt(r.nextInt(3) == 0 ? 22 : 9)));
+                    Flora.hongo(l, x, s, z, alto, Math.min(7, 1.8 + alto * 0.18 + r.nextDouble()), r, azul);
+                });
             }
             case MAR -> {
                 // Columnas de un puerto hundido y su muelle a medio caer.
@@ -431,7 +451,7 @@ final class Grutas {
                     if (!l.toca(x, z, 5) || Mapa.azar(j, 53, i) < 0.45) continue;
                     double d = c.d(x, z);
                     if (d > 0.62 || Math.hypot(x - claro.getX(), z - claro.getZ()) < 8) continue;
-                    int s = c.suelo(x, z, d), alto = c.y() - s + (int) (Mapa.azar(i, 54, j) * 9) - 2;
+                    int s = c.suelo(x, z, d), alto = c.y() - s + (int) (Mapa.azar(i, 54, j) * 16) - 3;
                     for (int k = 0; k <= alto; k++) l.disco(x, s + k, z, k < 2 ? 1.5 : 1, Blocks.PRISMARINE_BRICKS, Blocks.PRISMARINE_BRICKS, Blocks.DARK_PRISMARINE);
                     if (alto > c.y() - s) l.pon(x, s + alto + 1, z, Blocks.SEA_LANTERN);
                 }
@@ -442,7 +462,7 @@ final class Grutas {
                 }
             }
             case LUCIERNAGAS -> repartir(l, c, claro, 15, 0.7, 0.82, 1, (x, s, z, t, r) -> {
-                if (r.nextInt(3) == 0) Flora.columna(l, x, s, z, t, 1.7, Blocks.MOSSY_COBBLESTONE, Blocks.MOSS_BLOCK, Blocks.MOSSY_COBBLESTONE);
+                if (r.nextInt(3) == 0) Flora.columna(l, x, s, z, t, 1.7 + r.nextDouble() * 1.2, Blocks.MOSSY_COBBLESTONE, Blocks.MOSS_BLOCK, Blocks.MOSSY_COBBLESTONE);
                 else {
                     Flora.roca(l, x, s, z, 2 + r.nextDouble() * 1.2, Blocks.MOSSY_COBBLESTONE, Blocks.MOSS_BLOCK);
                     l.pon(x, s + 3, z, Blocks.MOSS_BLOCK);
@@ -459,8 +479,8 @@ final class Grutas {
                 // Coral ramificado, coral redondo o abanico.
                 int que = r.nextInt(3);
                 if (que == 0) for (int k = 0; k < 5; k++) {
-                    double a = k * 1.257 + r.nextDouble(), n = 2 + r.nextDouble() * 3;
-                    l.linea(x, s, z, x + Math.cos(a) * n, s + 4 + r.nextInt(5), z + Math.sin(a) * n, 1, 0, m[k & 1]);
+                    double a = k * 1.257 + r.nextDouble(), n = 2 + r.nextDouble() * 5;
+                    l.linea(x, s, z, x + Math.cos(a) * n, s + 4 + r.nextInt(10), z + Math.sin(a) * n, 1, 0, m[k & 1]);
                 }
                 else if (que == 1) Flora.roca(l, x, s + 1, z, 2.6 + r.nextDouble() * 1.3, m);
                 else for (int w = -4; w <= 4; w++) l.caja(x + w, s - 1, z + (w & 1), x + w, s + (int) Math.round(Math.sqrt(17 - w * w) * 1.1), z + (w & 1), m[(w & 3) == 0 ? 1 : 0]);
@@ -469,21 +489,21 @@ final class Grutas {
             case COBRE -> {
                 // Calderas y tuberías: por las bajas se cubre uno, por debajo de las altas se pasa.
                 repartir(l, c, claro, 21, 0.7, 0.76, 1, (x, s, z, t, r) -> {
-                    int alto = Math.min(t - s - 3, 4 + r.nextInt(5));
-                    double n = 2.2 + r.nextDouble() * 1.2;
+                    int alto = Math.min(t - s - 3, 4 + r.nextInt(11));
+                    double n = 2.2 + r.nextDouble() * 2.2;
                     for (int k = -1; k <= alto; k++) l.disco(x, s + k, z, k == alto ? n - 1 : n, k % 3 == 0 ? new Block[]{Blocks.WEATHERED_COPPER} : TUBO);
                     l.pon(x, s + alto + 1, z, LAMPARA);
                 });
                 repartir(l, c, claro, 16, 0.75, 0.84, 2, (x, s, z, t, r) -> {
                     boolean ejeX = r.nextBoolean(), alta = r.nextInt(3) == 0;
-                    int n = 4 + r.nextInt(5), h = s + (alta ? 6 : 1);
+                    int n = 4 + r.nextInt(5), h = s + (alta ? 8 : 1);
                     l.linea(x - (ejeX ? n : 0), h, z - (ejeX ? 0 : n), x + (ejeX ? n : 0), h, z + (ejeX ? 0 : n), 1, 1, r.nextBoolean() ? Blocks.OXIDIZED_COPPER : Blocks.WEATHERED_COPPER);
                     if (alta) for (int k = -1; k <= 1; k += 2) l.linea(x + (ejeX ? k * n : 0), t + 1, z + (ejeX ? 0 : k * n), x + (ejeX ? k * n : 0), h, z + (ejeX ? 0 : k * n), 1, 1, Blocks.OXIDIZED_COPPER);
                 });
             }
             case RUEDO -> {
-                for (int k = 0; k < 12; k++) {
-                    double a = (k + 0.5) * Math.PI / 6, n = c.radio() * 0.36;
+                for (int k = 0; k < 16; k++) {
+                    double a = (k + 0.5) * Math.PI / 8, n = c.radio() * 0.36;
                     en(l, c, claro, (int) (c.x() + Math.cos(a) * n), (int) (c.z() + Math.sin(a) * n), 0.85, (x, s, z, t, r) -> l.caja(x - 1, s, z - 1, x + 1, s + 3 + (x & 1), z + 1, Blocks.POLISHED_BLACKSTONE_BRICKS));
                 }
             }
@@ -493,7 +513,7 @@ final class Grutas {
 
     /** Celdas de panal: tabiques en hexágono, de media altura y con la mitad abiertos. */
     private static void panal(Lienzo l, Caverna c, BlockPos claro) {
-        double lado = 11;
+        double lado = 14;
         for (int x = Math.max(l.x0, c.x() - c.radio() * 3 / 2); x <= Math.min(l.x0 + 15, c.x() + c.radio() * 3 / 2); x++) for (int z = Math.max(l.z0, c.z() - c.radio() * 3 / 2); z <= Math.min(l.z0 + 15, c.z() + c.radio() * 3 / 2); z++) {
             double d = c.d(x, z);
             if (d > 0.93 || Math.hypot(x - claro.getX(), z - claro.getZ()) < 6 || Cuevas.cercaDePozo(x, z, 8)) continue;

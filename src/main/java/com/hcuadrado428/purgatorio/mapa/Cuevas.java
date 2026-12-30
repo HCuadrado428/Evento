@@ -37,7 +37,7 @@ final class Cuevas {
         }
 
         int suelo(double px, double pz, double d) {
-            return (int) Math.round(y + 7 * Math.pow(d, 6) + Mapa.ruido(px + 700, pz, 24) * 0.9 + Grutas.relieve(tipo, px - x, pz - z, d, radio));
+            return (int) Math.round(y + 9 * Math.pow(d, 6) + Mapa.ruido(px + 700, pz, 24) * 0.9 + Grutas.relieve(tipo, px - x, pz - z, d, radio));
         }
 
         int techo(double px, double pz, double d) {
@@ -45,7 +45,7 @@ final class Cuevas {
         }
 
         boolean honda() {
-            return y < -25;
+            return y < -40;
         }
 
         Block liquido() {
@@ -90,24 +90,25 @@ final class Cuevas {
         cavernas(red, r);
         List<Nodo> nodos = new ArrayList<>();
         for (Caverna c : red.cavernas) nodos.add(new Nodo(c.x, c.y + 6, c.z, c));
-        int paso = 98, n = Mapa.LADO / 2 - 50;
-        for (int piso = 0; piso < 2; piso++) for (int i = -8; i <= 8; i++) for (int j = -8; j <= 8; j++) {
+        int paso = 106, n = Mapa.LADO / 2 - 50;
+        for (int piso = 0; piso < 2; piso++) for (int i = -7; i <= 7; i++) for (int j = -7; j <= 7; j++) {
             int x = i * paso + r.nextInt(64) - 32 + piso * 40, z = j * paso + r.nextInt(64) - 32 + piso * 40, forma = r.nextInt(4);
-            double y = piso == 0 ? 12 + r.nextDouble() * 32 : -42 + r.nextDouble() * 32, ancho = forma == 1 ? 8 : 10 + r.nextInt(10), bajo = forma == 1 ? 11 : 5.5 + r.nextDouble() * 4.5;
+            double y = piso == 0 ? 2 + r.nextDouble() * 38 : -74 + r.nextDouble() * 48, ancho = forma == 1 ? 11 : 14 + r.nextInt(13), bajo = forma == 1 ? 17 : 8 + r.nextDouble() * 6;
             if (Math.max(Math.abs(x), Math.abs(z)) > n || Mapa.altura(x, z) < 50 || r.nextInt(10) == 0) continue;
             y = Math.max(Mapa.FONDO + 5 + bajo, Math.min(y, Mapa.altura(x, z) - 14 - bajo));
             boolean libre = true;
             for (Caverna c : red.cavernas) if (Math.hypot(c.x - x, c.z - z) < c.radio * 1.2 + 16 && y + bajo > c.y - 8 && y - bajo < c.y + c.alto + 6) libre = false;
             if (!libre) continue;
-            Nodo s = new Nodo(x, y, z, null);
+            // Los túneles desembocan a ras del suelo de la sala, no a media pared.
+            Nodo s = new Nodo(x, y - bajo + 6.5, z, null);
             nodos.add(s);
             red.salas.add(s);
-            bola(red, s.x, s.y + 1.5, s.z, ancho, bajo, false);
+            bola(red, x, y + 1.5, z, ancho, bajo, false);
             double b = r.nextDouble() * Math.PI * 2;
             // Cámaras con lóbulos, chimeneas altas o galerías alargadas.
             for (int k = 0; k < (forma == 1 ? 0 : 2); k++) {
                 double g = forma == 2 ? b + k * Math.PI : r.nextDouble() * Math.PI * 2, lejos = forma == 2 ? 1.1 : 0.7;
-                bola(red, s.x + Math.cos(g) * ancho * lejos, s.y + 1, s.z + Math.sin(g) * ancho * lejos, ancho * (forma == 2 ? 0.8 : 0.7), bajo * 0.8, false);
+                bola(red, x + Math.cos(g) * ancho * lejos, y + 1 - bajo * 0.18, z + Math.sin(g) * ancho * lejos, ancho * (forma == 2 ? 0.8 : 0.7), bajo * 0.8, false);
             }
         }
         unirTodo(red, nodos, r);
@@ -122,28 +123,27 @@ final class Cuevas {
 
     private static void cavernas(Red red, Random r) {
         // Cuatro tienen sentido donde están: bajo la plaza, bajo el gran árbol, bajo el volcán y al fondo del cráter.
-        red.cavernas.add(nueva(Gruta.RUEDO, 0, 0, -2, 62, 30, r));
-        red.cavernas.add(nueva(Gruta.RAICES, Zona.BOSQUE.x + 14, Zona.BOSQUE.z + 12, -3, 66, 32, r));
-        red.cavernas.add(nueva(Gruta.MAGMA, Zona.CENIZA.x + 10, Zona.CENIZA.z + 34, -2, 66, 30, r));
+        red.cavernas.add(nueva(Gruta.RUEDO, 0, 0, -12, 94, 46, r));
+        red.cavernas.add(nueva(Gruta.RAICES, Zona.BOSQUE.x + 14, Zona.BOSQUE.z + 12, -13, 100, 48, r));
+        red.cavernas.add(nueva(Gruta.MAGMA, Zona.CENIZA.x + 10, Zona.CENIZA.z + 34, -12, 98, 46, r));
         double a = Math.atan2(-Zona.ABISMO.z, -Zona.ABISMO.x);
-        red.cavernas.add(nueva(Gruta.PROFUNDA, Zona.ABISMO.x + (int) (Math.cos(a) * 140), Zona.ABISMO.z + (int) (Math.sin(a) * 140), -5, 70, 31, r));
-        int n = Mapa.LADO / 2 - 100;
+        red.cavernas.add(nueva(Gruta.PROFUNDA, Zona.ABISMO.x + (int) (Math.cos(a) * 140), Zona.ABISMO.z + (int) (Math.sin(a) * 140), -14, 104, 48, r));
         for (int piso = 0; piso < 2; piso++) {
             Gruta[] tipos = piso == 0 ? ALTAS : BAJAS;
             int hechas = 0, quiero = piso == 0 ? 18 : 17;
             for (int k = 0; k < 30000 && hechas < quiero; k++) {
-                int x = r.nextInt(2 * n) - n, z = r.nextInt(2 * n) - n, radio = 50 + r.nextInt(24);
+                int radio = 76 + r.nextInt(33), n = Mapa.LADO / 2 - 20 - radio * 115 / 100, x = r.nextInt(2 * n) - n, z = r.nextInt(2 * n) - n;
                 Gruta g = tipos[hechas % tipos.length];
                 if (Mapa.altura(x, z) < 60 || Mapa.lejos(Zona.ABISMO, x, z) < 95) continue;
                 boolean vale = true;
                 for (Caverna c : red.cavernas) {
                     double d = Math.hypot(c.x - x, c.z - z);
-                    if (c.honda() == (piso == 1) && d < c.radio + radio + 26 || c.tipo == g && d < 480) vale = false;
+                    if (c.honda() == (piso == 1) && d < c.radio + radio + 32 || c.tipo == g && d < 480) vale = false;
                     // El mar es hondo: debajo no cabe otra.
                     if (piso == 1 && c.tipo == Gruta.MAR && d < c.radio + radio + 20) vale = false;
                 }
                 if (!vale) continue;
-                red.cavernas.add(piso == 0 ? nueva(g, x, z, -3 + r.nextInt(8), radio, 25 + r.nextInt(9), r) : nueva(g, x, z, -49 + r.nextInt(4), radio, 20 + r.nextInt(7), r));
+                red.cavernas.add(piso == 0 ? nueva(g, x, z, -13 + r.nextInt(8), radio, 38 + r.nextInt(13), r) : nueva(g, x, z, -81 + r.nextInt(4), radio, 36 + r.nextInt(8), r));
                 hechas++;
             }
         }
@@ -171,16 +171,16 @@ final class Cuevas {
         // Las galerías anchas: lo justo para ir de caverna en caverna, por el piso que sea.
         int k = red.cavernas.size();
         int[] padre = arbol(c, k);
-        for (int i = 1; i < k; i++) if (c[i][padre[i]] < 330) unir(red, nodos, i, padre[i], hechas, 5.3, r);
+        for (int i = 1; i < k; i++) if (c[i][padre[i]] < 430) unir(red, nodos, i, padre[i], hechas, 6.8, r);
         // Lo que falte para que todo quede unido, y luego los vecinos de cada sala para que haya rodeos.
         padre = arbol(c, n);
-        for (int i = 1; i < n; i++) unir(red, nodos, i, padre[i], hechas, 3.9, r);
+        for (int i = 1; i < n; i++) unir(red, nodos, i, padre[i], hechas, 4.9, r);
         for (int i = 0; i < n; i++) {
             final int o = i;
             List<Integer> l = new ArrayList<>();
-            for (int j = 0; j < n; j++) if (j != i && c[i][j] < 260) l.add(j);
+            for (int j = 0; j < n; j++) if (j != i && c[i][j] < 310) l.add(j);
             l.sort((p, q) -> Double.compare(c[o][p], c[o][q]));
-            for (int j = 0; j < Math.min(l.size(), nodos.get(i).caverna != null ? 6 : 3); j++) unir(red, nodos, i, l.get(j), hechas, r.nextInt(4) == 0 ? 2.5 : 3.7, r);
+            for (int j = 0; j < Math.min(l.size(), nodos.get(i).caverna != null ? 6 : 3); j++) unir(red, nodos, i, l.get(j), hechas, r.nextInt(4) == 0 ? 2.9 : 4.6, r);
         }
     }
 
@@ -205,7 +205,7 @@ final class Cuevas {
 
     private static double coste(Red red, Nodo a, Nodo b) {
         double h = Math.hypot(a.x - b.x, a.z - b.z), v = Math.abs(a.y - b.y), libre = h - (a.caverna == null ? 0 : a.caverna.radio * 0.8) - (b.caverna == null ? 0 : b.caverna.radio * 0.8), extra = Math.max(0, v - libre * 0.42) * 20;
-        if (h > 420) return h + v + extra + 900;
+        if (h > 480) return h + v + extra + 900;
         // Un túnel no puede salir a media pared de otra caverna.
         for (Caverna c : red.cavernas) {
             if (c == a.caverna || c == b.caverna) continue;
@@ -255,7 +255,7 @@ final class Cuevas {
 
     /** El bioma subterráneo de un punto: el de la caverna más cercana de su piso. */
     static Gruta gruta(int x, int y, int z) {
-        int piso = y < -14 ? 1 : 0;
+        int piso = y < -29 ? 1 : 0;
         boolean cabe = x >= -LIMITE && x < LIMITE && z >= -LIMITE && z < LIMITE;
         int i = cabe ? (x + LIMITE) * 2 * LIMITE + z + LIMITE : 0;
         if (cabe && TIPOS[piso][i] != 0) return Gruta.values()[TIPOS[piso][i] - 1];
@@ -300,7 +300,8 @@ final class Cuevas {
     private static void tunel(Red red, double[] a, double[] b, double radio, boolean boca, Random r) {
         double largo = Math.hypot(b[0] - a[0], b[2] - a[2]), nx = -(b[2] - a[2]) / largo, nz = (b[0] - a[0]) / largo, sal = r.nextDouble() * 1000;
         // Si en línea recta sale demasiado empinado, da un rodeo hasta que se pueda subir andando.
-        double falta = Math.abs(b[1] - a[1]) / 0.38, rodeo = boca || falta <= largo ? 0 : Math.min(75, Math.sqrt((falta * falta - largo * largo) * 3 / 16)) * (r.nextBoolean() ? 1 : -1);
+        double falta = Math.abs(b[1] - a[1]) / 0.38, rodeo = boca || falta <= largo ? 0 : Math.min(95, Math.sqrt((falta * falta - largo * largo) * 3 / 16)) * (r.nextBoolean() ? 1 : -1);
+        if (rodeo != 0 && atraviesa(red, a, b, nx, nz, rodeo) > atraviesa(red, a, b, nx, nz, -rodeo)) rodeo = -rodeo;
         int pasos = Math.max(2, (int) (Math.hypot(Math.max(largo, rodeo == 0 ? 0 : falta), b[1] - a[1]) / (rodeo == 0 ? 1.4 : 1)));
         double curva = Math.min(boca ? 8 : 16, largo * 0.16);
         for (int i = 0; i <= pasos; i++) {
@@ -319,6 +320,16 @@ final class Cuevas {
             // Las luces naranjas solo están en los túneles que suben a la calle. En los demás, de tarde en tarde.
             if (i % (boca ? 13 : 27) == (boca ? 5 : 12)) red.luces.put(clave((int) Math.floor(x), (int) Math.floor(z)), boca);
         }
+    }
+
+    /** Cuánto de un rodeo cae dentro de alguna caverna: por ahí se saldría a media pared y no se podría seguir. */
+    private static int atraviesa(Red red, double[] a, double[] b, double nx, double nz, double rodeo) {
+        int n = 0;
+        for (int k = 3; k <= 17; k++) {
+            double t = k / 20.0, lado = rodeo * 4 * t * (1 - t), x = a[0] + (b[0] - a[0]) * t + nx * lado, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t + nz * lado;
+            for (Caverna c : red.cavernas) if (y > c.y - 6 && y < c.y + c.alto + 3 && Math.hypot(x - c.x, z - c.z) < c.radio * 1.4 && c.d(x, z) < 1.05) n++;
+        }
+        return n;
     }
 
     private static void bola(Red red, double x, double y, double z, double r, double ry, boolean boca) {
@@ -368,7 +379,7 @@ final class Cuevas {
     private static boolean abrir(Red red, List<Nodo> nodos, Zona q, int x, int z, Random r) {
         int h = Mapa.altura(x, z);
         boolean sima = q == Zona.ABISMO && red.entradas.isEmpty();
-        double cerca = 240;
+        double cerca = 270;
         double[] hasta = null;
         for (Nodo o : nodos) {
             double[] fin = borde(o, new Nodo(x, h, z, null));

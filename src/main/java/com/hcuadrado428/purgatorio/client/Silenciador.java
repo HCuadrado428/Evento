@@ -81,10 +81,13 @@ public final class Silenciador {
             for (Class<? extends Event> evento : eventos) {
                 ListenerList lista = EventListenerHelper.getListenerList(evento);
                 Object propia = Array.get(campo(ListenerList.class, "lists").get(lista), id);
-                List<?> prioridades = (List<?>) campo(propia.getClass(), "priorities").get(propia);
-                for (int p = 0; p < prioridades.size(); p++) {
+                // Era una lista de listas, y desde Forge 47.4.16 es una matriz con huecos sin rellenar.
+                Object prioridades = campo(propia.getClass(), "priorities").get(propia);
+                List<?> porPrioridad = prioridades instanceof List<?> l ? l : Arrays.asList((Object[]) prioridades);
+                for (int p = 0; p < porPrioridad.size(); p++) {
+                    if (porPrioridad.get(p) == null) continue;
                     EventPriority prioridad = EventPriority.values()[p];
-                    for (Object l : new ArrayList<>((List<?>) prioridades.get(p))) {
+                    for (Object l : new ArrayList<>((List<?>) porPrioridad.get(p))) {
                         if (!suyos.containsKey(l)) continue;
                         lista.unregister(id, (IEventListener) l);
                         deshacer.add(() -> lista.register(id, prioridad, (IEventListener) l));

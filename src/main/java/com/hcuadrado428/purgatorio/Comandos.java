@@ -44,9 +44,9 @@ public final class Comandos {
         oleada.then(oleada("mezcla", null));
         for (Mobs.Tipo t : Mobs.Tipo.values()) oleada.then(oleada(t.id, t));
 
-        // Lo que vive en las cuevas: poco, y sin nada más son animales mansos.
-        var cuevas = literal("cuevas").executes(c -> fauna(c, Fauna.Modo.PACIFICOS));
-        for (Fauna.Modo m : Fauna.Modo.values()) if (m != Fauna.Modo.NADA) cuevas.then(literal(m.id()).executes(c -> fauna(c, m)));
+        // Los que aparecen solos, en la superficie y en las cuevas.
+        var naturales = literal("naturales").executes(c -> fauna(c, Fauna.Modo.TODOS));
+        for (Fauna.Modo m : Fauna.Modo.values()) naturales.then(literal(m.id()).executes(c -> fauna(c, m)));
 
         var caliente = literal("caliente").then(caliente("azar", null)).then(literal("terminar").executes(c ->
                 responder(c, Minieventos.enfriar(c.getSource().getServer(), true), "caliente.terminar")));
@@ -91,7 +91,7 @@ public final class Comandos {
                             Mobs.mantener(n);
                             return decir(c, "purgatorio.comando.mobs.mantener", n);
                         })))
-                        .then(cuevas)
+                        .then(naturales)
                         .then(literal("limpiar").executes(c -> decir(c, "purgatorio.comando.mobs.limpiar", Mobs.limpiar(c.getSource().getServer())))))
                 .then(literal("cuevas")
                         .then(literal("cerrar").executes(c -> cerrarCuevas(c, 5)).then(argument("minutos", IntegerArgumentType.integer(0, 60)).executes(c -> cerrarCuevas(c, IntegerArgumentType.getInteger(c, "minutos")))))
@@ -183,9 +183,9 @@ public final class Comandos {
 
     private static int fauna(CommandContext<CommandSourceStack> c, Fauna.Modo m) {
         MinecraftServer server = c.getSource().getServer();
-        if (m != Fauna.Modo.PACIFICOS && Mobs.pacifico(server)) return responder(c, false, "mobs.pacifico");
+        if (m == Fauna.Modo.HOSTILES && Mobs.pacifico(server)) return responder(c, false, "mobs.pacifico");
         Fauna.poner(server, m);
-        return decir(c, "purgatorio.comando.mobs.cuevas." + m.id());
+        return decir(c, "purgatorio.comando.mobs.naturales." + m.id());
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> caliente(String nombre, String lugar) {
