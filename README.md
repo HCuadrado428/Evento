@@ -32,7 +32,10 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio mobs oleada <tipo> <n>` | Lanza `zombi`, `esqueleto`, `arana`, `creeper`, `elite` o `mezcla` |
 | `/purgatorio mobs mantener <n>` / `limpiar` | Mantiene ese número cerca de los jugadores (0 = ninguno) o los quita |
 | `/purgatorio cofres botin restaurar` | Vuelve al botín de serie (hazlo si instalas TaCZ después) |
-| `/purgatorio suministro` | Cofre anunciado, con más cosas y un arma segura |
+| `/purgatorio suministro` | Cae un cofre con arma llena y munición, señalado con un rayo de luz. Tarda un minuto en poder abrirse (`precintoSuministro`) y se retira al rato |
+| `/purgatorio cuevas cerrar [minutos]` / `abrir` | Avisa y, al acabar la cuenta (5 minutos si no se dice otra cosa), quien siga bajo tierra recibe daño |
+| `/purgatorio caliente <lugar> [minutos]` / `azar` / `terminar` | Punto caliente: los cofres de ese lugar traen mucho mejor botín durante 10 minutos, con rayo de luz y barra |
+| `/purgatorio mobs cuevas [pacificos\|hostiles\|mezcla]` | Uno o dos animales por caverna, o un hostil que guarda algo de munición. Salen una sola vez, al acercarse alguien. `mobs limpiar` los quita |
 | `/purgatorio revelar <segundos>` | Hace brillar a los que juegan |
 | `/purgatorio puerta abrir` / `cerrar` | Puerta final en la plaza central. Con `abrir aqui`, delante de ti |
 

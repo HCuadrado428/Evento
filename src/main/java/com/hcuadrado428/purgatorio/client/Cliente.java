@@ -11,6 +11,10 @@ public final class Cliente {
         HudVidas.actualizar(m);
     }
 
+    public static void recibir(Red.Haces m) {
+        Haces.actualizar(m);
+    }
+
     public static void recibir(Red.Minimapa m) {
         SinMinimapa.poner(m.apagar());
     }

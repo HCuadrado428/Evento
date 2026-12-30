@@ -152,7 +152,9 @@ public final class Mobs {
         mantener = 0;
         List<Entity> l = vivos(server);
         l.forEach(Entity::discard);
-        return l.size();
+        int fauna = Fauna.vivos(server).size();
+        Fauna.poner(server, Fauna.Modo.NADA);
+        return l.size() + fauna;
     }
 
     static void mantener(int cantidad) {

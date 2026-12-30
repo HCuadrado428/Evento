@@ -44,6 +44,14 @@ public final class Comandos {
         oleada.then(oleada("mezcla", null));
         for (Mobs.Tipo t : Mobs.Tipo.values()) oleada.then(oleada(t.id, t));
 
+        // Lo que vive en las cuevas: poco, y sin nada más son animales mansos.
+        var cuevas = literal("cuevas").executes(c -> fauna(c, Fauna.Modo.PACIFICOS));
+        for (Fauna.Modo m : Fauna.Modo.values()) if (m != Fauna.Modo.NADA) cuevas.then(literal(m.id()).executes(c -> fauna(c, m)));
+
+        var caliente = literal("caliente").then(caliente("azar", null)).then(literal("terminar").executes(c ->
+                responder(c, Minieventos.enfriar(c.getSource().getServer(), true), "caliente.terminar")));
+        for (String l : Mapa.lugares()) caliente.then(caliente(l, l));
+
         botin.then(literal("restaurar").executes(c -> {
             Cofres.restaurarBotin(c.getSource().getServer());
             return decir(c, "purgatorio.comando.botin.restaurar");
@@ -83,7 +91,12 @@ public final class Comandos {
                             Mobs.mantener(n);
                             return decir(c, "purgatorio.comando.mobs.mantener", n);
                         })))
+                        .then(cuevas)
                         .then(literal("limpiar").executes(c -> decir(c, "purgatorio.comando.mobs.limpiar", Mobs.limpiar(c.getSource().getServer())))))
+                .then(literal("cuevas")
+                        .then(literal("cerrar").executes(c -> cerrarCuevas(c, 5)).then(argument("minutos", IntegerArgumentType.integer(0, 60)).executes(c -> cerrarCuevas(c, IntegerArgumentType.getInteger(c, "minutos")))))
+                        .then(literal("abrir").executes(c -> responder(c, Minieventos.abrirCuevas(c.getSource().getServer()), "cuevas.abrir"))))
+                .then(caliente)
                 .then(literal("suministro").executes(c -> {
                     BlockPos pos = Cofres.suministro(c.getSource().getServer());
                     return decir(c, "purgatorio.puerta.donde", pos.getX(), pos.getY(), pos.getZ());
@@ -161,6 +174,28 @@ public final class Comandos {
         if (bien) c.getSource().sendSuccess(() -> texto, true);
         else c.getSource().sendFailure(texto);
         return bien ? 1 : 0;
+    }
+
+    private static int cerrarCuevas(CommandContext<CommandSourceStack> c, int minutos) {
+        Minieventos.cerrarCuevas(c.getSource().getServer(), minutos);
+        return minutos == 0 ? decir(c, "purgatorio.comando.cuevas.ya") : decir(c, "purgatorio.comando.cuevas.cerrar", minutos);
+    }
+
+    private static int fauna(CommandContext<CommandSourceStack> c, Fauna.Modo m) {
+        MinecraftServer server = c.getSource().getServer();
+        if (m != Fauna.Modo.PACIFICOS && Mobs.pacifico(server)) return responder(c, false, "mobs.pacifico");
+        Fauna.poner(server, m);
+        return decir(c, "purgatorio.comando.mobs.cuevas." + m.id());
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> caliente(String nombre, String lugar) {
+        return literal(nombre).executes(c -> calentar(c, lugar, 10)).then(argument("minutos", IntegerArgumentType.integer(1, 120))
+                .executes(c -> calentar(c, lugar, IntegerArgumentType.getInteger(c, "minutos"))));
+    }
+
+    private static int calentar(CommandContext<CommandSourceStack> c, String lugar, int minutos) {
+        String elegido = Minieventos.calentar(c.getSource().getServer(), lugar, minutos);
+        return elegido == null ? responder(c, false, "caliente") : decir(c, "purgatorio.comando.caliente", Minieventos.nombre(elegido), minutos);
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> oleada(String nombre, Mobs.Tipo tipo) {

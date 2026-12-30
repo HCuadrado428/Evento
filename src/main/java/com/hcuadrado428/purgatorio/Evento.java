@@ -74,6 +74,8 @@ public final class Evento {
             f.salvado = false;
         });
         // Todos empiezan con cofres recién llenos, aunque alguien los haya abierto antes de visita.
+        Minieventos.olvidar(server);
+        Fauna.renovar(server);
         if (Config.COFRES_AZAR.get()) Cofres.barajar(server);
         Cofres.reponerTodos(server);
         datos.setDirty();
@@ -99,6 +101,7 @@ public final class Evento {
         muertesPendientes.clear();
         expulsiones.clear();
         Arena.olvidar();
+        Minieventos.olvidar(server);
         server.getPlayerList().getPlayers().forEach(Evento::sincronizar);
         server.getPlayerList().broadcastSystemMessage(Component.translatable(
                 estabaEnMarcha ? "purgatorio.fin" : "purgatorio.cancelado").withStyle(ChatFormatting.GRAY), false);
@@ -308,6 +311,8 @@ public final class Evento {
         Arena.alTick(server);
         Cofres.alTick(server);
         Mobs.alTick(server);
+        Fauna.alTick(server);
+        Minieventos.alTick(server);
         if (server.getTickCount() % 20 == 7 && Config.NOMBRES_LUGARES.get()) decirLugares(server);
 
         if (!expulsiones.isEmpty()) {
@@ -327,6 +332,8 @@ public final class Evento {
         for (ServerPlayer p : Arena.nivel(server).players()) {
             if (!Arena.participa(p) && !Arena.visita(p)) continue;
             String clave = Mapa.lugar(p.getBlockX(), p.getBlockY(), p.getBlockZ());
+            // Con las cuevas cerrándose, ahí abajo solo importa el aviso.
+            if (DatosEvento.de(server).cuevas >= 0 && Mapa.bajoTecho(p.getBlockX(), p.getBlockY(), p.getBlockZ())) continue;
             if (clave != null && !clave.equals(lugares.put(p.getUUID(), clave))) p.displayClientMessage(Component.translatable(clave).withStyle(ChatFormatting.GOLD), true);
         }
     }

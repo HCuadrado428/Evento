@@ -11,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,6 +44,15 @@ public class DatosEvento extends SavedData {
     public final Map<BlockPos, Cofres.Cofre> cofres = new LinkedHashMap<>();
     /** Sitios de cofres de partidas anteriores que aún no se han podido retirar. */
     public final Set<BlockPos> sobrantes = new LinkedHashSet<>();
+    /** Ticks que faltan para que se cierren las cuevas; 0 si ya lo están y -1 si siguen abiertas. */
+    public int cuevas = -1;
+    /** Lugar que es punto caliente, o null, y cuánto le queda. */
+    public String caliente;
+    public int calienteTicks, calienteTotal;
+    public Fauna.Modo fauna = Fauna.Modo.NADA;
+    public int faunaTanda;
+    /** Cavernas que ya tienen a los suyos. */
+    public final BitSet faunaMansos = new BitSet(), faunaHostiles = new BitSet();
     /** Lo que puede salir en los cofres, o null si todavía es el de serie. */
     public List<ItemStack> botin;
     /** Diseño del mapa al que corresponden los cofres, la zona y la puerta. */
@@ -81,7 +91,11 @@ public class DatosEvento extends SavedData {
         }
         for (Tag t : tag.getList("cofres", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;
-            d.cofres.put(BlockPos.of(c.getLong("pos")), new Cofres.Cofre(c.getLong("proxima"), c.contains("mapa") ? c.getBoolean("mapa") : Mapa.cofres().contains(BlockPos.of(c.getLong("pos")))));
+            Cofres.Cofre cofre = new Cofres.Cofre(c.getLong("proxima"), c.contains("mapa") ? c.getBoolean("mapa") : Mapa.cofres().contains(BlockPos.of(c.getLong("pos"))));
+            cofre.clase = Cofres.Clase.values()[Math.min(c.getByte("clase"), Cofres.Clase.values().length - 1)];
+            cofre.abre = c.getLong("abre");
+            cofre.haz = c.getBoolean("haz");
+            d.cofres.put(BlockPos.of(c.getLong("pos")), cofre);
         }
         if (tag.contains("botin", Tag.TAG_LIST)) {
             d.botin = new ArrayList<>();
@@ -89,6 +103,14 @@ public class DatosEvento extends SavedData {
             d.botin.removeIf(ItemStack::isEmpty);
         }
         d.mapa = tag.getInt("mapa");
+        d.cuevas = tag.contains("cuevas") ? tag.getInt("cuevas") : -1;
+        if (tag.contains("caliente") && Mapa.lugares().contains(tag.getString("caliente"))) d.caliente = tag.getString("caliente");
+        d.calienteTicks = tag.getInt("calienteTicks");
+        d.calienteTotal = tag.getInt("calienteTotal");
+        d.fauna = Fauna.Modo.values()[Math.min(tag.getByte("fauna"), Fauna.Modo.values().length - 1)];
+        d.faunaTanda = tag.getInt("faunaTanda");
+        d.faunaMansos.or(BitSet.valueOf(tag.getLongArray("faunaMansos")));
+        d.faunaHostiles.or(BitSet.valueOf(tag.getLongArray("faunaHostiles")));
         for (long p : tag.getLongArray("sobrantes")) d.sobrantes.add(BlockPos.of(p));
         if (tag.contains("zonaTam")) {
             d.zonaX = tag.getDouble("zonaX");
@@ -126,6 +148,11 @@ public class DatosEvento extends SavedData {
             c.putLong("pos", pos.asLong());
             c.putLong("proxima", cofre.proxima);
             c.putBoolean("mapa", cofre.mapa);
+            if (cofre.clase != Cofres.Clase.NORMAL) {
+                c.putByte("clase", (byte) cofre.clase.ordinal());
+                c.putLong("abre", cofre.abre);
+                c.putBoolean("haz", cofre.haz);
+            }
             cofresNbt.add(c);
         });
         tag.put("cofres", cofresNbt);
@@ -135,6 +162,14 @@ public class DatosEvento extends SavedData {
             tag.put("botin", l);
         }
         tag.putInt("mapa", mapa);
+        tag.putInt("cuevas", cuevas);
+        if (caliente != null) tag.putString("caliente", caliente);
+        tag.putInt("calienteTicks", calienteTicks);
+        tag.putInt("calienteTotal", calienteTotal);
+        tag.putByte("fauna", (byte) fauna.ordinal());
+        tag.putInt("faunaTanda", faunaTanda);
+        tag.putLongArray("faunaMansos", faunaMansos.toLongArray());
+        tag.putLongArray("faunaHostiles", faunaHostiles.toLongArray());
         tag.putLongArray("sobrantes", sobrantes.stream().mapToLong(BlockPos::asLong).toArray());
         tag.putDouble("zonaX", zonaX);
         tag.putDouble("zonaZ", zonaZ);

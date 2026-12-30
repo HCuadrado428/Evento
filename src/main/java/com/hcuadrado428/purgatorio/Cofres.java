@@ -51,7 +51,15 @@ public final class Cofres {
 
     private Cofres() {}
 
+    /** Los del suministro y los de un punto caliente son de quita y pon. */
+    enum Clase { NORMAL, SUMINISTRO, CALIENTE }
+
     static class Cofre {
+        Clase clase = Clase.NORMAL;
+        /** Momento en que se puede abrir un suministro, y si su rayo sigue encendido. */
+        long abre;
+        boolean haz;
+
         /** Momento (tiempo de juego) de la siguiente reposición; 0 si aún no se ha llenado nunca. */
         long proxima;
 
@@ -258,19 +266,28 @@ public final class Cofres {
 
     static int reponerTodos(MinecraftServer server) {
         DatosEvento datos = DatosEvento.de(server);
-        datos.cofres.values().forEach(c -> c.proxima = 0);
+        datos.cofres.values().stream().filter(c -> c.clase != Clase.SUMINISTRO).forEach(c -> c.proxima = 0);
         datos.setDirty();
         return datos.cofres.size();
     }
 
+    /** Cae a la vista de todos y tarda un rato en poder abrirse: da tiempo a llegar y a pelearlo. */
     static BlockPos suministro(MinecraftServer server) {
         ServerLevel nivel = Arena.nivel(server);
         BlockPos pos = Arena.sitioAleatorio(nivel, 40);
         colocar(nivel, pos);
+        DatosEvento datos = DatosEvento.de(server);
+        long ahora = server.overworld().getGameTime();
+        int espera = Config.PRECINTO.get();
         // Mismo botín que los demás, pero más cantidad: con la munición escasa, es lo que merece una pelea.
         if (nivel.getBlockEntity(pos) instanceof ChestBlockEntity c) {
-            llenarSuministro(c, botin(DatosEvento.de(server)), nivel.getRandom());
-            DatosEvento.de(server).cofres.get(pos).proxima = server.overworld().getGameTime() + Config.REPOSICION.get() * 20L;
+            llenarSuministro(c, botin(datos), nivel.getRandom());
+            Cofre cofre = datos.cofres.get(pos);
+            cofre.clase = Clase.SUMINISTRO;
+            cofre.haz = true;
+            cofre.abre = ahora + espera * 20L;
+            // Si nadie va a por él, se retira solo.
+            cofre.proxima = cofre.abre + SUMINISTRO_DURA;
         }
         LightningBolt rayo = EntityType.LIGHTNING_BOLT.create(nivel);
         if (rayo != null) {
@@ -278,10 +295,74 @@ public final class Cofres {
             rayo.setVisualOnly(true);
             nivel.addFreshEntity(rayo);
         }
+        Component donde = Component.translatable("purgatorio.puerta.donde", pos.getX(), pos.getY(), pos.getZ());
         Evento.titulo(server, Component.translatable("purgatorio.suministro").withStyle(ChatFormatting.GOLD),
-                Component.translatable("purgatorio.puerta.donde", pos.getX(), pos.getY(), pos.getZ()).withStyle(ChatFormatting.GRAY));
+                (espera == 0 ? donde.copy() : Component.translatable("purgatorio.suministro.sub", donde, Minieventos.reloj(espera))).withStyle(ChatFormatting.GRAY));
         Evento.sonido(server, SoundEvents.BELL_BLOCK, 1F, 0.6F);
         return pos;
+    }
+
+    private static final long SUMINISTRO_DURA = 12000;
+
+    /** Los que aún no se pueden abrir y cuándo se podrán. */
+    static Map<BlockPos, Long> precintados(MinecraftServer server, long ahora) {
+        Map<BlockPos, Long> m = new HashMap<>();
+        DatosEvento.de(server).cofres.forEach((pos, c) -> {
+            if (c.clase == Clase.SUMINISTRO && c.abre > ahora) m.put(pos, c.abre);
+        });
+        return m;
+    }
+
+    static void quitarSuministros(MinecraftServer server) {
+        quitar(server, Clase.SUMINISTRO);
+    }
+
+    private static void quitar(MinecraftServer server, Clase clase) {
+        DatosEvento datos = DatosEvento.de(server);
+        for (BlockPos pos : datos.cofres.entrySet().stream().filter(x -> x.getValue().clase == clase).map(Map.Entry::getKey).toList()) {
+            datos.cofres.remove(pos);
+            datos.sobrantes.add(pos);
+            datos.setDirty();
+        }
+        retirarSobrantes(Arena.nivel(server), datos);
+    }
+
+    // ---------------------------------------------------------------- punto caliente
+
+    private static final int RADIO_CALIENTE = 34;
+
+    /** Rellena ya los cofres que haya en ese lugar y añade los que falten hasta tener unos cuantos. */
+    static void calentar(MinecraftServer server, String lugar, int cuantos) {
+        ServerLevel nivel = Arena.nivel(server);
+        DatosEvento datos = DatosEvento.de(server);
+        BlockPos centro = Mapa.centro(lugar);
+        int hay = 0, dentro = Mapa.hueco(lugar);
+        for (Map.Entry<BlockPos, Cofre> x : datos.cofres.entrySet()) if (x.getValue().clase == Clase.NORMAL && enCaliente(datos, x.getKey())) {
+            x.getValue().proxima = 0;
+            hay++;
+        }
+        for (int k = 0; k < 400 && hay < cuantos; k++) {
+            double a = nivel.getRandom().nextDouble() * Math.PI * 2, d = dentro + nivel.getRandom().nextDouble() * (RADIO_CALIENTE - 7);
+            BlockPos pos = Arena.superficie(nivel, centro.getX() + Math.cos(a) * d, centro.getZ() + Math.sin(a) * d);
+            // Al principio solo a pie de suelo; si no hay manera, vale una cubierta o un tejado.
+            if (pos == null || !nivel.getWorldBorder().isWithinBounds(pos) || k < 250 && Math.abs(pos.getY() - Mapa.pie(pos.getX(), pos.getZ())) > 1) continue;
+            boolean lejos = true;
+            for (BlockPos otro : datos.cofres.keySet()) if (otro.closerThan(pos, 9)) lejos = false;
+            if (!lejos) continue;
+            colocar(nivel, pos);
+            datos.cofres.get(pos).clase = Clase.CALIENTE;
+            hay++;
+        }
+    }
+
+    static void quitarCalientes(MinecraftServer server) {
+        quitar(server, Clase.CALIENTE);
+    }
+
+    private static boolean enCaliente(DatosEvento datos, BlockPos pos) {
+        if (datos.caliente == null || Mapa.bajoTecho(pos.getX(), pos.getY(), pos.getZ())) return false;
+        BlockPos c = Mapa.centro(datos.caliente);
+        return Math.hypot(c.getX() - pos.getX(), c.getZ() - pos.getZ()) < Mapa.hueco(datos.caliente) + RADIO_CALIENTE;
     }
 
     // ---------------------------------------------------------------- reposición
@@ -305,6 +386,14 @@ public final class Cofres {
             if (ahora < cofre.proxima || !nivel.isLoaded(pos) || !nivel.getWorldBorder().isWithinBounds(pos)) continue;
             int d = Config.DISTANCIA_REPOSICION.get();
             // La primera vez se llena aunque haya alguien al lado.
+            if (cofre.clase == Clase.SUMINISTRO) {
+                // Ya lo han abierto hace un rato, o nadie lo ha querido.
+                if (nivel.players().stream().anyMatch(p -> Arena.participa(p) && p.blockPosition().closerThan(pos, 6))) continue;
+                it.remove();
+                datos.sobrantes.add(pos);
+                datos.setDirty();
+                continue;
+            }
             if (cofre.proxima > 0 && d > 0 && nivel.players().stream().anyMatch(p -> Arena.participa(p) && p.blockPosition().closerThan(pos, d))) continue;
             if (cofre.proxima == 0 && cofre.mapa && !(nivel.getBlockEntity(pos) instanceof ChestBlockEntity) && !Arena.seCabe(nivel, pos)) {
                 BlockPos otro = hueco(nivel, datos, pos);
@@ -315,7 +404,8 @@ public final class Cofres {
             }
             if (cofre.proxima == 0 && nivel.getBlockState(pos).canBeReplaced()) ponerBloque(nivel, pos);
             if (nivel.getBlockEntity(pos) instanceof ChestBlockEntity c) {
-                llenar(c, botin(datos), nivel.getRandom());
+                if (enCaliente(datos, pos)) llenarCaliente(c, botin(datos), nivel.getRandom());
+                else llenar(c, botin(datos), nivel.getRandom());
                 cofre.proxima = ahora + Config.REPOSICION.get() * 20L;
             } else {
                 it.remove();
@@ -341,11 +431,33 @@ public final class Cofres {
             meter(c, arma, r);
         }
         if (r.nextDouble() < Config.MUNICION_COFRE.get()) {
-            ItemStack balas = sacar(opciones.stream().filter(Armas::esMunicion).toList(), r);
-            if (!balas.isEmpty()) balas.setCount(Math.max(1, (int) Math.round(balas.getCount() * Config.MUNICION_CANTIDAD.get())));
-            meter(c, algunos(balas, r), r);
+            meter(c, balas(opciones, r), r);
         }
         enseres(c, opciones, r.nextIntBetweenInclusive(3, 5), r);
+    }
+
+    /** Un montón pequeño, de los que hay que contar. */
+    private static ItemStack balas(List<ItemStack> opciones, RandomSource r) {
+        ItemStack s = sacar(opciones.stream().filter(Armas::esMunicion).toList(), r);
+        if (!s.isEmpty()) s.setCount(Math.max(1, (int) Math.round(s.getCount() * Config.MUNICION_CANTIDAD.get())));
+        return algunos(s, r);
+    }
+
+    static ItemStack balasSueltas(MinecraftServer server, RandomSource r) {
+        return balas(botin(DatosEvento.de(server)), r);
+    }
+
+    /** Punto caliente: la mitad con arma llena, siempre un buen montón de munición y nada de lo corriente. */
+    private static void llenarCaliente(ChestBlockEntity c, List<ItemStack> opciones, RandomSource r) {
+        c.clearContent();
+        if (r.nextInt(2) == 0) {
+            ItemStack arma = sacar(opciones.stream().filter(Armas::esArma).toList(), r);
+            meter(c, arma, r);
+            meter(c, Armas.repuesto(arma), r);
+        }
+        meter(c, algunos(sacar(opciones.stream().filter(Armas::esMunicion).toList(), r), r), r);
+        List<ItemStack> bueno = opciones.stream().filter(s -> !Armas.esArma(s) && !Armas.esMunicion(s) && peso(s) < 6).toList();
+        enseres(c, bueno.isEmpty() ? opciones : bueno, 4, r);
     }
 
     /** El del suministro: arma segura, cargada del todo, con repuesto y otro montón entero de munición. */
@@ -413,6 +525,22 @@ public final class Cofres {
     /** Agachado y con las manos vacías es como Carry On se lleva los bloques. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void alUsar(PlayerInteractEvent.RightClickBlock e) {
+        Cofre c = e.getLevel() instanceof ServerLevel n ? en(n, e.getPos()) : null;
+        if (c != null && c.clase == Clase.SUMINISTRO && !e.getEntity().isShiftKeyDown() && e.getLevel() instanceof ServerLevel nivel) {
+            long ahora = nivel.getServer().overworld().getGameTime();
+            if (c.abre > ahora) {
+                e.setUseBlock(Event.Result.DENY);
+                e.setCanceled(true);
+                e.getEntity().displayClientMessage(Component.translatable("purgatorio.suministro.cerrado", Minieventos.reloj((int) ((c.abre - ahora + 19) / 20))).withStyle(ChatFormatting.RED), true);
+                return;
+            }
+            if (c.haz) {
+                // Abierto: se apaga el rayo y el cofre se queda un rato por si alguien llega tarde.
+                c.haz = false;
+                c.proxima = ahora + Config.REPOSICION.get() * 20L;
+                DatosEvento.de(nivel.getServer()).setDirty();
+            }
+        }
         if (e.getLevel() instanceof ServerLevel nivel && en(nivel, e.getPos()) != null && e.getEntity().isShiftKeyDown()
                 && e.getEntity().getMainHandItem().isEmpty() && e.getEntity().getOffhandItem().isEmpty()) {
             e.setUseBlock(Event.Result.DENY);

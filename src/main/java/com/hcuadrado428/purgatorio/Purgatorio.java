@@ -20,6 +20,8 @@ public class Purgatorio {
         MinecraftForge.EVENT_BUS.register(Arena.class);
         MinecraftForge.EVENT_BUS.register(Cofres.class);
         MinecraftForge.EVENT_BUS.register(Mobs.class);
+        MinecraftForge.EVENT_BUS.register(Fauna.class);
+        MinecraftForge.EVENT_BUS.register(Minieventos.class);
         MinecraftForge.EVENT_BUS.register(Armas.class);
         FMLJavaModLoadingContext.get().getModEventBus().addListener((FMLCommonSetupEvent e) -> e.enqueueWork(Armas::enganchar));
         FMLJavaModLoadingContext.get().getModEventBus().addListener((ModConfigEvent.Reloading e) -> Armas.olvidarFactores());

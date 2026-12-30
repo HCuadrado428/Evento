@@ -493,6 +493,73 @@ public final class Mapa {
         return y > 44 || y > altura(x, z) - 10 ? -1 : Cuevas.gruta(x, y, z).ordinal();
     }
 
+    // Cavernas, por número, para quien las puebla.
+
+    public static int cuantasCavernas() {
+        return Cuevas.cavernas().size();
+    }
+
+    public static String tipoCaverna(int i) {
+        return Cuevas.cavernas().get(i).tipo().id();
+    }
+
+    public static boolean cercaDeCaverna(int i, double x, double y, double z, double margen) {
+        Cuevas.Caverna c = Cuevas.cavernas().get(i);
+        return Math.hypot(c.x() - x, c.z() - z) < c.radio() + margen && y > c.y() - 24 && y < c.y() + c.alto() + 24;
+    }
+
+    /** Un punto cualquiera del suelo, o del agua si se pide, o null si no ha caído en buen sitio. */
+    public static BlockPos sitioEnCaverna(int i, Random r, boolean agua) {
+        Cuevas.Caverna c = Cuevas.cavernas().get(i);
+        double a = r.nextDouble() * Math.PI * 2, n = Math.sqrt(r.nextDouble()) * c.radio();
+        int x = (int) (c.x() + Math.cos(a) * n), z = (int) (c.z() + Math.sin(a) * n);
+        double d = c.d(x, z);
+        int s = c.suelo(x, z, d);
+        if (d > 0.84 || Cuevas.cercaDePozo(x, z, 7)) return null;
+        if (agua) return c.liquido() == Blocks.WATER && s < c.y() - 3 ? new BlockPos(x, c.y() - 2, z) : null;
+        return c.liquido() != null && s < c.y() - 1 ? null : new BlockPos(x, s + 1, z);
+    }
+
+    /** Bajo tierra de verdad: con techo de roca encima. Dentro del cono del volcán no cuenta. */
+    public static boolean bajoTecho(int x, int y, int z) {
+        return y < altura(x, z) - 6 && (y < 58 || lejos(Zona.CENIZA, x, z) > 66);
+    }
+
+    /** La boca de cueva más cercana en línea recta. */
+    public static BlockPos salidaCercana(int x, int z) {
+        BlockPos mejor = BlockPos.ZERO;
+        double d = 1e9;
+        for (BlockPos p : Cuevas.entradas()) if (Math.hypot(p.getX() - x, p.getZ() - z) < d) {
+            d = Math.hypot(p.getX() - x, p.getZ() - z);
+            mejor = p;
+        }
+        return mejor;
+    }
+
+    // Todos los lugares con nombre de la superficie: el centro de cada bioma y los hitos.
+
+    public static List<String> lugares() {
+        List<String> l = new ArrayList<>();
+        for (Zona q : Zona.values()) l.add(q.id());
+        l.addAll(hitos());
+        return l;
+    }
+
+    public static BlockPos centro(String lugar) {
+        for (Zona q : Zona.values()) if (q.id().equals(lugar)) return new BlockPos(q.x, altura(q.x, q.z), q.z);
+        return hito(lugar);
+    }
+
+    /** A qué distancia del centro empieza el suelo libre de un lugar: el volcán tiene lava en medio. */
+    public static int hueco(String lugar) {
+        return lugar.equals("volcan") ? 66 : lugar.equals("plaza") ? 14 : 7;
+    }
+
+    /** Altura a la que se está de pie en el terreno, sin contar construcciones. */
+    public static int pie(int x, int z) {
+        return altura(x, z) + 1;
+    }
+
     /** Lugares con nombre de la superficie, para los comandos: los hitos. */
     public static List<String> hitos() {
         return java.util.Arrays.stream(Hito.values()).map(Hito::id).toList();

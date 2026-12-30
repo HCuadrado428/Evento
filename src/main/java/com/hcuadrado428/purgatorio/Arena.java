@@ -418,6 +418,11 @@ public final class Arena {
             datos.mapa = Mapa.VERSION;
             datos.cofres.clear();
             datos.sobrantes.clear();
+            datos.caliente = null;
+            datos.cuevas = -1;
+            datos.faunaMansos.clear();
+            datos.faunaHostiles.clear();
+            datos.faunaTanda++;
             datos.puerta = null;
             datos.zonaX = datos.zonaZ = 0;
             datos.zonaTam = datos.zonaObjetivo = Mapa.LADO;
