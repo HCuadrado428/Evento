@@ -32,7 +32,8 @@ public final class Config {
     public static final ForgeConfigSpec.DoubleValue ARMA_COFRE, MUNICION_COFRE, MUNICION_CANTIDAD;
     public static final ForgeConfigSpec.IntValue PRECINTO;
     public static final ForgeConfigSpec.IntValue ANIMALES_ALREDEDOR, HOSTILES_ALREDEDOR, VUELVEN_CUEVAS;
-    public static final ForgeConfigSpec.DoubleValue FUERZA_DINOS;
+    public static final ForgeConfigSpec.DoubleValue FUERZA_DINOS, FUERZA_JEFE;
+    public static final ForgeConfigSpec.IntValue VIDA_JEFE, VIDA_JEFE_JUGADOR;
     public static final ForgeConfigSpec.EnumValue<Acceso.Modo> CONTROL_MODS;
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> MODS_PERMITIDOS;
 
@@ -75,6 +76,9 @@ public final class Config {
         BACKROOMS_GORDOS = b.comment("Premios gordos (arma llena con munición) que pueden salir por partida en los cofres de las backrooms").defineInRange("premiosBackrooms", 8, 0, 1000);
         VUELVEN_CUEVAS = b.comment("Segundos entre los mobs que van volviendo a una caverna a la que le faltan (0 = salen una sola vez)").defineInRange("segundosMobsCuevas", 60, 0, 36000);
         FUERZA_DINOS = b.comment("Parte de la vida y del daño originales que conservan los dinosaurios de Archie's Dinosaurs").defineInRange("fuerzaDinosaurios", 0.5, 0.1, 2);
+        VIDA_JEFE = b.comment("Vida del jefe de la plaza. Se le puede poner otra al llamarlo").defineInRange("vidaJefe", 300, 20, 1024);
+        VIDA_JEFE_JUGADOR = b.comment("Vida que se le suma por cada jugador que esté en la arena al llamarlo").defineInRange("vidaJefePorJugador", 50, 0, 500);
+        FUERZA_JEFE = b.comment("Parte del daño original que conserva el jefe de la plaza").defineInRange("fuerzaJefe", 0.75, 0.1, 3);
         CONTROL_MODS = b.comment("Qué hacer con quien entra con mods que no están ni en el servidor ni en modsPermitidos: EXPULSAR, AVISAR a los admins o NADA. A los admins no se les expulsa")
                 .defineEnum("controlMods", Acceso.Modo.EXPULSAR);
         MODS_PERMITIDOS = b.comment("Mods que puede traer un jugador aunque el servidor no los tenga. Se cambia más cómodo con /purgatorio mods")

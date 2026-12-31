@@ -152,7 +152,7 @@ public final class Mobs {
         mantener(server, 0);
         List<Entity> l = vivos(server);
         l.forEach(Entity::discard);
-        return l.size() + Fauna.parar(server);
+        return l.size() + Fauna.parar(server) + (Jefe.quitar(server) ? 1 : 0);
     }
 
     /** Cuántos mantener cerca de los jugadores; 0 = ninguno. */

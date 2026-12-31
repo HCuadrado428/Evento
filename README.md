@@ -42,6 +42,7 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio cofres botin restaurar` | Vuelve al botín de serie (hazlo si instalas TaCZ después) |
 | `/purgatorio suministro` | Cae un cofre con arma llena y munición, señalado con un rayo de luz. Tarda un minuto en poder abrirse (`precintoSuministro`) y se retira al rato |
 | `/purgatorio cuevas cerrar [minutos]` / `abrir` | Avisa y, al acabar la cuenta (5 minutos si no se dice otra cosa), quien siga bajo tierra recibe daño |
+| `/purgatorio jefe` / `jefe vida <n>` / `jefe quitar` | Saca al Sculksaur en la plaza, con la vida que le toque o con la que se diga, o lo retira |
 | `/purgatorio caliente <lugar> [minutos]` / `azar` / `terminar` | Punto caliente: los cofres de ese lugar traen mucho mejor botín durante 10 minutos, con rayo de luz y barra |
 | `/purgatorio mobs naturales [todos\|pacificos\|hostiles\|ninguno]` | Qué mobs aparecen solos. De serie, todos |
 | `/purgatorio revelar <segundos>` | Hace brillar a los que juegan |
@@ -108,6 +109,18 @@ Es un filtro, no una garantía: no ve paquetes de texturas ni a quien sepa escon
 La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques: 12 biomas alrededor de una plaza, cada uno con cuatro parajes distintos, ríos, barrancos y una red de caminos. Debajo hay dos pisos de cuevas con 19 biomas propios, 35 cavernas de 150 a 215 bloques de ancho y unos 45 de alto, galerías, pozos y 52 entradas. El mundo baja hasta la altura -112 para que quepan, con las backrooms al fondo. El código está en `mapa/`: `Mapa` (terreno y caminos), `Parajes`, `Cauces` (ríos y barrancos), `Hito`, `Obras`, `Frentes` y `Flora` para la superficie; `Cuevas` (trazado) y `Grutas` (biomas) para el subsuelo. Con cada cambio del diseño hay que subir `Mapa.VERSION`. Al llegar a un sitio conocido se lee su nombre (`nombresLugares` en la configuración).
 
 `worldgen/noise_settings/arena.json` ya no se usa, pero no se puede borrar: los mundos abiertos con la 0.2 lo nombran en su `level.dat` y sin él no arrancan.
+
+## El jefe de la plaza
+
+Con `/purgatorio jefe`, o el botón del panel, el Sculksaur de Archie's Dinosaurs sale del suelo en la plaza. Tarda unos once segundos en salir del todo y se avisa a todo el mundo. Solo puede haber uno, y no aparece por su cuenta.
+
+- **Vida**: 300 (`vidaJefe`) y 50 más por cada jugador que haya en la arena (`vidaJefePorJugador`).
+- **Daño**: el 75 % del original (`fuerzaJefe`). Sin armadura, un golpe normal quita 6 de 20.
+- **Verrugas**: tiene seis grupos y lo protegen. Se revientan pegándole justo en ellas o con flechas. Con todas le entra un 40 % del daño, y cada grupo que se rompe suma un 10 %. Al romper la última explota y se enfurece.
+- **Terreno**: si lo sacan a más de 60 bloques del centro, vuelve. Mientras está, no aparecen otros mobs en la superficie de alrededor, y no rompe bloques.
+- **Al caer**: deja un cofre con dos armas, munición, dos piezas de diamante y tres manzanas doradas. Tarda en abrirse lo mismo que un suministro, y se dice quién lo ha rematado y los tres que más daño le han hecho.
+
+Se guarda con su vida y con el daño de cada uno si se reinicia el servidor. Al empezar o detener una partida se va.
 
 ## Backrooms
 

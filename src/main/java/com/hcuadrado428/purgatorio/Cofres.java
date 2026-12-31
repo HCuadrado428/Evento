@@ -294,8 +294,22 @@ public final class Cofres {
 
     /** Cae a la vista de todos y tarda un rato en poder abrirse: da tiempo a llegar y a pelearlo. */
     static BlockPos suministro(MinecraftServer server) {
+        BlockPos pos = Arena.sitioGenerado(Arena.nivel(server), 40);
+        Component donde = soltar(server, pos, false);
+        Evento.titulo(server, Component.translatable("purgatorio.suministro").withStyle(ChatFormatting.GOLD), donde.copy().withStyle(ChatFormatting.GRAY));
+        Evento.sonido(server, Sonidos.SUMINISTRO, 1F, 1F);
+        return pos;
+    }
+
+    /** El del jefe: como un suministro, donde ha caído y con más premio. */
+    static Component trofeo(MinecraftServer server, BlockPos pos) {
+        Evento.sonido(server, Sonidos.SUMINISTRO, 1F, 1F);
+        return soltar(server, pos, true);
+    }
+
+    /** Devuelve dónde está y cuándo se abre. */
+    private static Component soltar(MinecraftServer server, BlockPos pos, boolean trofeo) {
         ServerLevel nivel = Arena.nivel(server);
-        BlockPos pos = Arena.sitioGenerado(nivel, 40);
         colocar(nivel, pos);
         DatosEvento datos = DatosEvento.de(server);
         long ahora = server.overworld().getGameTime();
@@ -303,6 +317,7 @@ public final class Cofres {
         // Mismo botín que los demás, pero más cantidad: con la munición escasa, es lo que merece una pelea.
         if (nivel.getBlockEntity(pos) instanceof ChestBlockEntity c) {
             llenarSuministro(c, botin(datos), nivel.getRandom());
+            if (trofeo) sumarTrofeo(c, botin(datos), nivel.getRandom());
             Cofre cofre = datos.cofres.get(pos);
             cofre.clase = Clase.SUMINISTRO;
             cofre.haz = true;
@@ -317,10 +332,7 @@ public final class Cofres {
             nivel.addFreshEntity(rayo);
         }
         Component donde = Component.translatable("purgatorio.puerta.donde", pos.getX(), pos.getY(), pos.getZ());
-        Evento.titulo(server, Component.translatable("purgatorio.suministro").withStyle(ChatFormatting.GOLD),
-                (espera == 0 ? donde.copy() : Component.translatable("purgatorio.suministro.sub", donde, Minieventos.reloj(espera))).withStyle(ChatFormatting.GRAY));
-        Evento.sonido(server, Sonidos.SUMINISTRO, 1F, 1F);
-        return pos;
+        return espera == 0 ? donde : Component.translatable("purgatorio.suministro.sub", donde, Minieventos.reloj(espera));
     }
 
     private static final long SUMINISTRO_DURA = 12000;
@@ -544,6 +556,15 @@ public final class Cofres {
         meter(c, Armas.repuesto(arma), r);
         meter(c, sacar(opciones.stream().filter(Armas::esMunicion).toList(), r), r);
         enseres(c, opciones, 7, r);
+    }
+
+    /** Otra arma con lo suyo, dos piezas de diamante y manzanas doradas: da para que se lo repartan varios. */
+    private static void sumarTrofeo(ChestBlockEntity c, List<ItemStack> opciones, RandomSource r) {
+        ItemStack arma = sacar(opciones.stream().filter(Armas::esArma).toList(), r);
+        meter(c, arma, r);
+        meter(c, Armas.repuesto(arma), r);
+        for (int i = 0; i < 2; i++) meter(c, sacar(opciones.stream().filter(s -> Modernos.de(s, "diamond_")).toList(), r), r);
+        meter(c, new ItemStack(Items.GOLDEN_APPLE, 3), r);
     }
 
     private static void enseres(ChestBlockEntity c, List<ItemStack> opciones, int cuantos, RandomSource r) {

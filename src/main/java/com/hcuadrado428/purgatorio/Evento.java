@@ -105,6 +105,7 @@ public final class Evento {
         // Todos empiezan con cofres recién llenos, aunque alguien los haya abierto antes de visita.
         Minieventos.olvidar(server);
         Fauna.renovar(server);
+        Jefe.quitar(server);
         Modernos.apagarLocalizador(server);
         if (Config.COFRES_AZAR.get()) Cofres.barajar(server);
         Backrooms.olvidar(server);
@@ -140,6 +141,7 @@ public final class Evento {
         muertesPendientes.clear();
         expulsiones.clear();
         Arena.olvidar();
+        Jefe.quitar(server);
         Minieventos.olvidar(server);
         server.getPlayerList().getPlayers().forEach(Evento::sincronizar);
         server.getPlayerList().broadcastSystemMessage(Component.translatable(
@@ -399,6 +401,7 @@ public final class Evento {
             Cofres.alTick(server);
             Mobs.alTick(server);
             Fauna.alTick(server);
+            Jefe.alTick(server);
             Backrooms.alTick(server);
             Minieventos.alTick(server);
         }

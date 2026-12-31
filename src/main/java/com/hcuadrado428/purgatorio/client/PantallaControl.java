@@ -52,7 +52,7 @@ public class PantallaControl extends Screen {
         fila(b("suministro", "suministro", 100), b("revelar", "revelar 10", 100), b("gracia", "gracia 0", 100));
         fila(b("cuevas_cerrar", "cuevas cerrar 5", 100), b("caliente", "caliente azar", 100), b("fauna", "mobs naturales", 100));
         fila(b("pausa", "pausa", 100), b("seguir", "seguir", 100), b("muertes", "muertes", 100));
-        fila(b("puerta_abrir", "puerta abrir", 152), b("puerta_cerrar", "puerta cerrar", 152));
+        fila(b("puerta_abrir", "puerta abrir", 100), b("puerta_cerrar", "puerta cerrar", 100), b("jefe", "jefe", 100));
         addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, b -> onClose()).bounds(width / 2 - 75, Math.min(y + 8, height - 24), 150, 20).build());
     }
 

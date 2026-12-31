@@ -68,6 +68,9 @@ public class DatosEvento extends SavedData {
     public final Set<BlockPos> sobrantes = new LinkedHashSet<>();
     /** Ticks que faltan para que se cierren las cuevas; 0 si ya lo están y -1 si siguen abiertas. */
     public int cuevas = -1;
+    /** El jefe de la plaza, si hay uno, y dónde andaba. */
+    public UUID jefe;
+    public BlockPos jefeEn;
     /** Lugar que es punto caliente, o null, y cuánto le queda. */
     public String caliente;
     public int calienteTicks, calienteTotal;
@@ -229,6 +232,8 @@ public class DatosEvento extends SavedData {
         d.cuevas = tag.contains("cuevas") ? tag.getInt("cuevas") : -1;
         if (tag.contains("caliente") && Mapa.lugares().contains(tag.getString("caliente"))) d.caliente = tag.getString("caliente");
         d.calienteTicks = tag.getInt("calienteTicks");
+        if (tag.hasUUID("jefe")) d.jefe = tag.getUUID("jefe");
+        if (tag.contains("jefeEn")) d.jefeEn = BlockPos.of(tag.getLong("jefeEn"));
         d.calienteTotal = tag.getInt("calienteTotal");
         // Hasta la 0.12 se llamaba "fauna" y venía apagado: con otro nombre, los mundos de entonces estrenan el valor nuevo.
         if (tag.contains("naturales")) d.fauna = Fauna.Modo.values()[Math.min(tag.getByte("naturales"), Fauna.Modo.values().length - 1)];
@@ -305,6 +310,8 @@ public class DatosEvento extends SavedData {
         tag.putInt("mantener", mantener);
         tag.putLong("pausa", pausa);
         tag.putInt("cuevas", cuevas);
+        if (jefe != null) tag.putUUID("jefe", jefe);
+        if (jefeEn != null) tag.putLong("jefeEn", jefeEn.asLong());
         if (caliente != null) tag.putString("caliente", caliente);
         tag.putInt("calienteTicks", calienteTicks);
         tag.putInt("calienteTotal", calienteTotal);

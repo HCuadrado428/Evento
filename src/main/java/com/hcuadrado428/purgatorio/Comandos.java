@@ -114,6 +114,9 @@ public final class Comandos {
                     BlockPos pos = Cofres.suministro(c.getSource().getServer());
                     return decir(c, "purgatorio.puerta.donde", pos.getX(), pos.getY(), pos.getZ());
                 }))
+                .then(literal("jefe").executes(c -> jefe(c, 0))
+                        .then(literal("vida").then(argument("cantidad", IntegerArgumentType.integer(20, 1024)).executes(c -> jefe(c, IntegerArgumentType.getInteger(c, "cantidad")))))
+                        .then(literal("quitar").executes(c -> responder(c, Jefe.quitar(c.getSource().getServer()), "jefe.quitar"))))
                 .then(literal("zona")
                         .then(literal("centro").then(argument("tamano", IntegerArgumentType.integer(10, 20000)).executes(c -> {
                             Vec3 v = c.getSource().getPosition();
@@ -223,6 +226,11 @@ public final class Comandos {
         if (bien) c.getSource().sendSuccess(() -> texto, true);
         else c.getSource().sendFailure(texto);
         return bien ? 1 : 0;
+    }
+
+    private static int jefe(CommandContext<CommandSourceStack> c, int vida) {
+        String mal = Jefe.llamar(c.getSource().getServer(), vida);
+        return responder(c, mal == null, mal == null ? "jefe" : mal);
     }
 
     private static int cerrarCuevas(CommandContext<CommandSourceStack> c, int minutos) {

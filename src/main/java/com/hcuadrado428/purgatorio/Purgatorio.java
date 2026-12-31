@@ -22,6 +22,7 @@ public class Purgatorio {
         MinecraftForge.EVENT_BUS.register(Cofres.class);
         MinecraftForge.EVENT_BUS.register(Mobs.class);
         MinecraftForge.EVENT_BUS.register(Fauna.class);
+        MinecraftForge.EVENT_BUS.register(Jefe.class);
         MinecraftForge.EVENT_BUS.register(Minieventos.class);
         MinecraftForge.EVENT_BUS.register(Armas.class);
         MinecraftForge.EVENT_BUS.register(Modernos.class);

@@ -373,7 +373,7 @@ public final class Fauna {
             double a = r.nextDouble() * Math.PI * 2, d = 26 + r.nextDouble() * 22;
             int x = Mth.floor(p.getX() + Math.cos(a) * d), z = Mth.floor(p.getZ() + Math.sin(a) * d);
             BlockPos pos = sitio(nivel, x, z);
-            if (pos == null || !discreto(nivel, gente, pos)) continue;
+            if (pos == null || Jefe.suyo(nivel.getServer(), x, z) || !discreto(nivel, gente, pos)) continue;
             Medio medio = Medio.de(nivel.getFluidState(pos));
             Bicho q = medio != Medio.SUELO || r.nextInt(8) != 0 || vivos.stream().anyMatch(m -> esDino(m) && Math.hypot(m.getX() - x, m.getZ() - z) < ENTRE_DINOS) ? null : dino(Mapa.zona(x, z), hostil);
             if (q == null) {
