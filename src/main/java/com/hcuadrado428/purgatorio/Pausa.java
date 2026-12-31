@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.LivingEntity;
@@ -64,7 +63,7 @@ public final class Pausa {
         Arena.tickZona(server, datos);
         DatosEvento.escribir(server);
         Evento.titulo(server, Component.translatable("purgatorio.pausa").withStyle(ChatFormatting.AQUA), Component.translatable("purgatorio.pausa.sub").withStyle(ChatFormatting.GRAY));
-        Evento.sonido(server, SoundEvents.BEACON_DEACTIVATE, 0.8F, 1F);
+        Evento.sonido(server, Sonidos.PAUSA, 1F, 1F);
         return true;
     }
 
@@ -99,7 +98,7 @@ public final class Pausa {
             }
             if (seguir % 20 == 0) {
                 Evento.titulo(server, Component.literal(String.valueOf(seguir / 20)).withStyle(ChatFormatting.AQUA), Component.translatable("purgatorio.pausa.cuenta").withStyle(ChatFormatting.GRAY));
-                Evento.sonido(server, SoundEvents.NOTE_BLOCK_BASEDRUM.value(), 1F, 0.8F);
+                Evento.sonido(server, Sonidos.CUENTA, 1F, 1F);
             }
             seguir--;
         }
@@ -145,7 +144,7 @@ public final class Pausa {
         Arena.tickZona(server, datos);
         DatosEvento.escribir(server);
         Evento.titulo(server, Component.translatable("purgatorio.pausa.fin").withStyle(ChatFormatting.DARK_RED), Component.empty());
-        Evento.sonido(server, SoundEvents.BEACON_ACTIVATE, 0.8F, 1F);
+        Evento.sonido(server, Sonidos.SIGUE, 1F, 1F);
     }
 
     // ---------------------------------------------------------------- lo que no se puede hacer

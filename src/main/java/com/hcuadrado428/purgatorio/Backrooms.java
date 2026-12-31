@@ -12,7 +12,6 @@ import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -99,7 +98,7 @@ public final class Backrooms {
         p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 20));
         p.connection.send(new ClientboundSetSubtitleTextPacket(Component.translatable("purgatorio.backrooms.sub").withStyle(ChatFormatting.GRAY)));
         p.connection.send(new ClientboundSetTitleTextPacket(Component.translatable("purgatorio.backrooms").withStyle(ChatFormatting.YELLOW)));
-        p.playNotifySound(SoundEvents.BEACON_DEACTIVATE, SoundSource.MASTER, 1F, 0.5F);
+        p.playNotifySound(Sonidos.CAIDA, SoundSource.MASTER, 1F, 1F);
     }
 
     /** Un sitio de dentro de la zona, lejos de los demás y sin ninguna puerta a la vista. */
@@ -139,7 +138,7 @@ public final class Backrooms {
         p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(portal.above(3)));
         Arena.proteger(p, 3);
         p.displayClientMessage(Component.translatable("purgatorio.backrooms.fuera").withStyle(ChatFormatting.GREEN), true);
-        p.playNotifySound(SoundEvents.IRON_DOOR_CLOSE, SoundSource.MASTER, 1F, 0.8F);
+        p.playNotifySound(Sonidos.SALIDA, SoundSource.MASTER, 1F, 1F);
     }
 
     private static void ir(ServerPlayer p, ServerLevel nivel, Vec3 v) {
@@ -216,7 +215,7 @@ public final class Backrooms {
     private static void avisar(ServerPlayer p, int segundos) {
         if (segundos != RATO && segundos != MUCHO) return;
         p.displayClientMessage(Component.translatable("purgatorio.backrooms.nivel" + nivel(segundos)).withStyle(segundos == MUCHO ? ChatFormatting.GOLD : ChatFormatting.YELLOW), true);
-        p.playNotifySound(SoundEvents.WARDEN_HEARTBEAT, SoundSource.MASTER, 1F, segundos == MUCHO ? 0.6F : 0.8F);
+        p.playNotifySound(Sonidos.RATO, SoundSource.MASTER, 1F, segundos == MUCHO ? 0.85F : 1F);
     }
 
     // ---------------------------------------------------------------- tick

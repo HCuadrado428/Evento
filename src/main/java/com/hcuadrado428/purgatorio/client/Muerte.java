@@ -17,7 +17,6 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -225,9 +224,9 @@ public final class Muerte {
     }
 
     private static void sonidos(long t) {
-        if (latidos == 0) suena(SoundEvents.WARDEN_HEARTBEAT, 0.9F, 1F);
+        if (latidos == 0) suena(Sonidos.LATIDO, 0.95F, 1F);
         if (latidos == 0 || latidos == 1 && t >= TIEMBLA) {
-            if (latidos == 1) suena(SoundEvents.WARDEN_HEARTBEAT, 1.1F, 1F);
+            if (latidos == 1) suena(Sonidos.LATIDO, 1.05F, 1F);
             latidos++;
         }
         if (latidos == 2 && t >= PARTE && caida != null) {

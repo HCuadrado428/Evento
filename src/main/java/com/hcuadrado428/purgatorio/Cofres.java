@@ -12,7 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
@@ -320,7 +319,7 @@ public final class Cofres {
         Component donde = Component.translatable("purgatorio.puerta.donde", pos.getX(), pos.getY(), pos.getZ());
         Evento.titulo(server, Component.translatable("purgatorio.suministro").withStyle(ChatFormatting.GOLD),
                 (espera == 0 ? donde.copy() : Component.translatable("purgatorio.suministro.sub", donde, Minieventos.reloj(espera))).withStyle(ChatFormatting.GRAY));
-        Evento.sonido(server, SoundEvents.BELL_BLOCK, 1F, 0.6F);
+        Evento.sonido(server, Sonidos.SUMINISTRO, 1F, 1F);
         return pos;
     }
 
@@ -529,7 +528,7 @@ public final class Cofres {
         cofre.proxima = nivel.getServer().overworld().getGameTime() + Config.REPOSICION.get() * 20L;
         datos.setDirty();
         if (n > 0) p.displayClientMessage(Component.translatable("purgatorio.backrooms.cofre" + n).withStyle(n == 2 ? ChatFormatting.GOLD : ChatFormatting.YELLOW), true);
-        if (n == 2) nivel.playSound(null, pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, net.minecraft.sounds.SoundSource.BLOCKS, 0.8F, 1F);
+        if (n == 2) nivel.playSound(null, pos, Sonidos.COFRE, net.minecraft.sounds.SoundSource.BLOCKS, 1F, 1F);
     }
 
     private static List<ItemStack> buenos(List<ItemStack> opciones) {

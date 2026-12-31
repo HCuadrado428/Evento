@@ -83,5 +83,191 @@
         "stream": true
       }
     ]
+  },
+  "muerte.latido": {
+    "subtitle": "subtitulo.purgatorio.muerte.latido",
+    "sounds": [
+      {
+        "name": "purgatorio:muerte/latido"
+      }
+    ]
+  },
+  "muerte.canon": {
+    "subtitle": "subtitulo.purgatorio.muerte.canon",
+    "sounds": [
+      {
+        "name": "purgatorio:muerte/canon"
+      }
+    ]
+  },
+  "evento.cuenta": {
+    "subtitle": "subtitulo.purgatorio.evento.cuenta",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/cuenta"
+      }
+    ]
+  },
+  "evento.aviso": {
+    "subtitle": "subtitulo.purgatorio.evento.aviso",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/aviso"
+      }
+    ]
+  },
+  "evento.fuera": {
+    "subtitle": "subtitulo.purgatorio.evento.fuera",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/fuera"
+      }
+    ]
+  },
+  "evento.suministro": {
+    "subtitle": "subtitulo.purgatorio.evento.suministro",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/suministro",
+        "stream": true
+      }
+    ]
+  },
+  "evento.suministro_abierto": {
+    "subtitle": "subtitulo.purgatorio.evento.suministro_abierto",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/suministro_abierto"
+      }
+    ]
+  },
+  "evento.caliente": {
+    "subtitle": "subtitulo.purgatorio.evento.caliente",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/caliente",
+        "stream": true
+      }
+    ]
+  },
+  "evento.revelar": {
+    "subtitle": "subtitulo.purgatorio.evento.revelar",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/revelar"
+      }
+    ]
+  },
+  "evento.cuevas_aviso": {
+    "subtitle": "subtitulo.purgatorio.evento.cuevas_aviso",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/cuevas_aviso",
+        "stream": true
+      }
+    ]
+  },
+  "evento.cuevas_hundidas": {
+    "subtitle": "subtitulo.purgatorio.evento.cuevas_hundidas",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/cuevas_hundidas",
+        "stream": true
+      }
+    ]
+  },
+  "evento.puerta": {
+    "subtitle": "subtitulo.purgatorio.evento.puerta",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/puerta",
+        "stream": true
+      }
+    ]
+  },
+  "evento.salvado": {
+    "subtitle": "subtitulo.purgatorio.evento.salvado",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/salvado",
+        "stream": true
+      }
+    ]
+  },
+  "evento.ultimo": {
+    "subtitle": "subtitulo.purgatorio.evento.ultimo",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/ultimo",
+        "stream": true
+      }
+    ]
+  },
+  "evento.fin": {
+    "subtitle": "subtitulo.purgatorio.evento.fin",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/fin",
+        "stream": true
+      }
+    ]
+  },
+  "evento.pausa": {
+    "subtitle": "subtitulo.purgatorio.evento.pausa",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/pausa"
+      }
+    ]
+  },
+  "evento.sigue": {
+    "subtitle": "subtitulo.purgatorio.evento.sigue",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/sigue"
+      }
+    ]
+  },
+  "backrooms.caida": {
+    "subtitle": "subtitulo.purgatorio.backrooms.caida",
+    "sounds": [
+      {
+        "name": "purgatorio:backrooms/caida",
+        "stream": true
+      }
+    ]
+  },
+  "backrooms.salida": {
+    "subtitle": "subtitulo.purgatorio.backrooms.salida",
+    "sounds": [
+      {
+        "name": "purgatorio:backrooms/salida"
+      }
+    ]
+  },
+  "backrooms.rato": {
+    "subtitle": "subtitulo.purgatorio.backrooms.rato",
+    "sounds": [
+      {
+        "name": "purgatorio:backrooms/rato",
+        "stream": true
+      }
+    ]
+  },
+  "backrooms.cofre": {
+    "subtitle": "subtitulo.purgatorio.backrooms.cofre",
+    "sounds": [
+      {
+        "name": "purgatorio:backrooms/cofre"
+      }
+    ]
+  },
+  "backrooms.suelo_falso": {
+    "subtitle": "subtitulo.purgatorio.backrooms.suelo_falso",
+    "sounds": [
+      {
+        "name": "purgatorio:backrooms/suelo_falso"
+      }
+    ]
   }
 }

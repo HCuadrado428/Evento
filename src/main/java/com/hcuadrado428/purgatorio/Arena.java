@@ -474,6 +474,7 @@ public final class Arena {
             p.addEffect(new MobEffectInstance(MobEffects.GLOWING, segundos * 20, 0, false, false));
             n++;
         }
+        if (n > 0) Evento.sonido(server, Sonidos.REVELAR, 1F, 1F);
         return n;
     }
 
@@ -614,6 +615,7 @@ public final class Arena {
     @SubscribeEvent
     public static void alArrancar(ServerStartedEvent e) {
         Modernos.apagarLocalizador(e.getServer());
+        Mapa.adelantar();
         DatosEvento datos = DatosEvento.de(e.getServer());
         if (datos.mapa != Mapa.VERSION) {
             // Los cofres, la zona y la puerta eran de sitios que ya no existen.
@@ -710,7 +712,7 @@ public final class Arena {
         construirPuerta(nivel(server), datos, true);
         Evento.titulo(server, Component.translatable("purgatorio.puerta.abierta").withStyle(ChatFormatting.LIGHT_PURPLE),
                 Component.translatable("purgatorio.puerta.donde", datos.puerta.getX(), datos.puerta.getY(), datos.puerta.getZ()).withStyle(ChatFormatting.GRAY));
-        Evento.sonido(server, net.minecraft.sounds.SoundEvents.END_PORTAL_SPAWN, 0.7F, 0.8F);
+        Evento.sonido(server, Sonidos.PUERTA, 1F, 1F);
     }
 
     static boolean cerrarPuerta(MinecraftServer server) {

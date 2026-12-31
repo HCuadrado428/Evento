@@ -75,17 +75,25 @@ Cada muerte de la partida se añade al momento a `world/data/purgatorio_muertes.
 
 ## Sonidos
 
+Treinta y dos propios, en `assets/purgatorio/sounds`. Para cambiar uno basta con sustituir su `.ogg`.
+
 | Sonido | Cuándo |
 |---|---|
-| `muerte.corazon`, `muerte.vuelta` | Al partirse el corazón y al volver |
+| `muerte.latido`, `muerte.corazon`, `muerte.vuelta` | Al morir uno mismo: late, se parte y se vuelve |
 | `muerte.ultima` | Cuando a uno mismo le queda una vida |
+| `muerte.canon` | Otro jugador pierde una vida |
 | `muerte.eliminado` | Alguien pierde la última; lo oyen todos |
-| `evento.cuerno` | Empieza la partida y acaba la tregua |
-| `evento.alarma` | `/purgatorio zona cerrar` |
+| `evento.cuenta`, `evento.cuerno`, `evento.fin` | Cuenta atrás, empieza la partida o acaba la tregua, y se detiene el evento |
+| `evento.aviso` | Quedan 10, 5 y 1 minutos de tregua |
+| `evento.alarma`, `evento.fuera` | La zona se cierra; mientras se está fuera de ella |
+| `evento.suministro`, `evento.suministro_abierto`, `evento.caliente` | Suministros y punto caliente |
+| `evento.cuevas_aviso`, `evento.cuevas_hundidas` | Las cuevas se van a hundir y se hunden |
+| `evento.puerta`, `evento.salvado`, `evento.ultimo` | Puerta final, quien la cruza y cuando queda uno |
+| `evento.revelar`, `evento.pausa`, `evento.sigue` | Órdenes de los admins |
 | `ambiente.mapa`, `ambiente.cuevas`, `ambiente.backrooms` | De fondo en cada sitio, con el volumen de «Ambiente» de cada jugador |
-| `backrooms.grito` | A lo lejos en las backrooms, cada uno a tres minutos |
+| `backrooms.*` | Caer, salir, llevar un rato, cofre bueno, suelo falso y gritos a lo lejos cada uno a tres minutos |
 
-Son de Pixabay (licencia de contenido de Pixabay). Para cambiar uno basta con sustituir su `.ogg` en `assets/purgatorio/sounds`.
+Once son de Pixabay (licencia de contenido de Pixabay). Los demás están montados con sonidos CC0 de Kenney, SFX Kit y las colecciones CC0 de OpenGameArt.
 
 ## Control de mods
 

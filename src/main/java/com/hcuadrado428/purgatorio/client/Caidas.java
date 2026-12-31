@@ -2,13 +2,13 @@ package com.hcuadrado428.purgatorio.client;
 
 import com.hcuadrado428.purgatorio.Purgatorio;
 import com.hcuadrado428.purgatorio.Red;
+import com.hcuadrado428.purgatorio.Sonidos;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -33,7 +33,6 @@ public final class Caidas {
     private static final class Fila {
         final Red.Caida m;
         final long desde = Util.getMillis();
-        boolean roto;
 
         Fila(Red.Caida m) {
             this.m = m;
@@ -41,12 +40,17 @@ public final class Caidas {
     }
 
     private static final List<Fila> filas = new ArrayList<>();
+    private static long canon;
 
     private Caidas() {}
 
     static void anadir(Red.Caida m) {
         filas.add(new Fila(m));
         while (filas.size() > MAXIMO) filas.remove(0);
+        // Quien pierde la última tiene su propio sonido, que manda el servidor. Varias a la vez suenan como una.
+        if (m.quedan() == 0 || Util.getMillis() - canon < 600) return;
+        canon = Util.getMillis();
+        Muerte.suena(Sonidos.CANON, 1F, 1F);
     }
 
     @SubscribeEvent
@@ -59,10 +63,6 @@ public final class Caidas {
         float y = mc.player != null && !mc.player.getActiveEffects().isEmpty() ? 54 : 28;
         for (Fila f : filas) {
             long t = ahora - f.desde;
-            if (!f.roto && t > PARTE) {
-                f.roto = true;
-                Muerte.suena(SoundEvents.GLASS_BREAK, 1.3F, 0.25F);
-            }
             float dentro = Mth.clamp(t / (float) ENTRA, 0F, 1F), fuera = Mth.clamp((DURA - t) / (float) SALE, 0F, 1F);
             fila(e.getGuiGraphics(), mc.font, f, t, e.getWindow().getGuiScaledWidth(), y, 1F - (1F - dentro) * (1F - dentro), fuera);
             y += (ALTO + 3) * fuera;

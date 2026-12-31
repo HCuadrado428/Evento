@@ -457,6 +457,14 @@ public final class Mapa {
         }
     }
 
+    /** Los sitios de los cofres tardan segundos en calcularse. Mejor antes, en su hilo, que parando el servidor a mitad de partida. */
+    public static void adelantar() {
+        Thread t = new Thread(() -> com.mojang.logging.LogUtils.getLogger().info("Purgatorio: {} sitios de cofres calculados", Repartidos.COFRES.size()), "Purgatorio-mapa");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
     /** Otro reparto con las mismas normas: ni juntos, ni donde no se llega. */
     public static List<BlockPos> cofresAlAzar(Random r) {
         List<BlockPos> l = new ArrayList<>(Repartidos.repartir(r, true));

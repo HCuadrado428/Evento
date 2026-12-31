@@ -6,7 +6,6 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
@@ -81,7 +80,7 @@ public final class Bloques {
         @Override
         public void animateTick(BlockState s, Level nivel, BlockPos pos, RandomSource r) {
             if (r.nextInt(18) == 0) nivel.addParticle(new BlockParticleOption(ParticleTypes.FALLING_DUST, Blocks.YELLOW_TERRACOTTA.defaultBlockState()), pos.getX() + r.nextDouble(), pos.getY() + 1.12, pos.getZ() + r.nextDouble(), 0, 0, 0);
-            if (r.nextInt(160) == 0) nivel.playLocalSound(pos, SoundEvents.BEACON_AMBIENT, SoundSource.BLOCKS, 0.35F, 0.5F, false);
+            if (r.nextInt(160) == 0) nivel.playLocalSound(pos, Sonidos.SUELO_FALSO, SoundSource.BLOCKS, 0.5F, 0.9F + r.nextFloat() * 0.2F, false);
         }
     }
 

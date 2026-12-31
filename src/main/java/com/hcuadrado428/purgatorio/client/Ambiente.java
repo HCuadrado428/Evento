@@ -19,6 +19,8 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * El fondo de cada sitio: la superficie, las cuevas y las backrooms. Uno se va apagando mientras entra el otro. Con el sonido
  * ambiental de los biomas de vanilla volvería a empezar en cada cambio de bioma. Va con el volumen de «Ambiente» de cada uno.
@@ -42,6 +44,8 @@ public final class Ambiente {
     private static final int GRITO_MIN = 1200, GRITO_MAX = 3600;
 
     private static Sitio aqui;
+    private static boolean fuera;
+    private static Bucle peligro;
     private static int reloj, grito = GRITO_MIN;
 
     private Ambiente() {}
@@ -52,13 +56,22 @@ public final class Ambiente {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {
             aqui = null;
+            fuera = false;
             return;
         }
         if (mc.isPaused()) return;
-        if (reloj++ % 10 == 0) aqui = donde(mc.player);
+        if (reloj++ % 10 == 0) {
+            aqui = donde(mc.player);
+            fuera = aqui != null && HudVidas.jugando() && mc.player.isAlive() && !mc.level.getWorldBorder().isWithinBounds(mc.player.blockPosition());
+        }
         if (aqui != null && (aqui.suena == null || reloj % 40 == 0 && !mc.getSoundManager().isActive(aqui.suena))) {
-            aqui.suena = new Bucle(aqui);
-            mc.getSoundManager().play(aqui.suena);
+            Sitio s = aqui;
+            s.suena = new Bucle(s.sonido, SoundSource.AMBIENT, s.volumen, 60, () -> aqui == s);
+            mc.getSoundManager().play(s.suena);
+        }
+        if (fuera && (peligro == null || !mc.getSoundManager().isActive(peligro))) {
+            peligro = new Bucle(Sonidos.FUERA, SoundSource.PLAYERS, 0.9F, 10, () -> fuera);
+            mc.getSoundManager().play(peligro);
         }
         if (aqui != Sitio.BACKROOMS) grito = Math.max(grito, GRITO_MIN / 2);
         else if (--grito <= 0) gritar(mc);
@@ -79,12 +92,17 @@ public final class Ambiente {
                 mc.player.getX() + Math.cos(giro) * lejos, mc.player.getY(), mc.player.getZ() + Math.sin(giro) * lejos));
     }
 
+    /** Se repite mientras haga falta: entra y se va en esos ticks. */
     private static final class Bucle extends AbstractTickableSoundInstance {
-        private final Sitio sitio;
+        private final float tope;
+        private final int ticks;
+        private final BooleanSupplier sigue;
 
-        Bucle(Sitio sitio) {
-            super(sitio.sonido, SoundSource.AMBIENT, SoundInstance.createUnseededRandom());
-            this.sitio = sitio;
+        Bucle(SoundEvent sonido, SoundSource canal, float tope, int ticks, BooleanSupplier sigue) {
+            super(sonido, canal, SoundInstance.createUnseededRandom());
+            this.tope = tope;
+            this.ticks = ticks;
+            this.sigue = sigue;
             looping = true;
             delay = 0;
             volume = 0F;
@@ -99,12 +117,9 @@ public final class Ambiente {
 
         @Override
         public void tick() {
-            boolean sigue = aqui == sitio && sitio.suena == this;
-            // Tres segundos en entrar y en irse.
-            volume = Mth.clamp(volume + (sigue ? 1 : -1) * sitio.volumen / 60F, 0F, sitio.volumen);
-            if (sigue || volume > 0F) return;
-            stop();
-            if (sitio.suena == this) sitio.suena = null;
+            boolean si = sigue.getAsBoolean();
+            volume = Mth.clamp(volume + (si ? 1 : -1) * tope / ticks, 0F, tope);
+            if (!si && volume <= 0F) stop();
         }
     }
 }

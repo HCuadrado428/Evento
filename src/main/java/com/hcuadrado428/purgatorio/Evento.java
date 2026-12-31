@@ -16,7 +16,6 @@ import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
 import net.minecraftforge.common.util.FakePlayer;
@@ -41,6 +40,8 @@ import java.util.UUID;
 public final class Evento {
     /** Ticks que faltan para empezar; -1 si no hay cuenta atrás. */
     private static int cuentaAtras = -1;
+    /** Lo que ha de sonar dentro de un rato, y en qué tick. */
+    private static final Map<SoundEvent, Integer> luego = new HashMap<>();
     private static final Set<ServerPlayer> muertesPendientes = new HashSet<>();
     private static final Map<UUID, Integer> expulsiones = new HashMap<>();
     /** Cuándo reaparece solo cada muerto. */
@@ -84,6 +85,7 @@ public final class Evento {
 
     private static void comenzar(MinecraftServer server) {
         cuentaAtras = -1;
+        luego.clear();
         muertesPendientes.clear();
         expulsiones.clear();
         vuelven.clear();
@@ -112,12 +114,15 @@ public final class Evento {
         datos.setDirty();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (ficha(server, p.getGameProfile()).deCero) Arena.recibir(p);
+            // Quien estaba muerto en el mundo normal reaparece solo y entra con los demás.
+            if (p.isDeadOrDying() && datos.jugando(p.getUUID())) vuelven.put(p.getUUID(), server.getTickCount() + 10);
             sincronizar(p);
         }
         DatosEvento.escribir(server);
         titulo(server, Component.translatable("purgatorio.titulo.inicio").withStyle(ChatFormatting.DARK_RED),
                 (datos.gracia > 0 ? Component.translatable("purgatorio.gracia.inicio", datos.gracia / 1200) : Component.translatable("purgatorio.titulo.inicio.sub")).withStyle(ChatFormatting.GRAY));
-        sonido(server, Sonidos.CUERNO, 1F, 1F);
+        // Cuando ya estén todos en la arena, por lo mismo.
+        sonidoLuego(server, Sonidos.CUERNO, 40);
         refrescarPaneles(server);
     }
 
@@ -126,6 +131,7 @@ public final class Evento {
         if (!datos.enMarcha && !enCuentaAtras()) return false;
         boolean estabaEnMarcha = datos.enMarcha;
         cuentaAtras = -1;
+        luego.clear();
         Pausa.olvidar(server);
         datos.enMarcha = false;
         datos.gracia = 0;
@@ -138,6 +144,8 @@ public final class Evento {
         server.getPlayerList().getPlayers().forEach(Evento::sincronizar);
         server.getPlayerList().broadcastSystemMessage(Component.translatable(
                 estabaEnMarcha ? "purgatorio.fin" : "purgatorio.cancelado").withStyle(ChatFormatting.GRAY), false);
+        // Al cambiar de mundo el cliente corta lo que esté sonando: tiene que empezar ya de vuelta.
+        if (estabaEnMarcha) sonidoLuego(server, Sonidos.FIN, 40);
         refrescarPaneles(server);
         return true;
     }
@@ -186,8 +194,9 @@ public final class Evento {
         int s = datos.gracia / 20;
         if (s == 600 || s == 300 || s == 60) {
             server.getPlayerList().broadcastSystemMessage(Component.translatable("purgatorio.gracia.quedan", s / 60).withStyle(ChatFormatting.YELLOW), false);
+            sonido(server, Sonidos.AVISO, 1F, 1F);
         } else if (s <= 5) {
-            sonido(server, SoundEvents.NOTE_BLOCK_BASEDRUM.value(), 1F, 0.5F);
+            sonido(server, Sonidos.CUENTA, 1F, 1F);
         }
         Component nombre = Component.translatable("purgatorio.gracia.barra", String.format("%d:%02d", s / 60, s % 60));
         if (barraGracia == null) barraGracia = new ServerBossEvent(nombre, BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.PROGRESS);
@@ -317,6 +326,8 @@ public final class Evento {
         if (quedan.size() == 1 && datos.fichas.values().stream().filter(f -> f.rol.afectado()).count() > 1) {
             server.getPlayerList().broadcastSystemMessage(Component.translatable("purgatorio.ultimo",
                     datos.fichas.get(quedan.get(0)).nombre).withStyle(ChatFormatting.GOLD), false);
+            // Después del de quien acaba de caer o de salvarse.
+            sonidoLuego(server, Sonidos.ULTIMO, 90);
         }
     }
 
@@ -327,7 +338,7 @@ public final class Evento {
         f.salvado = true;
         titulo(p.server, Component.literal(f.nombre).withStyle(ChatFormatting.LIGHT_PURPLE),
                 Component.translatable("purgatorio.puerta.cruza").withStyle(ChatFormatting.GRAY));
-        sonido(p.server, SoundEvents.PORTAL_TRAVEL, 0.4F, 1.2F);
+        sonido(p.server, Sonidos.SALVADO, 1F, 1F);
         cambiado(p.server, p.getUUID());
         avisarUltimo(p.server);
     }
@@ -362,6 +373,11 @@ public final class Evento {
             }
         }
         if (!vuelven.isEmpty()) reaparecer(server);
+        luego.entrySet().removeIf(x -> {
+            if (server.getTickCount() < x.getValue()) return false;
+            sonido(server, x.getKey(), 1F, 1F);
+            return true;
+        });
 
         if (cuentaAtras > 0) {
             if (cuentaAtras % 20 == 0) {
@@ -369,7 +385,7 @@ public final class Evento {
                 if (s <= 10 || s % 10 == 0) {
                     titulo(server, Component.literal(String.valueOf(s)).withStyle(ChatFormatting.RED),
                             Component.translatable("purgatorio.titulo.cuenta").withStyle(ChatFormatting.GRAY));
-                    sonido(server, SoundEvents.NOTE_BLOCK_BASEDRUM.value(), 1F, 0.5F);
+                    sonido(server, Sonidos.CUENTA, 1F, 1F);
                 }
                 refrescarPaneles(server);
             }
@@ -440,7 +456,7 @@ public final class Evento {
         if (datos.enMarcha) ficha(p.server, p.getGameProfile());
         if (datos.eliminado(p.getUUID())) expulsiones.put(p.getUUID(), 0);
         // Se cerró el servidor, o se fue, antes de reaparecer.
-        else if (p.isDeadOrDying() && Arena.participa(p)) vuelven.put(p.getUUID(), p.server.getTickCount() + 40);
+        else if (p.isDeadOrDying() && datos.jugando(p.getUUID())) vuelven.put(p.getUUID(), p.server.getTickCount() + 40);
         sincronizar(p);
         refrescarPaneles(p.server);
     }
@@ -476,6 +492,7 @@ public final class Evento {
     @SubscribeEvent
     public static void alCerrar(ServerStoppedEvent e) {
         cuentaAtras = -1;
+        luego.clear();
         muertesPendientes.clear();
         expulsiones.clear();
         vuelven.clear();
@@ -560,6 +577,10 @@ public final class Evento {
 
     static void sonido(MinecraftServer server, SoundEvent sonido, float volumen, float tono) {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) sonido(p, sonido, volumen, tono);
+    }
+
+    private static void sonidoLuego(MinecraftServer server, SoundEvent sonido, int ticks) {
+        luego.put(sonido, server.getTickCount() + ticks);
     }
 
     private static void sonido(ServerPlayer p, SoundEvent sonido, float volumen, float tono) {

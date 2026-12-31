@@ -66,7 +66,7 @@ public final class Minieventos {
         }
         Evento.titulo(server, Component.translatable("purgatorio.cuevas.aviso").withStyle(ChatFormatting.RED),
                 Component.translatable("purgatorio.cuevas.aviso.sub", minutos).withStyle(ChatFormatting.GRAY));
-        Evento.sonido(server, SoundEvents.WARDEN_EMERGE, 0.8F, 0.6F);
+        Evento.sonido(server, Sonidos.CUEVAS_AVISO, 1F, 1F);
     }
 
     static boolean abrirCuevas(MinecraftServer server) {
@@ -91,7 +91,7 @@ public final class Minieventos {
         barraCuevas = quitar(barraCuevas);
         Evento.titulo(server, Component.translatable("purgatorio.cuevas.cerradas").withStyle(ChatFormatting.DARK_RED),
                 Component.translatable("purgatorio.cuevas.cerradas.sub").withStyle(ChatFormatting.GRAY));
-        Evento.sonido(server, SoundEvents.GENERIC_EXPLODE, 1F, 0.5F);
+        Evento.sonido(server, Sonidos.CUEVAS_HUNDIDAS, 1F, 1F);
     }
 
     private static void tickCuevas(MinecraftServer server, DatosEvento datos) {
@@ -109,7 +109,7 @@ public final class Minieventos {
         if (datos.cuevas > 0) {
             datos.setDirty();
             if (quedan == 60) server.getPlayerList().broadcastSystemMessage(Component.translatable("purgatorio.cuevas.minuto").withStyle(ChatFormatting.RED), false);
-            if (quedan <= 5) Evento.sonido(server, SoundEvents.NOTE_BLOCK_BASEDRUM.value(), 1F, 0.5F);
+            if (quedan <= 5) Evento.sonido(server, Sonidos.CUENTA, 1F, 1F);
             barraCuevas = barra(server, barraCuevas, Component.translatable("purgatorio.cuevas.barra", reloj(quedan)), BossEvent.BossBarColor.RED, Math.min(1F, quedan / 300F));
         }
         ServerLevel nivel = Arena.nivel(server);
@@ -155,7 +155,7 @@ public final class Minieventos {
         BlockPos c = Mapa.centro(elegido);
         Evento.titulo(server, Component.translatable("purgatorio.caliente").withStyle(ChatFormatting.GOLD),
                 Component.translatable("purgatorio.caliente.sub", nombre(elegido), c.getX(), c.getZ(), minutos).withStyle(ChatFormatting.GRAY));
-        Evento.sonido(server, SoundEvents.RAID_HORN.value(), 1F, 1F);
+        Evento.sonido(server, Sonidos.CALIENTE, 1F, 1F);
         return elegido;
     }
 
@@ -200,7 +200,7 @@ public final class Minieventos {
             if (c.clase != Cofres.Clase.SUMINISTRO || c.abre > ahora || c.abre <= ahora - 20 || Config.PRECINTO.get() == 0) return;
             server.getPlayerList().broadcastSystemMessage(Component.translatable("purgatorio.suministro.abierto",
                     Component.translatable("purgatorio.puerta.donde", pos.getX(), pos.getY(), pos.getZ())).withStyle(ChatFormatting.GOLD), false);
-            Evento.sonido(server, SoundEvents.CHEST_OPEN, 1F, 0.7F);
+            Evento.sonido(server, Sonidos.SUMINISTRO_ABIERTO, 1F, 1F);
         });
         relojes.entrySet().removeIf(x -> {
             if (cerrados.containsKey(x.getKey()) && x.getValue().isAlive()) return false;
