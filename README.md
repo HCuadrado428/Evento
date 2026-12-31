@@ -40,7 +40,7 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio mobs mantener <n>` | Mantiene ese número cerca de los jugadores (0 = ninguno) |
 | `/purgatorio mobs limpiar` | Quita todos los mobs, también los naturales, que no vuelven a salir hasta la próxima partida o hasta usar `mobs naturales` |
 | `/purgatorio cofres botin restaurar` | Vuelve al botín de serie (hazlo si instalas TaCZ después) |
-| `/purgatorio suministro` | Cae un cofre con arma llena y munición, señalado con un rayo de luz. Tarda un minuto en poder abrirse (`precintoSuministro`) y se retira al rato |
+| `/purgatorio suministro` | Cae un cofre con arma llena y munición, señalado con un rayo de luz. Tarda un minuto en poder abrirse (`precintoSuministro`). Desaparece en cuanto se queda vacío, y si no, se retira al rato |
 | `/purgatorio cuevas cerrar [minutos]` / `abrir` | Avisa y, al acabar la cuenta (5 minutos si no se dice otra cosa), quien siga bajo tierra recibe daño |
 | `/purgatorio jefe` / `jefe vida <n>` / `jefe quitar` | Saca al Sculksaur en la plaza, con la vida que le toque o con la que se diga, o lo retira |
 | `/purgatorio caliente <lugar> [minutos]` / `azar` / `terminar` | Punto caliente: los cofres de ese lugar traen mucho mejor botín durante 10 minutos, con rayo de luz y barra |
@@ -118,7 +118,7 @@ Con `/purgatorio jefe`, o el botón del panel, el Sculksaur de Archie's Dinosaur
 - **Daño**: el 75 % del original (`fuerzaJefe`). Sin armadura, un golpe normal quita 6 de 20.
 - **Verrugas**: tiene seis grupos y lo protegen. Se revientan pegándole justo en ellas o con flechas. Con todas le entra un 40 % del daño, y cada grupo que se rompe suma un 10 %. Al romper la última explota y se enfurece.
 - **Terreno**: si lo sacan a más de 60 bloques del centro, vuelve. Mientras está, no aparecen otros mobs en la superficie de alrededor, y no rompe bloques.
-- **Al caer**: deja un cofre con dos armas, munición, dos piezas de diamante encantadas, tres manzanas doradas y una encantada. Tarda en abrirse lo mismo que un suministro, y se dice quién lo ha rematado y los tres que más daño le han hecho.
+- **Al caer**: deja un cofre con dos armas, munición, dos piezas de diamante encantadas, tres manzanas doradas y una encantada. Tarda en abrirse lo mismo que un suministro y desaparece en cuanto se queda vacío. Se dice quién lo ha rematado y los tres que más daño le han hecho.
 
 Se guarda con su vida y con el daño de cada uno si se reinicia el servidor. Al empezar o detener una partida se va.
 

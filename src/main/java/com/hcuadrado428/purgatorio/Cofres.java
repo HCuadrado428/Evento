@@ -25,6 +25,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -417,6 +418,14 @@ public final class Cofres {
             Map.Entry<BlockPos, Cofre> x = it.next();
             BlockPos pos = x.getKey();
             Cofre cofre = x.getValue();
+            // De quita y pon y ya sin nada: desaparece. A quien lo tenga abierto se le cierra la ventana.
+            if (cofre.clase == Clase.SUMINISTRO && ahora >= cofre.abre && nivel.isLoaded(pos) && nivel.getBlockEntity(pos) instanceof ChestBlockEntity vacio && vacio.isEmpty()) {
+                nivel.levelEvent(2001, pos, Block.getId(nivel.getBlockState(pos)));
+                nivel.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+                it.remove();
+                datos.setDirty();
+                continue;
+            }
             if (ahora < cofre.proxima || !nivel.isLoaded(pos) || !nivel.getWorldBorder().isWithinBounds(pos)) continue;
             int d = Config.DISTANCIA_REPOSICION.get();
             // La primera vez se llena aunque haya alguien al lado.
