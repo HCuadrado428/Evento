@@ -19,18 +19,19 @@ import java.util.function.Predicate;
 
 /**
  * Las backrooms, debajo de la capa de bedrock y bajo la plaza: un laberinto de habitaciones amarillas sin
- * puertas. Aquí está también dónde van los suelos falsos de las cavernas hondas, que es por donde se entra.
+ * puertas, y otro piso debajo, el de {@link Nivel1}. Aquí está también dónde van los suelos falsos de las cavernas hondas, que es por donde se entra.
  */
 public final class Nivel0 {
     /** Lo más bajo del mundo. */
     public static final int MINIMO = -112;
     /** Del centro a la pared de fuera, y altura a la que se está de pie. */
-    public static final int RADIO = 250, PIE = -110;
-    private static final int SUELO = PIE - 1, TECHO = PIE + 4, LADO = 2 * RADIO + 1;
-    /** Trozos de suelo falso en cada caverna honda, y cofres que hay abajo. */
-    private static final int TRAMPAS = 6, COFRES = 40;
+    public static final int RADIO = 320, PIE = -98;
+    static final int SUELO = PIE - 1, TECHO = PIE + 4, LADO = 2 * RADIO + 1;
+    /** Trozos de suelo falso en cada caverna honda, y cofres que hay en cada piso. */
+    private static final int TRAMPAS = 6, COFRES = 46, COFRES_ABAJO = 26;
 
     private static final class Plano {
+        static final List<Escalera> ESCALERAS = Escalera.repartir(new Random(77));
         static final BitSet MURO = trazar(new Random(1990));
         static final Map<Long, Cuevas.Caverna> TRAMPAS = trampas(new Random(404));
     }
@@ -42,12 +43,47 @@ public final class Nivel0 {
         return y < Mapa.FONDO;
     }
 
-    /** Si ahí se puede estar: ni pared ni fuera del recinto. */
-    public static boolean libre(int x, int z) {
-        return Math.abs(x) < RADIO && Math.abs(z) < RADIO && !Plano.MURO.get(i(x, z));
+    /** Si es del piso de abajo. */
+    public static boolean abajo(double y) {
+        return y < Nivel1.TECHO + 1;
     }
 
-    private static int i(int x, int z) {
+    /** A qué altura se está de pie en cada piso. */
+    public static int pie(boolean abajo) {
+        return abajo ? Nivel1.PIE : PIE;
+    }
+
+    /** Si ahí se puede estar: ni pared, ni fuera del recinto, ni en las escaleras. */
+    public static boolean libre(boolean abajo, int x, int z) {
+        if (Math.abs(x) >= RADIO || Math.abs(z) >= RADIO || (abajo ? !Nivel1.libre(x, z) : Plano.MURO.get(i(x, z)))) return false;
+        for (Escalera e : Plano.ESCALERAS) if (e.ocupa(abajo, x, z)) return false;
+        return true;
+    }
+
+    /** De lo que son las paredes de arriba. */
+    public static Block pared() {
+        return Blocks.STRIPPED_BIRCH_LOG;
+    }
+
+    /** El centro de la lámpara del techo más cercana, a ras de él, o null si ahí hay una pared. */
+    public static net.minecraft.world.phys.Vec3 lampara(BlockPos b) {
+        boolean abajo = abajo(b.getY());
+        int cada = abajo ? 11 : 5, fila = abajo ? 5 : 2, x = Math.floorDiv(b.getX(), cada) * cada, z = Math.floorDiv(b.getZ(), cada) * cada + fila;
+        for (int i = -1; i <= 2; i++) for (int j = -1; j <= 1; j++) if (!libre(abajo, x + i, z + j)) return null;
+        return new net.minecraft.world.phys.Vec3(x + 1, abajo ? Nivel1.TECHO : TECHO, z + 0.5);
+    }
+
+    static List<Escalera> escaleras() {
+        return Plano.ESCALERAS;
+    }
+
+    /** Dónde se pisa para coger cada escalera, arriba o abajo, y hacia dónde mirar. */
+    public static List<Puerta> bajadas(boolean abajo) {
+        return Plano.ESCALERAS.stream().map(e -> abajo ? new Puerta(new BlockPos(e.x(), Nivel1.PIE, e.z()).relative(e.baja(), Escalera.LARGO + 3), e.baja().getOpposite())
+                : new Puerta(new BlockPos(e.x(), PIE, e.z()).relative(e.baja(), -4), e.baja())).toList();
+    }
+
+    static int i(int x, int z) {
         return (x + RADIO) * LADO + z + RADIO;
     }
 
@@ -56,7 +92,7 @@ public final class Nivel0 {
     /** Paredes en una cuadrícula irregular, más o menos cerrada según la parte, y luego se abre lo que haya quedado aislado. */
     private static BitSet trazar(Random r) {
         BitSet m = new BitSet(LADO * LADO);
-        int[] xs = lineas(r), zs = lineas(r);
+        int[] xs = lineas(r, 5, 5), zs = lineas(r, 5, 5);
         for (int a = 1; a < xs.length - 1; a++) for (int b = 0; b < zs.length - 1; b++) tabique(m, r, xs[a], zs[b], zs[b + 1], true);
         for (int b = 1; b < zs.length - 1; b++) for (int a = 0; a < xs.length - 1; a++) tabique(m, r, zs[b], xs[a], xs[a + 1], false);
         // En las salas grandes, pilares sueltos.
@@ -65,25 +101,31 @@ public final class Nivel0 {
             for (int x = 0; x < g; x++) for (int z = 0; z < g; z++) m.set(i(xs[a] + x, zs[b] + z));
         }
         // Paredes que no llevan a ninguna parte.
-        for (int k = 0; k < 2800; k++) {
+        for (int k = 0; k < 4600; k++) {
             int x = r.nextInt(2 * RADIO - 8) - RADIO + 4, z = r.nextInt(2 * RADIO - 8) - RADIO + 4, d = r.nextInt(4), n = 2 + r.nextInt(3);
             int dx = d == 0 ? 1 : d == 1 ? -1 : 0, dz = d == 2 ? 1 : d == 3 ? -1 : 0;
             if (!m.get(i(x, z)) || m.get(i(x + dx, z + dz)) || Math.max(Math.abs(x + dx * n), Math.abs(z + dz * n)) > RADIO - 2) continue;
             for (int j = 1; j <= n; j++) m.set(i(x + dx * j, z + dz * j));
         }
+        cercar(m);
+        for (int x = -RADIO + 1; x < RADIO; x++) for (int z = -RADIO + 1; z < RADIO; z++) for (Escalera e : Plano.ESCALERAS) if (e.sala(false, x, z)) m.clear(i(x, z));
+        abrir(m, r, false);
+        return m;
+    }
+
+    static void cercar(BitSet m) {
         for (int k = -RADIO; k <= RADIO; k++) {
             m.set(i(k, -RADIO));
             m.set(i(k, RADIO));
             m.set(i(-RADIO, k));
             m.set(i(RADIO, k));
         }
-        abrir(m, r);
-        return m;
     }
 
-    private static int[] lineas(Random r) {
+    /** Dónde van las paredes: separadas entre {@code min} y {@code min + mas - 1}. */
+    static int[] lineas(Random r, int min, int mas) {
         List<Integer> l = new ArrayList<>(List.of(-RADIO));
-        while (l.get(l.size() - 1) < RADIO - 13) l.add(l.get(l.size() - 1) + 5 + r.nextInt(5));
+        while (l.get(l.size() - 1) < RADIO - 2 * min - mas + 2) l.add(l.get(l.size() - 1) + min + r.nextInt(mas));
         l.add(RADIO);
         return l.stream().mapToInt(k -> k).toArray();
     }
@@ -109,13 +151,18 @@ public final class Nivel0 {
         for (int k = a; k <= b; k++) if (k < ha || k > hb || tipo < 4 || tipo >= 8) m.set(enX ? i(fijo, k) : i(k, fijo));
     }
 
-    /** Une todas las habitaciones: donde una pared separa dos partes incomunicadas, un hueco. */
-    private static void abrir(BitSet m, Random r) {
+    /** Une todas las habitaciones: donde una pared separa dos partes incomunicadas, un hueco. Por la escalera no se pasa andando. */
+    static void abrir(BitSet m, Random r, boolean abajo) {
+        List<Integer> escalera = new ArrayList<>();
+        for (Escalera e : Plano.ESCALERAS) for (int x = e.x() - 16; x <= e.x() + 16; x++) for (int z = e.z() - 16; z <= e.z() + 16; z++) if (e.ocupa(abajo, x, z)) escalera.add(i(x, z));
+        escalera.forEach(m::set);
         int[] grupo = new int[LADO * LADO];
         for (int k = 0; k < grupo.length; k++) grupo[k] = k;
         for (int x = -RADIO + 1; x < RADIO; x++) for (int z = -RADIO + 1; z < RADIO; z++) if (!m.get(i(x, z))) juntar(m, grupo, x, z);
         List<int[]> paredes = new ArrayList<>();
         for (int x = -RADIO + 2; x < RADIO - 1; x++) for (int z = -RADIO + 2; z < RADIO - 1; z++) if (m.get(i(x, z))) paredes.add(new int[]{x, z});
+        java.util.Set<Integer> fijas = new java.util.HashSet<>(escalera);
+        paredes.removeIf(p -> fijas.contains(i(p[0], p[1])));
         Collections.shuffle(paredes, r);
         for (int vuelta = 0; vuelta < 3; vuelta++) for (int[] p : paredes) {
             int x = p[0], z = p[1];
@@ -124,11 +171,12 @@ public final class Nivel0 {
             if (!lados && !frente) continue;
             // De dos bloques de ancho, que se pueda pasar corriendo.
             int ox = lados ? x : x + 1, oz = lados ? z + 1 : z;
-            for (int[] q : new int[][]{{x, z}, {ox, oz}}) if (Math.max(Math.abs(q[0]), Math.abs(q[1])) < RADIO) {
+            for (int[] q : new int[][]{{x, z}, {ox, oz}}) if (Math.max(Math.abs(q[0]), Math.abs(q[1])) < RADIO && !fijas.contains(i(q[0], q[1]))) {
                 m.clear(i(q[0], q[1]));
                 juntar(m, grupo, q[0], q[1]);
             }
         }
+        escalera.forEach(m::clear);
     }
 
     private static boolean separa(BitSet m, int[] grupo, int a, int b) {
@@ -174,7 +222,7 @@ public final class Nivel0 {
         for (int k = 0; k < 600; k++) {
             int x = parte.x(r), z = parte.z(r);
             BlockPos p = new BlockPos(x, PIE, z);
-            if (libre(x, z) && libre(x + 1, z) && libre(x - 1, z) && libre(x, z + 1) && libre(x, z - 1) && vale.test(p)) return p;
+            if (libre(false, x, z) && libre(false, x + 1, z) && libre(false, x - 1, z) && libre(false, x, z + 1) && libre(false, x, z - 1) && vale.test(p)) return p;
         }
         return null;
     }
@@ -184,8 +232,8 @@ public final class Nivel0 {
         for (int k = 0; k < 4000; k++) {
             int x = parte.x(r), z = parte.z(r);
             Direction d = Direction.Plane.HORIZONTAL.getRandomDirection(net.minecraft.util.RandomSource.create(r.nextLong())), l = d.getClockWise();
-            boolean cabe = libre(x, z) && libre(x + d.getStepX(), z + d.getStepZ()) && libre(x + 2 * d.getStepX(), z + 2 * d.getStepZ());
-            for (int j = -1; j <= 1 && cabe; j++) cabe = !libre(x - d.getStepX() + l.getStepX() * j, z - d.getStepZ() + l.getStepZ() * j) && libre(x + l.getStepX() * j, z + l.getStepZ() * j);
+            boolean cabe = libre(false, x, z) && libre(false, x + d.getStepX(), z + d.getStepZ()) && libre(false, x + 2 * d.getStepX(), z + 2 * d.getStepZ());
+            for (int j = -1; j <= 1 && cabe; j++) cabe = muro(x - d.getStepX() + l.getStepX() * j, z - d.getStepZ() + l.getStepZ() * j) && libre(false, x + l.getStepX() * j, z + l.getStepZ() * j);
             BlockPos p = new BlockPos(x, PIE, z);
             if (cabe && vale.test(p)) return new Puerta(p, d);
         }
@@ -194,15 +242,27 @@ public final class Nivel0 {
 
     public record Puerta(BlockPos pos, Direction mira) {}
 
-    /** Junto a las paredes y separados. */
+    private static boolean muro(int x, int z) {
+        return Math.abs(x) <= RADIO && Math.abs(z) <= RADIO && Plano.MURO.get(i(x, z));
+    }
+
+    /** Junto a las paredes y separados. En el piso de abajo hay menos. */
     static List<BlockPos> cofres(Random r) {
+        List<BlockPos> l = cofres(r, false, COFRES, 62);
+        l.addAll(cofres(r, true, COFRES_ABAJO, 80));
+        return l;
+    }
+
+    private static List<BlockPos> cofres(Random r, boolean abajo, int cuantos, int separacion) {
         List<BlockPos> l = new ArrayList<>();
-        for (int k = 0; k < 40000 && l.size() < COFRES; k++) {
+        for (int k = 0; k < 60000 && l.size() < cuantos; k++) {
             int x = r.nextInt(2 * RADIO - 1) - RADIO + 1, z = r.nextInt(2 * RADIO - 1) - RADIO + 1;
-            if (!libre(x, z) || libre(x + 1, z) && libre(x - 1, z) && libre(x, z + 1) && libre(x, z - 1)) continue;
+            if (!libre(abajo, x, z) || libre(abajo, x + 1, z) && libre(abajo, x - 1, z) && libre(abajo, x, z + 1) && libre(abajo, x, z - 1)) continue;
             boolean lejos = true;
-            for (BlockPos q : l) if (Math.hypot(q.getX() - x, q.getZ() - z) < 55) lejos = false;
-            if (lejos) l.add(new BlockPos(x, PIE, z));
+            for (BlockPos q : l) if (Math.hypot(q.getX() - x, q.getZ() - z) < separacion) lejos = false;
+            // Ni en el paso de una escalera.
+            for (Escalera e : Plano.ESCALERAS) if (e.sala(abajo, x, z)) lejos = false;
+            if (lejos) l.add(new BlockPos(x, pie(abajo), z));
         }
         return l;
     }
@@ -216,11 +276,13 @@ public final class Nivel0 {
             if (Math.max(Math.abs(x), Math.abs(z)) > RADIO) continue;
             l.pon(x, SUELO, z, Bloques.MOQUETA.get());
             boolean muro = Plano.MURO.get(i(x, z));
-            for (int y = PIE; y < TECHO; y++) l.pon(x, y, z, muro ? Blocks.STRIPPED_BIRCH_LOG : Blocks.AIR);
+            for (int y = PIE; y < TECHO; y++) l.pon(x, y, z, muro ? pared() : Blocks.AIR);
             // Fluorescentes en filas. Alguno está fundido, y hay partes enteras a oscuras.
             boolean tubo = !muro && Math.floorMod(x, 5) < 2 && Math.floorMod(z, 5) == 2, fundido = Mapa.azar(Math.floorDiv(x, 5), 17, Math.floorDiv(z, 5)) < 0.14 || Mapa.ruido(x - 900, z + 900, 30) > 0.55;
             l.pon(x, TECHO, z, tubo ? fundido ? Blocks.LIGHT_GRAY_CONCRETE : Blocks.OCHRE_FROGLIGHT : Blocks.SMOOTH_SANDSTONE);
+            Nivel1.columna(l, x, z);
         }
+        for (Escalera e : Plano.ESCALERAS) e.construir(l);
     }
 
     /** Chunks con un trozo de suelo falso, y la caverna en la que caen. */

@@ -18,14 +18,18 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -38,7 +42,8 @@ public final class Bloques {
     private static final DeferredRegister<Block> REGISTRO = DeferredRegister.create(ForgeRegistries.BLOCKS, Purgatorio.ID);
     public static final RegistryObject<Block> SUELO_FALSO = REGISTRO.register("suelo_falso", SueloFalso::new),
             UMBRAL = REGISTRO.register("umbral", Umbral::new), PUERTA_VERDE = REGISTRO.register("puerta_verde", PuertaVerde::new),
-            MOQUETA = REGISTRO.register("moqueta", () -> new Block(BlockBehaviour.Properties.copy(Blocks.BROWN_WOOL).noLootTable()));
+            MOQUETA = REGISTRO.register("moqueta", () -> new Block(BlockBehaviour.Properties.copy(Blocks.BROWN_WOOL).noLootTable())),
+            ESCALERA = REGISTRO.register("escalera_mecanica", EscaleraMecanica::new);
 
     private Bloques() {}
 
@@ -81,6 +86,38 @@ public final class Bloques {
         public void animateTick(BlockState s, Level nivel, BlockPos pos, RandomSource r) {
             if (r.nextInt(18) == 0) nivel.addParticle(new BlockParticleOption(ParticleTypes.FALLING_DUST, Blocks.YELLOW_TERRACOTTA.defaultBlockState()), pos.getX() + r.nextDouble(), pos.getY() + 1.12, pos.getZ() + r.nextDouble(), 0, 0, 0);
             if (r.nextInt(160) == 0) nivel.playLocalSound(pos, Sonidos.SUELO_FALSO, SoundSource.BLOCKS, 0.5F, 0.9F + r.nextFloat() * 0.2F, false);
+        }
+    }
+
+    /** Un peldaño que arrastra a quien lo pisa, hacia arriba o hacia abajo. */
+    public static final class EscaleraMecanica extends StairBlock {
+        public static final BooleanProperty SUBE = BooleanProperty.create("sube");
+        /** Lo que empuja en cada tick. Con el rozamiento sale a unos dos bloques por segundo. */
+        private static final double EMPUJE = 0.08, TOPE = 0.14;
+
+        EscaleraMecanica() {
+            super(Blocks.GRAY_CONCRETE::defaultBlockState, BlockBehaviour.Properties.of().sound(SoundType.METAL).strength(-1F, 3600000F).noLootTable());
+            registerDefaultState(defaultBlockState().setValue(SUBE, false));
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
+            super.createBlockStateDefinition(b);
+            b.add(SUBE);
+        }
+
+        /** A los jugadores los mueve su propio juego y a los demás el servidor: esto se llama en los dos. */
+        @Override
+        public void stepOn(Level nivel, BlockPos pos, BlockState s, Entity e) {
+            Direction d = s.getValue(SUBE) ? s.getValue(FACING) : s.getValue(FACING).getOpposite();
+            Vec3 v = e.getDeltaMovement();
+            if (v.x * d.getStepX() + v.z * d.getStepZ() < TOPE) e.setDeltaMovement(v.add(d.getStepX() * EMPUJE, 0, d.getStepZ() * EMPUJE));
+            super.stepOn(nivel, pos, s, e);
+        }
+
+        @Override
+        public void animateTick(BlockState s, Level nivel, BlockPos pos, RandomSource r) {
+            if (r.nextInt(220) == 0) nivel.playLocalSound(pos, Sonidos.ESCALERA, SoundSource.BLOCKS, 0.5F, 0.95F + r.nextFloat() * 0.1F, false);
         }
     }
 

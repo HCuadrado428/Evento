@@ -1,6 +1,7 @@
 package com.hcuadrado428.purgatorio;
 
 import com.hcuadrado428.purgatorio.mapa.Generador;
+import com.hcuadrado428.purgatorio.monstruos.Monstruos;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
@@ -29,6 +30,7 @@ public class Purgatorio {
         MinecraftForge.EVENT_BUS.register(Registro.class);
         MinecraftForge.EVENT_BUS.register(Acceso.class);
         Bloques.registrar(FMLJavaModLoadingContext.get().getModEventBus());
+        Monstruos.registrar(FMLJavaModLoadingContext.get().getModEventBus());
         FMLJavaModLoadingContext.get().getModEventBus().addListener((FMLCommonSetupEvent e) -> e.enqueueWork(() -> {
             Armas.enganchar();
             Pausa.enganchar();

@@ -269,5 +269,109 @@
         "name": "purgatorio:backrooms/suelo_falso"
       }
     ]
+  },
+  "backrooms.escalera": {
+    "subtitle": "subtitulo.purgatorio.backrooms.escalera",
+    "sounds": [
+      {
+        "name": "purgatorio:backrooms/escalera"
+      }
+    ]
+  },
+  "monstruo.empapelado.sale": {
+    "subtitle": "subtitulo.purgatorio.monstruo.empapelado.sale",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/empapelado_sale"
+      }
+    ]
+  },
+  "monstruo.lampara.sale": {
+    "subtitle": "subtitulo.purgatorio.monstruo.lampara.sale",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/lampara_sale"
+      }
+    ]
+  },
+  "monstruo.bulto.sale": {
+    "subtitle": "subtitulo.purgatorio.monstruo.bulto.sale",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/bulto_sale"
+      }
+    ]
+  },
+  "monstruo.empapelado.ambiente": {
+    "subtitle": "subtitulo.purgatorio.monstruo.empapelado.ambiente",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/empapelado_ambiente"
+      }
+    ]
+  },
+  "monstruo.lampara.ambiente": {
+    "subtitle": "subtitulo.purgatorio.monstruo.lampara.ambiente",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/lampara_ambiente"
+      }
+    ]
+  },
+  "monstruo.bulto.ambiente": {
+    "subtitle": "subtitulo.purgatorio.monstruo.bulto.ambiente",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/bulto_ambiente"
+      }
+    ]
+  },
+  "monstruo.empapelado.duele": {
+    "subtitle": "subtitulo.purgatorio.monstruo.empapelado.duele",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/empapelado_duele"
+      }
+    ]
+  },
+  "monstruo.lampara.duele": {
+    "subtitle": "subtitulo.purgatorio.monstruo.lampara.duele",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/lampara_duele"
+      }
+    ]
+  },
+  "monstruo.bulto.duele": {
+    "subtitle": "subtitulo.purgatorio.monstruo.bulto.duele",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/bulto_duele"
+      }
+    ]
+  },
+  "monstruo.empapelado.muere": {
+    "subtitle": "subtitulo.purgatorio.monstruo.empapelado.muere",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/empapelado_muere"
+      }
+    ]
+  },
+  "monstruo.lampara.muere": {
+    "subtitle": "subtitulo.purgatorio.monstruo.lampara.muere",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/lampara_muere"
+      }
+    ]
+  },
+  "monstruo.bulto.muere": {
+    "subtitle": "subtitulo.purgatorio.monstruo.bulto.muere",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/bulto_muere"
+      }
+    ]
   }
 }

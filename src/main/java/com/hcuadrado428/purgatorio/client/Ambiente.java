@@ -28,7 +28,7 @@ import java.util.function.BooleanSupplier;
 @Mod.EventBusSubscriber(modid = Purgatorio.ID, value = Dist.CLIENT)
 public final class Ambiente {
     private enum Sitio {
-        MAPA(Sonidos.MAPA, 0.5F), CUEVAS(Sonidos.CUEVAS, 0.3F), BACKROOMS(Sonidos.BACKROOMS, 0.8F);
+        MAPA(Sonidos.MAPA, 0.5F), CUEVAS(Sonidos.CUEVAS, 0.3F), BACKROOMS(Sonidos.BACKROOMS, 0.8F), ALMACEN(Sonidos.CUEVAS, 0.45F);
 
         final SoundEvent sonido;
         final float volumen;
@@ -73,13 +73,13 @@ public final class Ambiente {
             peligro = new Bucle(Sonidos.FUERA, SoundSource.PLAYERS, 0.9F, 10, () -> fuera);
             mc.getSoundManager().play(peligro);
         }
-        if (aqui != Sitio.BACKROOMS) grito = Math.max(grito, GRITO_MIN / 2);
+        if (aqui != Sitio.BACKROOMS && aqui != Sitio.ALMACEN) grito = Math.max(grito, GRITO_MIN / 2);
         else if (--grito <= 0) gritar(mc);
     }
 
     private static Sitio donde(LocalPlayer p) {
         if (p.level().dimension() != Arena.DIMENSION) return null;
-        if (Nivel0.dentro(p.getY())) return Sitio.BACKROOMS;
+        if (Nivel0.dentro(p.getY())) return Nivel0.abajo(p.getY()) ? Sitio.ALMACEN : Sitio.BACKROOMS;
         return Mapa.bajoTecho(p.getBlockX(), p.getBlockY(), p.getBlockZ()) ? Sitio.CUEVAS : Sitio.MAPA;
     }
 

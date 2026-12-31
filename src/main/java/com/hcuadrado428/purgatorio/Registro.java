@@ -1,6 +1,5 @@
 package com.hcuadrado428.purgatorio;
 
-import com.hcuadrado428.purgatorio.mapa.Mapa;
 import com.mojang.logging.LogUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;

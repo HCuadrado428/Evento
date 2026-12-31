@@ -27,6 +27,7 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio arena cueva <bioma>` | A una caverna de ese bioma: `jardin`, `osario`, `mina`, `setas`, `raices`, `profunda`, `glaciar`, `geoda`, `goteras`, `templo`, `magma`, `carmesi`, `distorsion`, `mar`, `luciernagas`, `arrecife`, `panal`, `cobre`, `ruedo` |
 | `/purgatorio arena hito <lugar>` | A un lugar con nombre: `menhires`, `puente_roto`, `reloj`, `corro`, `barco`, `portico`, `galeon`, `geoda`, `mano`, `oasis`, `organo`, `hongo_azul` |
 | `/purgatorio arena backrooms` / `puerta_verde` | A un punto cualquiera de las backrooms, o junto a la salida más cercana |
+| `/purgatorio arena escalera bajar` / `subir` | A la escalera mecánica más cercana, arriba o abajo |
 | `/purgatorio arena volver` | Te devuelve a donde estabas |
 | `/purgatorio zona centro <tamaño>` | Centra la zona donde estás |
 | `/purgatorio zona cerrar <tamaño> <segundos>` | La cierra poco a poco |
@@ -91,6 +92,7 @@ Treinta y dos propios, en `assets/purgatorio/sounds`. Para cambiar uno basta con
 | `evento.puerta`, `evento.salvado`, `evento.ultimo` | Puerta final, quien la cruza y cuando queda uno |
 | `evento.revelar`, `evento.pausa`, `evento.sigue` | Órdenes de los admins |
 | `ambiente.mapa`, `ambiente.cuevas`, `ambiente.backrooms` | De fondo en cada sitio, con el volumen de «Ambiente» de cada jugador |
+| `monstruo.<cual>.*` | `sale`, `ambiente`, `duele` y `muere` de `empapelado`, `lampara` y `bulto` |
 | `backrooms.*` | Caer, salir, llevar un rato, cofre bueno, suelo falso y gritos a lo lejos cada uno a tres minutos |
 
 Once son de Pixabay (licencia de contenido de Pixabay). Los demás están montados con sonidos CC0 de Kenney, SFX Kit y las colecciones CC0 de OpenGameArt.
@@ -109,19 +111,31 @@ La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques: 12 b
 
 ## Backrooms
 
-Debajo de las cuevas hay una capa de bedrock, y debajo, un laberinto de 501 x 501 bloques centrado bajo la plaza. Se entra pisando suelo falso: hay unos 90 trozos repartidos por las cavernas del piso de abajo, iguales que el suelo de alrededor. De cerca se oye un zumbido y cae algo de polvo amarillo. Quien cae aparece en un punto al azar, sin daño.
+Debajo de las cuevas hay una capa de bedrock, y debajo, un laberinto de 641 x 641 bloques centrado bajo la plaza, de dos pisos. Se entra pisando suelo falso: hay unos 90 trozos repartidos por las cavernas del piso de abajo, iguales que el suelo de alrededor. De cerca se oye un zumbido y cae algo de polvo amarillo. Quien cae aparece en el piso de arriba, en un punto al azar y sin daño, lejos de los demás y de cualquier monstruo.
 
-Aguantar tiene premio y castigo. Los primeros 20 segundos no pasa nada; después puede haber un hostil más alrededor cada 25 segundos (`segundosBackrooms`), hasta 14. Persiguen a quien esté y no sueltan munición. Los 40 cofres deciden su botín al abrirlos, según el tiempo que lleve dentro quien los abre:
+El segundo piso es un almacén a oscuras. Se baja por cinco escaleras mecánicas, una hacia el centro de cada cuadrante y otra cerca del medio, con un carril que baja y otro que sube. Abajo los cofres son un nivel mejores y hay hasta cuatro hostiles más, pero no hay puertas verdes: para salir hay que volver a subir.
+
+Aguantar tiene premio y castigo. A quien acaba de llegar no le hace caso nadie durante 45 segundos, salvo que pegue él primero. Después puede haber un hostil más alrededor cada 25 segundos (`segundosBackrooms`), hasta 14. Aparecen a más de 28 bloques de cualquiera y sin que se les vea; los primeros minutos dan vueltas y solo persiguen a quien ven, y a partir de los dos minutos salen a buscarlo. No sueltan munición. Los 46 cofres de arriba y los 26 de abajo deciden su botín al abrirlos, según el tiempo que lleve dentro quien los abre:
 
 | Tiempo | Hostiles nuevos | Cofre |
 |---|---|---|
-| Menos de 2 min | Husk, zombi, lepisma | La mitad como arriba y la mitad de lo bueno, y algo más de ocasiones de arma o munición |
-| De 2 a 5 min | Arqueros, arañas, creepers y, al final, endermen | Nada corriente, hierro seguro, a veces manzana dorada y el triple de ocasiones de arma o munición |
+| Menos de 2 min | El Bulto, husk, lepisma | La mitad como arriba y la mitad de lo bueno, y algo más de ocasiones de arma o munición |
+| De 2 a 5 min | El Empapelado y la Lámpara ya sueltos, arañas, arqueros y, al final, endermen | Nada corriente, hierro seguro, a veces manzana dorada y el triple de ocasiones de arma o munición |
 | Más de 5 min | Vindicadores y esqueletos del Wither | Premio gordo: arma llena con repuesto y munición, hierro, manzana dorada y, la mitad de las veces, diamante |
+
+Los monstruos propios se hacen pasar por el sitio:
+
+| Monstruo | Escondido | Cómo sale | Vida y daño |
+|---|---|---|---|
+| El Empapelado (`purgatorio:empapelado`) | Pegado a una pared, del mismo papel | Se despega si alguien a menos de 7 bloques deja de mirarle, o se le arrima mucho. Pega a casi 3 bloques. El fuego le hace el doble | 34 y 6 |
+| La Lámpara (`purgatorio:lampara`) | Dos bloques de ranaluz, como las demás del techo. De tarde en tarde parpadea | Se descuelga cuando pasan por debajo. Es rápida | 18 y 4 |
+| El Bulto (`purgatorio:bulto`) | Bajo la moqueta; se ve moverse | Abre la boca a menos de 3 bloques. Solo en el piso de arriba | 26 y 5 |
+
+Alrededor de cada jugador hay de dos a cuatro al acecho, aparte de los que andan sueltos. Sus modelos están en `client/monstruos` y sus texturas son propias, pintadas con las paletas de los bloques de los que se disfrazan; escondidos usan la textura del bloque de verdad.
 
 Los premios gordos van contados por partida (`premiosBackrooms`, 8). Al salir o desconectarse, el tiempo vuelve a cero. Las paredes no se rompen ni se puede colocar nada.
 
-Se sale tocando una de las cuatro puertas verdes, una por cuadrante, que dejan junto al portal de la plaza. Cambian de sitio en cada partida, y también si la zona las deja fuera. Si se cierran las cuevas, aquí también se hunden. El laberinto está en `mapa/Nivel0` y lo que pasa dentro, en `Backrooms`.
+Se sale tocando una de las cuatro puertas verdes, una por cuadrante, que dejan junto al portal de la plaza. Cambian de sitio en cada partida, y también si la zona las deja fuera. Si se cierran las cuevas, aquí también se hunden. El laberinto está en `mapa/Nivel0` (arriba), `mapa/Nivel1` (abajo) y `mapa/Escalera`, y lo que pasa dentro, en `Backrooms`.
 
 ## Mobs
 

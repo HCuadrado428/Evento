@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=east,sube=true": {
+      "model": "purgatorio:block/escalera_sube"
+    },
+    "facing=east,sube=false": {
+      "model": "purgatorio:block/escalera_baja"
+    },
+    "facing=south,sube=true": {
+      "model": "purgatorio:block/escalera_sube",
+      "y": 90
+    },
+    "facing=south,sube=false": {
+      "model": "purgatorio:block/escalera_baja",
+      "y": 90
+    },
+    "facing=west,sube=true": {
+      "model": "purgatorio:block/escalera_sube",
+      "y": 180
+    },
+    "facing=west,sube=false": {
+      "model": "purgatorio:block/escalera_baja",
+      "y": 180
+    },
+    "facing=north,sube=true": {
+      "model": "purgatorio:block/escalera_sube",
+      "y": 270
+    },
+    "facing=north,sube=false": {
+      "model": "purgatorio:block/escalera_baja",
+      "y": 270
+    }
+  }
+}

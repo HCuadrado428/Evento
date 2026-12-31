@@ -19,7 +19,7 @@ import java.util.Random;
  */
 public final class Mapa {
     /** Se sube con cada cambio del diseño: los mundos con otro número regeneran la arena. */
-    public static final int VERSION = 9;
+    public static final int VERSION = 10;
     /** Lado de la zona segura inicial; más allá solo hay montaña. */
     public static final int LADO = 1600;
     static final int SUELO = 70, AGUA = 66, FONDO = -92;
@@ -504,9 +504,9 @@ public final class Mapa {
         return Cuevas.orilla(Cuevas.caverna(Grutas.Gruta.valueOf(id.toUpperCase(java.util.Locale.ROOT))));
     }
 
-    /** Bioma subterráneo de un punto, o -1 si está cerca de la superficie. El de las backrooms va detrás de todos. */
+    /** Bioma subterráneo de un punto, o -1 si está cerca de la superficie. Los de las backrooms, uno por piso, van detrás de todos. */
     static int bajoTierra(int x, int y, int z) {
-        if (Nivel0.dentro(y)) return Grutas.Gruta.values().length;
+        if (Nivel0.dentro(y)) return Grutas.Gruta.values().length + (Nivel0.abajo(y) ? 1 : 0);
         return y > 44 || y > altura(x, z) - 10 ? -1 : Cuevas.gruta(x, y, z).ordinal();
     }
 

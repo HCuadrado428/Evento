@@ -13,7 +13,16 @@ public final class Sonidos {
             ULTIMO = de("evento.ultimo"), FIN = de("evento.fin"), PAUSA = de("evento.pausa"), SIGUE = de("evento.sigue");
     public static final SoundEvent MAPA = de("ambiente.mapa"), CUEVAS = de("ambiente.cuevas"), BACKROOMS = de("ambiente.backrooms");
     public static final SoundEvent GRITO = de("backrooms.grito"), CAIDA = de("backrooms.caida"), SALIDA = de("backrooms.salida"), RATO = de("backrooms.rato"),
-            COFRE = de("backrooms.cofre"), SUELO_FALSO = de("backrooms.suelo_falso");
+            COFRE = de("backrooms.cofre"), SUELO_FALSO = de("backrooms.suelo_falso"), ESCALERA = de("backrooms.escalera");
+
+    /** Los de un monstruo. */
+    public record Voz(SoundEvent sale, SoundEvent ambiente, SoundEvent duele, SoundEvent muere) {
+        private static Voz de(String quien) {
+            return new Voz(Sonidos.de("monstruo." + quien + ".sale"), Sonidos.de("monstruo." + quien + ".ambiente"), Sonidos.de("monstruo." + quien + ".duele"), Sonidos.de("monstruo." + quien + ".muere"));
+        }
+    }
+
+    public static final Voz EMPAPELADO = Voz.de("empapelado"), LAMPARA = Voz.de("lampara"), BULTO = Voz.de("bulto");
 
     private Sonidos() {}
 

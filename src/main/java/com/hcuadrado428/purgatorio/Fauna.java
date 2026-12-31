@@ -55,6 +55,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.Predicate;
 
 /**
  * Los mobs que aparecen solos, según el bioma: animales y hostiles vanilla y, si está Archie's Dinosaurs, sus dinosaurios
@@ -436,6 +437,11 @@ public final class Fauna {
     }
 
     private static Mob crear(ServerLevel nivel, Bicho q, BlockPos pos, boolean hostil, int caverna) {
+        return crear(nivel, q, pos, hostil, caverna, m -> true);
+    }
+
+    /** {@code coloca} lo deja en su sitio antes de que entre en el mundo, o dice que no puede. */
+    private static Mob crear(ServerLevel nivel, Bicho q, BlockPos pos, boolean hostil, int caverna, Predicate<Mob> coloca) {
         Mob m = q.tipo.create(nivel);
         if (m == null) return null;
         RandomSource r = nivel.getRandom();
@@ -475,12 +481,12 @@ public final class Fauna {
             vida.setBaseValue(Math.max(Math.min(20, vida.getBaseValue()), vida.getBaseValue() * Config.FUERZA_DINOS.get()));
             m.setHealth(m.getMaxHealth());
         }
-        return nivel.addFreshEntity(m) ? m : null;
+        return coloca.test(m) && nivel.addFreshEntity(m) ? m : null;
     }
 
-    /** Uno de los que persiguen a quien está en las backrooms. */
-    static Mob deBackrooms(ServerLevel nivel, EntityType<? extends Mob> tipo, BlockPos pos) {
-        return crear(nivel, b(tipo, 1, 1), pos, true, BACKROOMS);
+    /** Uno de los de las backrooms. */
+    static Mob deBackrooms(ServerLevel nivel, EntityType<? extends Mob> tipo, BlockPos pos, Predicate<Mob> coloca) {
+        return crear(nivel, b(tipo, 1, 1), pos, true, BACKROOMS, coloca);
     }
 
     static boolean esDeBackrooms(Entity e) {

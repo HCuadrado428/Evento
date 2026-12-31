@@ -6,7 +6,6 @@ import com.hcuadrado428.purgatorio.Red.Fila;
 import com.hcuadrado428.purgatorio.Red.Tipo;
 import com.hcuadrado428.purgatorio.Rol;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;

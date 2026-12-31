@@ -47,7 +47,7 @@ public final class Generador extends ChunkGenerator {
         fuentes.register(bus);
     }
 
-    /** Un bioma por zona, en el orden de {@link Mapa.Zona}, detrás uno por bioma subterráneo y al final el de las backrooms. */
+    /** Un bioma por zona, en el orden de {@link Mapa.Zona}, detrás uno por bioma subterráneo y al final los de los dos pisos de las backrooms. */
     public static final class Biomas extends BiomeSource {
         static final Codec<Biomas> CODEC = Biome.CODEC.listOf().fieldOf("biomes").xmap(Biomas::new, b -> b.biomas).codec();
         private final List<Holder<Biome>> biomas;
@@ -70,6 +70,8 @@ public final class Generador extends ChunkGenerator {
         public Holder<Biome> getNoiseBiome(int x, int y, int z, Climate.Sampler s) {
             // Los mundos creados antes de que las cuevas tuvieran bioma propio usan en ellas el de la superficie.
             int g = y << 2 > 48 ? -1 : Mapa.bajoTierra(x << 2, y << 2, z << 2), i = Mapa.Zona.values().length + g;
+            // Tampoco tienen el del piso de abajo.
+            if (g >= 0 && i == biomas.size()) i--;
             return biomas.get(g >= 0 && i < biomas.size() ? i : Mapa.zona(x << 2, z << 2).ordinal());
         }
     }
