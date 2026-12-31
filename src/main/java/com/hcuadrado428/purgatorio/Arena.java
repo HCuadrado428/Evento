@@ -94,6 +94,12 @@ public final class Arena {
         return datos.jugando(p.getUUID()) && datos.fichas.get(p.getUUID()).guardado != null;
     }
 
+    /** En pausa, ni la protección ni la pelea se gastan. */
+    static void pararRelojes() {
+        protegidos.replaceAll((id, hasta) -> hasta + 1);
+        combate.replaceAll((id, hasta) -> hasta + 1);
+    }
+
     static void olvidar() {
         protegidos.clear();
         combate.clear();
@@ -114,7 +120,7 @@ public final class Arena {
         }
         // Uno por tick: aparecer puede generar terreno y no conviene hacerlo con todos a la vez.
         if (!jugadores.isEmpty()) ajustar(jugadores.get(tick % jugadores.size()));
-        if (datos.puerta != null) {
+        if (datos.puerta != null && !Pausa.en(server)) {
             AABB hueco = huecoPuerta(datos);
             for (ServerPlayer p : List.copyOf(jugadores)) {
                 if (p.level().dimension() == DIMENSION && participa(p) && p.isAlive() && p.getBoundingBox().intersects(hueco)) probarPuerta(p, datos);
@@ -194,6 +200,7 @@ public final class Arena {
     static void ajustar(ServerPlayer p) {
         DatosEvento datos = DatosEvento.de(p.server);
         Ficha f = datos.fichas.get(p.getUUID());
+        if (p.hasDisconnected()) return;
         minimapa(p);
         if (f == null) return;
         if (!p.isAlive()) return;
@@ -456,9 +463,9 @@ public final class Arena {
     }
 
     /** Mientras se cierra se va apuntando por dónde va. Sin nadie conectado se queda quieta. */
-    private static void tickZona(MinecraftServer server, DatosEvento datos) {
+    static void tickZona(MinecraftServer server, DatosEvento datos) {
         if (datos.zonaTam == datos.zonaObjetivo) return;
-        boolean nadie = Evento.vacio(server);
+        boolean nadie = Evento.parado(server);
         if (zonaParada && nadie) return;
         if (!zonaParada) recordarZona(server);
         if (zonaParada == nadie || datos.zonaTam == datos.zonaObjetivo) return;
@@ -761,7 +768,8 @@ public final class Arena {
         protegidos.remove(p.getUUID());
         sinMapa.remove(p.getUUID());
         Integer hasta = combate.remove(p.getUUID());
-        if (hasta == null || p.server.getTickCount() >= hasta || Evento.cerrando(p.server) || !participa(p) || !p.isAlive()) return;
+        if (hasta == null || p.server.getTickCount() >= hasta || Evento.cerrando(p.server) || Pausa.en(p.server) || !participa(p) || !p.isAlive()) return;
+        Registro.apuntar(p, null);
         Inventarios.soltar(p);
         Evento.contarMuerte(p);
         p.setHealth(p.getMaxHealth());

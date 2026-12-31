@@ -25,8 +25,14 @@ public class Purgatorio {
         MinecraftForge.EVENT_BUS.register(Armas.class);
         MinecraftForge.EVENT_BUS.register(Modernos.class);
         MinecraftForge.EVENT_BUS.register(Backrooms.class);
+        MinecraftForge.EVENT_BUS.register(Pausa.class);
+        MinecraftForge.EVENT_BUS.register(Registro.class);
+        MinecraftForge.EVENT_BUS.register(Acceso.class);
         Bloques.registrar(FMLJavaModLoadingContext.get().getModEventBus());
-        FMLJavaModLoadingContext.get().getModEventBus().addListener((FMLCommonSetupEvent e) -> e.enqueueWork(Armas::enganchar));
+        FMLJavaModLoadingContext.get().getModEventBus().addListener((FMLCommonSetupEvent e) -> e.enqueueWork(() -> {
+            Armas.enganchar();
+            Pausa.enganchar();
+        }));
         FMLJavaModLoadingContext.get().getModEventBus().addListener((ModConfigEvent.Reloading e) -> Armas.olvidarFactores());
         Generador.registrar(FMLJavaModLoadingContext.get().getModEventBus());
         MinecraftForge.EVENT_BUS.addListener(Comandos::registrar);

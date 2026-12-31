@@ -97,7 +97,7 @@ public final class Minieventos {
     private static void tickCuevas(MinecraftServer server, DatosEvento datos) {
         if (datos.cuevas < 0) return;
         if (datos.cuevas > 0) {
-            if (Evento.vacio(server)) return;
+            if (Evento.parado(server)) return;
             datos.cuevas--;
             if (datos.cuevas == 0) {
                 hundir(server, datos);
@@ -176,7 +176,7 @@ public final class Minieventos {
     }
 
     private static void tickCaliente(MinecraftServer server, DatosEvento datos) {
-        if (datos.caliente == null || Evento.vacio(server)) return;
+        if (datos.caliente == null || Evento.parado(server)) return;
         if (--datos.calienteTicks <= 0) {
             enfriar(server, true);
             return;

@@ -15,6 +15,10 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio panel` | Rangos, vidas e inicio o fin del evento |
 | `/purgatorio iniciar` / `detener` / `estado` | Control del evento |
 | `/purgatorio gracia <minutos>` | Alarga o acorta la tregua sin PvP del principio (30 minutos, `gracia` en la configuración); 0 la termina |
+| `/purgatorio pausa` / `seguir` | Congela la partida sin apagar el servidor, y la reanuda tras cinco segundos de aviso |
+| `/purgatorio muertes [página]` / `muertes de <jugador> [página]` | Quién mató a quién, con qué, dónde y cuándo. Al pulsar una se escribe el comando para ir al sitio |
+| `/purgatorio bajas` | Clasificación de bajas y muertes |
+| `/purgatorio mods` / `de <jugador>` / `permitir <mods>` / `prohibir <mod>` / `copiar` | Qué mods pueden traer los jugadores. `copiar` añade todos los que lleve quien lo escribe |
 | `/purgatorio rol <jugador> <rango>` | Cambia el rango |
 | `/purgatorio vidas <jugador> <n>` / `revivir <jugador>` | Cambia las vidas o readmite a un eliminado |
 | `/purgatorio preparar` | Centra la zona, registra los cofres del mapa y genera el terreno |
@@ -56,6 +60,20 @@ El evento sigue donde estaba al cerrar y volver a abrir el servidor: tregua, zon
 - El estado está en `world/data/purgatorio.dat`, y el anterior en `purgatorio.dat_copia`. Si el primero se rompe, al abrir se recupera solo de la copia.
 
 Todo lo que deba seguir igual al volver a abrir va en `DatosEvento`, no en variables estáticas.
+
+## Pausa
+
+Quien juega no se mueve, ni pega, ni usa nada, ni recibe daño; los mobs de la arena se quedan quietos, y se paran la tregua, la zona, las cuevas, el punto caliente, los cofres, los suministros y el tiempo en las backrooms. Quien estaba en el aire cae sin hacerse daño. Desconectarse en pausa nunca cuesta una vida. Los admins siguen moviéndose y sus órdenes funcionan. Se guarda con el evento: si se cierra el servidor en pausa, sigue en pausa al abrir.
+
+## Muertes
+
+Cada muerte de la partida se añade al momento a `world/data/purgatorio_muertes.tsv`, que se abre con cualquier hoja de cálculo. Si alguien cae a la lava o al vacío peleando, la baja se le apunta a quien peleaba con él. Al empezar otra partida, el archivo anterior se aparta con su fecha.
+
+## Control de mods
+
+Al entrar, Forge dice qué mods trae cada jugador. Valen los que tenga el servidor y los de `modsPermitidos`; con cualquier otro no se entra, y al jugador se le dice cuáles le sobran. Los admins reciben un aviso con un botón para permitirlos, y a ellos no se les echa. `controlMods` puede ser `EXPULSAR`, `AVISAR` o `NADA`.
+
+Es un filtro, no una garantía: no ve paquetes de texturas ni a quien sepa esconder un mod. Los mods que van dentro de otros también cuentan, así que al cambiar el modpack conviene entrar con él y usar `/purgatorio mods copiar`.
 
 ## Mapa
 

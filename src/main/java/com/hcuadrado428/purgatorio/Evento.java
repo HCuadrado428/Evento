@@ -60,6 +60,11 @@ public final class Evento {
         return server.getPlayerList().getPlayerCount() == 0;
     }
 
+    /** No corre ningún reloj de la partida. */
+    static boolean parado(MinecraftServer server) {
+        return vacio(server) || Pausa.en(server);
+    }
+
     // ---------------------------------------------------------------- inicio y fin
 
     public static boolean enCuentaAtras() {
@@ -80,6 +85,8 @@ public final class Evento {
         expulsiones.clear();
         DatosEvento datos = DatosEvento.de(server);
         datos.enMarcha = true;
+        datos.pausa = -1;
+        Registro.nuevaPartida(server);
         datos.gracia = Config.GRACIA.get() * 1200;
         datos.fichas.values().forEach(f -> {
             f.vidas = f.rol.vidasMaximas();
@@ -114,6 +121,7 @@ public final class Evento {
         if (!datos.enMarcha && !enCuentaAtras()) return false;
         boolean estabaEnMarcha = datos.enMarcha;
         cuentaAtras = -1;
+        Pausa.olvidar(server);
         datos.enMarcha = false;
         datos.gracia = 0;
         quitarBarraGracia();
@@ -160,7 +168,7 @@ public final class Evento {
     }
 
     private static void tickGracia(MinecraftServer server) {
-        if (!enGracia(server) || vacio(server)) return;
+        if (!enGracia(server) || parado(server)) return;
         DatosEvento datos = DatosEvento.de(server);
         datos.gracia--;
         if (datos.gracia == 0) {
@@ -248,6 +256,7 @@ public final class Evento {
     public static void alMorir(LivingDeathEvent e) {
         if (e.getEntity() instanceof ServerPlayer p && !(p instanceof FakePlayer) && DatosEvento.de(p.server).enMarcha) {
             muertesPendientes.add(p);
+            Registro.apuntar(p, e.getSource());
             if (Arena.participa(p)) Inventarios.soltar(p);
         }
     }
@@ -258,6 +267,7 @@ public final class Evento {
         Ficha f = ficha(server, p.getGameProfile());
         if (!datos.jugando(p.getUUID())) return;
         f.vidas--;
+        Registro.confirmar(p, f.vidas);
         if (f.vidas == 0) {
             eliminar(server, p.getUUID(), f);
         } else {
@@ -328,13 +338,16 @@ public final class Evento {
             if (--cuentaAtras == 0) comenzar(server);
         }
 
+        Pausa.alTick(server);
         tickGracia(server);
         Arena.alTick(server);
-        Cofres.alTick(server);
-        Mobs.alTick(server);
-        Fauna.alTick(server);
-        Backrooms.alTick(server);
-        Minieventos.alTick(server);
+        if (!Pausa.en(server)) {
+            Cofres.alTick(server);
+            Mobs.alTick(server);
+            Fauna.alTick(server);
+            Backrooms.alTick(server);
+            Minieventos.alTick(server);
+        }
         if (server.getTickCount() % 20 == 7 && Config.NOMBRES_LUGARES.get()) decirLugares(server);
 
         if (!expulsiones.isEmpty()) {

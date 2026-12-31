@@ -21,7 +21,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class Red {
-    private static final String VERSION = "5";
+    private static final String VERSION = "6";
     private static final SimpleChannel CANAL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Purgatorio.ID, "principal"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -71,6 +71,17 @@ public final class Red {
         }
     }
 
+    /** Partida en pausa: el cliente deja de andar y de saltar. */
+    public record Quieto(boolean si) {
+        void escribir(FriendlyByteBuf b) {
+            b.writeBoolean(si);
+        }
+
+        static Quieto leer(FriendlyByteBuf b) {
+            return new Quieto(b.readBoolean());
+        }
+    }
+
     /** Rayo de luz que sale de ese bloque. */
     public record Haz(BlockPos pos, int color) {}
 
@@ -110,6 +121,7 @@ public final class Red {
         CANAL.registerMessage(1, Panel.class, Panel::escribir, Panel::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
         CANAL.registerMessage(3, Minimapa.class, Minimapa::escribir, Minimapa::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
         CANAL.registerMessage(4, Haces.class, Haces::escribir, Haces::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
+        CANAL.registerMessage(5, Quieto.class, Quieto::escribir, Quieto::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
         CANAL.registerMessage(2, Accion.class, Accion::escribir, Accion::leer, (m, c) -> {
             ServerPlayer emisor = c.get().getSender();
             c.get().enqueueWork(() -> atender(emisor, m));

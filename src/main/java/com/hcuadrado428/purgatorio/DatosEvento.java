@@ -89,6 +89,8 @@ public class DatosEvento extends SavedData {
     public final Map<UUID, Integer> abajo = new HashMap<>();
     /** Trozos de mapa que quedan por generar de {@code /purgatorio preparar}, y mobs que un admin quiere mantener. */
     public int chunksPendientes, mantener;
+    /** Hora del mundo a la que se puso en pausa, o -1 si no lo está. */
+    public long pausa = -1;
     /** Premios gordos que ya han salido en esta partida en los cofres de las backrooms. */
     public int gordos;
     /** Base central de la puerta, o null si está cerrada. */
@@ -243,6 +245,7 @@ public class DatosEvento extends SavedData {
         d.gordos = tag.getInt("gordos");
         d.chunksPendientes = tag.getInt("chunksPendientes");
         d.mantener = tag.getInt("mantener");
+        d.pausa = tag.contains("pausa") ? tag.getLong("pausa") : -1;
         if (tag.contains("puerta")) {
             d.puerta = BlockPos.of(tag.getLong("puerta"));
             d.puertaEje = tag.getBoolean("puertaEjeZ") ? Direction.Axis.Z : Direction.Axis.X;
@@ -296,6 +299,7 @@ public class DatosEvento extends SavedData {
         tag.putInt("gordos", gordos);
         tag.putInt("chunksPendientes", chunksPendientes);
         tag.putInt("mantener", mantener);
+        tag.putLong("pausa", pausa);
         tag.putInt("cuevas", cuevas);
         if (caliente != null) tag.putString("caliente", caliente);
         tag.putInt("calienteTicks", calienteTicks);

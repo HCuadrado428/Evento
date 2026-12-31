@@ -3,21 +3,25 @@ package com.hcuadrado428.purgatorio;
 import com.hcuadrado428.purgatorio.mapa.Mapa;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.GameProfileArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.event.RegisterCommandsEvent;
 
 import java.util.Collection;
+import java.util.List;
 
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
@@ -141,6 +145,37 @@ public final class Comandos {
                 }))
                 .then(literal("iniciar").executes(c -> responder(c, Evento.iniciar(c.getSource().getServer()), "iniciar")))
                 .then(literal("detener").executes(c -> responder(c, Evento.detener(c.getSource().getServer()), "detener")))
+                .then(literal("pausa").executes(c -> responder(c, Pausa.poner(c.getSource().getServer()), "pausa")))
+                .then(literal("seguir").executes(c -> responder(c, Pausa.seguir(c.getSource().getServer()), "seguir")))
+                .then(literal("muertes").executes(c -> muertes(c, null, 1))
+                        .then(argument("pagina", IntegerArgumentType.integer(1, 10000)).executes(c -> muertes(c, null, IntegerArgumentType.getInteger(c, "pagina"))))
+                        .then(literal("de").then(argument("nombre", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(DatosEvento.de(c.getSource().getServer()).fichas.values().stream().map(f -> f.nombre), b))
+                                .executes(c -> muertes(c, StringArgumentType.getString(c, "nombre"), 1))
+                                .then(argument("pagina", IntegerArgumentType.integer(1, 10000)).executes(c -> muertes(c, StringArgumentType.getString(c, "nombre"), IntegerArgumentType.getInteger(c, "pagina")))))))
+                .then(literal("bajas").executes(Comandos::bajas))
+                .then(literal("mods").executes(c -> {
+                            c.getSource().sendSuccess(() -> Component.translatable("purgatorio.mods.lista", String.join(", ", Acceso.permitidos())), false);
+                            return 1;
+                        })
+                        .then(literal("de").then(argument("jugador", EntityArgument.player()).executes(c -> {
+                            ServerPlayer p = EntityArgument.getPlayer(c, "jugador");
+                            List<String> mods = Acceso.mods(p);
+                            if (mods == null) return responder(c, false, "mods.de");
+                            List<String> sobran = Acceso.sobran(mods), suyos = mods.stream().filter(m -> !ModList.get().isLoaded(m)).sorted().toList();
+                            c.getSource().sendSuccess(() -> Component.translatable("purgatorio.mods.de", p.getGameProfile().getName(), mods.size(), String.join(", ", suyos), sobran.isEmpty() ? "-" : String.join(", ", sobran)), false);
+                            return 1;
+                        })))
+                        .then(literal("permitir").then(argument("mods", StringArgumentType.greedyString()).executes(c ->
+                                decir(c, "purgatorio.mods.permitidos", Acceso.permitir(List.of(StringArgumentType.getString(c, "mods").trim().split("[ ,]+")))))))
+                        .then(literal("prohibir").then(argument("mod", StringArgumentType.word()).suggests((c, b) -> SharedSuggestionProvider.suggest(Acceso.permitidos(), b))
+                                .executes(c -> responder(c, Acceso.prohibir(StringArgumentType.getString(c, "mod")), "mods.prohibir"))))
+                        // Con el modpack bueno puesto, el admin apunta de una vez todo lo que trae.
+                        .then(literal("copiar").executes(c -> {
+                            List<String> mods = Acceso.mods(c.getSource().getPlayerOrException());
+                            if (mods == null) return responder(c, false, "mods.de");
+                            return decir(c, "purgatorio.mods.permitidos", Acceso.permitir(mods));
+                        })))
                 .then(literal("gracia").then(argument("minutos", IntegerArgumentType.integer(0, 600)).executes(c ->
                         responder(c, Evento.ponerGracia(c.getSource().getServer(), IntegerArgumentType.getInteger(c, "minutos")), "gracia"))))
                 .then(literal("estado").executes(Comandos::estado))
@@ -262,12 +297,33 @@ public final class Comandos {
         return revividos;
     }
 
+    private static int muertes(CommandContext<CommandSourceStack> c, String nombre, int pagina) {
+        List<Registro.Muerte> l = Registro.buscar(c.getSource().getServer(), nombre);
+        if (l.isEmpty()) return responder(c, false, "muertes");
+        int paginas = (l.size() + Registro.POR_PAGINA - 1) / Registro.POR_PAGINA, p = Math.min(pagina, paginas);
+        c.getSource().sendSuccess(() -> Component.translatable("purgatorio.registro.titulo", l.size(), p, paginas).withStyle(ChatFormatting.GOLD), false);
+        for (Registro.Muerte m : l.subList((p - 1) * Registro.POR_PAGINA, Math.min(l.size(), p * Registro.POR_PAGINA))) c.getSource().sendSuccess(() -> Registro.fila(m), false);
+        return l.size();
+    }
+
+    private static int bajas(CommandContext<CommandSourceStack> c) {
+        List<Registro.Marca> l = Registro.clasificacion(c.getSource().getServer());
+        if (l.isEmpty()) return responder(c, false, "muertes");
+        for (int i = 0; i < Math.min(15, l.size()); i++) {
+            int puesto = i + 1;
+            Registro.Marca m = l.get(i);
+            c.getSource().sendSuccess(() -> Component.translatable("purgatorio.registro.marca", puesto, m.nombre(), m.bajas(), m.muertes()), false);
+        }
+        return l.size();
+    }
+
     private static int estado(CommandContext<CommandSourceStack> c) {
         Red.Panel datos = Evento.datosPanel(c.getSource().getServer(), false);
         c.getSource().sendSuccess(() -> Component.translatable(datos.enMarcha() ? "purgatorio.estado.en_marcha"
                 : datos.cuentaAtras() >= 0 ? "purgatorio.estado.cuenta" : "purgatorio.estado.parado", datos.cuentaAtras()), false);
         DatosEvento d = DatosEvento.de(c.getSource().getServer());
         if (d.enMarcha) {
+            if (d.pausa >= 0) c.getSource().sendSuccess(() -> Component.translatable("purgatorio.pausa").withStyle(ChatFormatting.AQUA), false);
             if (d.gracia > 0) c.getSource().sendSuccess(() -> Component.translatable("purgatorio.gracia.barra", Minieventos.reloj(d.gracia / 20)), false);
             c.getSource().sendSuccess(() -> d.zonaTam == d.zonaObjetivo ? Component.translatable("purgatorio.estado.zona", (int) d.zonaTam)
                     : Component.translatable("purgatorio.estado.zona.cierra", (int) d.zonaTam, (int) d.zonaObjetivo, Minieventos.reloj((int) (d.zonaMs / 1000))), false);

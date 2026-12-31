@@ -32,6 +32,8 @@ public final class Config {
     public static final ForgeConfigSpec.IntValue PRECINTO;
     public static final ForgeConfigSpec.IntValue ANIMALES_ALREDEDOR, HOSTILES_ALREDEDOR, VUELVEN_CUEVAS;
     public static final ForgeConfigSpec.DoubleValue FUERZA_DINOS;
+    public static final ForgeConfigSpec.EnumValue<Acceso.Modo> CONTROL_MODS;
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> MODS_PERMITIDOS;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -70,6 +72,11 @@ public final class Config {
         BACKROOMS_GORDOS = b.comment("Premios gordos (arma llena con munición) que pueden salir por partida en los cofres de las backrooms").defineInRange("premiosBackrooms", 8, 0, 1000);
         VUELVEN_CUEVAS = b.comment("Segundos entre los mobs que van volviendo a una caverna a la que le faltan (0 = salen una sola vez)").defineInRange("segundosMobsCuevas", 60, 0, 36000);
         FUERZA_DINOS = b.comment("Parte de la vida y del daño originales que conservan los dinosaurios de Archie's Dinosaurs").defineInRange("fuerzaDinosaurios", 0.5, 0.1, 2);
+        CONTROL_MODS = b.comment("Qué hacer con quien entra con mods que no están ni en el servidor ni en modsPermitidos: EXPULSAR, AVISAR a los admins o NADA. A los admins no se les expulsa")
+                .defineEnum("controlMods", Acceso.Modo.EXPULSAR);
+        MODS_PERMITIDOS = b.comment("Mods que puede traer un jugador aunque el servidor no los tenga. Se cambia más cómodo con /purgatorio mods")
+                .defineList("modsPermitidos", List.of("embeddium", "rubidium", "entityculling", "transition", "trender", "modernfix", "ferritecore", "mixinextras", "coordinatesdisplay", "boxlib",
+                        "sound_physics_remastered", "cloth_config", "voicechat"), x -> x instanceof String s && !s.isBlank());
         SPEC = b.build();
     }
 
