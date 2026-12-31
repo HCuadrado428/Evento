@@ -1,0 +1,87 @@
+{
+  "muerte.corazon": {
+    "subtitle": "subtitulo.purgatorio.muerte.corazon",
+    "sounds": [
+      {
+        "name": "purgatorio:muerte/corazon"
+      }
+    ]
+  },
+  "muerte.ultima": {
+    "subtitle": "subtitulo.purgatorio.muerte.ultima",
+    "sounds": [
+      {
+        "name": "purgatorio:muerte/ultima",
+        "stream": true
+      }
+    ]
+  },
+  "muerte.eliminado": {
+    "subtitle": "subtitulo.purgatorio.muerte.eliminado",
+    "sounds": [
+      {
+        "name": "purgatorio:muerte/eliminado",
+        "stream": true
+      }
+    ]
+  },
+  "muerte.vuelta": {
+    "subtitle": "subtitulo.purgatorio.muerte.vuelta",
+    "sounds": [
+      {
+        "name": "purgatorio:muerte/vuelta"
+      }
+    ]
+  },
+  "evento.cuerno": {
+    "subtitle": "subtitulo.purgatorio.evento.cuerno",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/cuerno",
+        "stream": true
+      }
+    ]
+  },
+  "evento.alarma": {
+    "subtitle": "subtitulo.purgatorio.evento.alarma",
+    "sounds": [
+      {
+        "name": "purgatorio:evento/alarma",
+        "stream": true
+      }
+    ]
+  },
+  "ambiente.mapa": {
+    "sounds": [
+      {
+        "name": "purgatorio:ambiente/mapa",
+        "stream": true
+      }
+    ]
+  },
+  "ambiente.cuevas": {
+    "sounds": [
+      {
+        "name": "purgatorio:ambiente/cuevas",
+        "stream": true
+      }
+    ]
+  },
+  "ambiente.backrooms": {
+    "sounds": [
+      {
+        "name": "purgatorio:ambiente/backrooms",
+        "stream": true
+      }
+    ]
+  },
+  "backrooms.grito": {
+    "subtitle": "subtitulo.purgatorio.backrooms.grito",
+    "sounds": [
+      {
+        "name": "purgatorio:backrooms/grito",
+        "stream": true
+      }
+    ]
+  }
+}

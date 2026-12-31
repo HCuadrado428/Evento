@@ -8,8 +8,7 @@
     "water_color": 4159204,
     "water_fog_color": 329011,
     "grass_color": 9206586,
-    "foliage_color": 9206586,
-    "ambient_sound": "minecraft:block.beacon.ambient"
+    "foliage_color": 9206586
   },
   "spawners": {},
   "spawn_costs": {},

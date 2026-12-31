@@ -117,7 +117,7 @@ public final class Evento {
         DatosEvento.escribir(server);
         titulo(server, Component.translatable("purgatorio.titulo.inicio").withStyle(ChatFormatting.DARK_RED),
                 (datos.gracia > 0 ? Component.translatable("purgatorio.gracia.inicio", datos.gracia / 1200) : Component.translatable("purgatorio.titulo.inicio.sub")).withStyle(ChatFormatting.GRAY));
-        sonido(server, SoundEvents.WITHER_SPAWN, 0.6F, 0.6F);
+        sonido(server, Sonidos.CUERNO, 1F, 1F);
         refrescarPaneles(server);
     }
 
@@ -164,7 +164,7 @@ public final class Evento {
         quitarBarraGracia();
         titulo(server, Component.translatable("purgatorio.gracia.fin").withStyle(ChatFormatting.DARK_RED),
                 Component.translatable("purgatorio.gracia.fin.sub").withStyle(ChatFormatting.GRAY));
-        sonido(server, SoundEvents.ENDER_DRAGON_GROWL, 0.7F, 0.8F);
+        sonido(server, Sonidos.CUERNO, 1F, 0.9F);
     }
 
     private static void quitarBarraGracia() {
@@ -304,7 +304,8 @@ public final class Evento {
     private static void eliminar(MinecraftServer server, UUID id, Ficha f) {
         titulo(server, Component.literal(f.nombre).withStyle(ChatFormatting.DARK_RED),
                 Component.translatable("purgatorio.eliminado.sub").withStyle(ChatFormatting.GRAY));
-        sonido(server, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.7F, 0.7F);
+        // Quien muere lo oye con su animación, un poco después.
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) if (!p.getUUID().equals(id)) sonido(p, Sonidos.ELIMINADO, 1F, 1F);
         expulsiones.put(id, server.getTickCount() + Config.ESPERA_EXPULSION.get() * 20);
         avisarUltimo(server);
     }
@@ -558,9 +559,11 @@ public final class Evento {
     }
 
     static void sonido(MinecraftServer server, SoundEvent sonido, float volumen, float tono) {
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            p.connection.send(new ClientboundSoundPacket(Holder.direct(sonido), SoundSource.MASTER,
-                    p.getX(), p.getY(), p.getZ(), volumen, tono, p.getRandom().nextLong()));
-        }
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) sonido(p, sonido, volumen, tono);
+    }
+
+    private static void sonido(ServerPlayer p, SoundEvent sonido, float volumen, float tono) {
+        p.connection.send(new ClientboundSoundPacket(Holder.direct(sonido), SoundSource.MASTER,
+                p.getX(), p.getY(), p.getZ(), volumen, tono, p.getRandom().nextLong()));
     }
 }

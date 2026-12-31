@@ -548,6 +548,7 @@ public final class Arena {
         WorldBorder b = nivel(server).getWorldBorder();
         if (segundos <= 0) b.setSize(tam);
         else b.lerpSizeBetween(b.getSize(), tam, segundos * 1000L);
+        if (segundos > 0 && tam < b.getSize()) Evento.sonido(server, Sonidos.ALARMA, 0.8F, 1F);
         zonaParada = false;
         recordarZona(server);
         enviarZona(server);

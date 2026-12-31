@@ -2,6 +2,7 @@ package com.hcuadrado428.purgatorio.client;
 
 import com.hcuadrado428.purgatorio.Purgatorio;
 import com.hcuadrado428.purgatorio.Red;
+import com.hcuadrado428.purgatorio.Sonidos;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.Util;
@@ -38,6 +39,8 @@ public final class Muerte {
     /** Milisegundos desde que se abre: cuándo empiezan a salir los corazones, cuándo tiembla el que se pierde y cuándo se parte. */
     private static final int SALEN = 250, TIEMBLA = 800, PARTE = 1250, CAE = 900;
     private static final int NEGRO = 550, PACIENCIA = 3000;
+    /** Lo que se adelanta el sonido de volver: sube durante 1,75 segundos y se corta cuando se abre la pantalla. */
+    private static final int VUELTA = 1300;
     private static final ResourceLocation VINETA = new ResourceLocation("textures/misc/vignette.png");
 
     private static Red.Caida caida;
@@ -229,8 +232,16 @@ public final class Muerte {
         }
         if (latidos == 2 && t >= PARTE && caida != null) {
             latidos = 3;
-            suena(SoundEvents.GLASS_BREAK, 0.6F, 0.9F);
-            suena(SoundEvents.SOUL_ESCAPE, 0.7F, 1F);
+            suena(Sonidos.CORAZON, 1F, 1F);
+        }
+        if (latidos == 3 && t >= PARTE + 450) {
+            latidos = 4;
+            if (caida.quedan() == 0) suena(Sonidos.ELIMINADO, 1F, 1F);
+            else if (caida.quedan() == 1) suena(Sonidos.ULTIMA, 1F, 0.9F);
+        }
+        if (latidos == 4 && caida.quedan() > 0 && t >= limite() - VUELTA) {
+            latidos = 5;
+            suena(Sonidos.VUELTA, 1F, 0.7F);
         }
     }
 

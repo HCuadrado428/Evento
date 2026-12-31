@@ -73,6 +73,20 @@ Lo que llevaba encima lo conserva, con la experiencia, hasta la última vida: en
 
 Cada muerte de la partida se añade al momento a `world/data/purgatorio_muertes.tsv`, que se abre con cualquier hoja de cálculo. Si alguien cae a la lava o al vacío peleando, la baja se le apunta a quien peleaba con él. Al empezar otra partida, el archivo anterior se aparta con su fecha.
 
+## Sonidos
+
+| Sonido | Cuándo |
+|---|---|
+| `muerte.corazon`, `muerte.vuelta` | Al partirse el corazón y al volver |
+| `muerte.ultima` | Cuando a uno mismo le queda una vida |
+| `muerte.eliminado` | Alguien pierde la última; lo oyen todos |
+| `evento.cuerno` | Empieza la partida y acaba la tregua |
+| `evento.alarma` | `/purgatorio zona cerrar` |
+| `ambiente.mapa`, `ambiente.cuevas`, `ambiente.backrooms` | De fondo en cada sitio, con el volumen de «Ambiente» de cada jugador |
+| `backrooms.grito` | A lo lejos en las backrooms, cada uno a tres minutos |
+
+Son de Pixabay (licencia de contenido de Pixabay). Para cambiar uno basta con sustituir su `.ogg` en `assets/purgatorio/sounds`.
+
 ## Control de mods
 
 Al entrar, Forge dice qué mods trae cada jugador. Valen los que tenga el servidor y los de `modsPermitidos`; con cualquier otro no se entra, y al jugador se le dice cuáles le sobran. Los admins reciben un aviso con un botón para permitirlos, y a ellos no se les echa. `controlMods` puede ser `EXPULSAR`, `AVISAR` o `NADA`.
