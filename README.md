@@ -112,13 +112,13 @@ La dimensión `purgatorio:arena` tiene un mapa fijo de 1600 x 1600 bloques: 12 b
 
 ## El jefe de la plaza
 
-Con `/purgatorio jefe`, o el botón del panel, el Sculksaur de Archie's Dinosaurs sale del suelo en la plaza. Tarda unos once segundos en salir del todo y se avisa a todo el mundo. Solo puede haber uno, y no aparece por su cuenta.
+Con `/purgatorio jefe`, o el botón del panel, el Sculksaur de Archie's Dinosaurs sale del suelo en la plaza. Tarda unos once segundos en salir del todo. A todo el mundo le sale un cartel, y en el chat, que está en la plaza y que suelta loot legendario. Solo puede haber uno, y no aparece por su cuenta.
 
 - **Vida**: 300 (`vidaJefe`) y 50 más por cada jugador que haya en la arena (`vidaJefePorJugador`).
 - **Daño**: el 75 % del original (`fuerzaJefe`). Sin armadura, un golpe normal quita 6 de 20.
 - **Verrugas**: tiene seis grupos y lo protegen. Se revientan pegándole justo en ellas o con flechas. Con todas le entra un 40 % del daño, y cada grupo que se rompe suma un 10 %. Al romper la última explota y se enfurece.
 - **Terreno**: si lo sacan a más de 60 bloques del centro, vuelve. Mientras está, no aparecen otros mobs en la superficie de alrededor, y no rompe bloques.
-- **Al caer**: deja un cofre con dos armas, munición, dos piezas de diamante y tres manzanas doradas. Tarda en abrirse lo mismo que un suministro, y se dice quién lo ha rematado y los tres que más daño le han hecho.
+- **Al caer**: deja un cofre con dos armas, munición, dos piezas de diamante encantadas, tres manzanas doradas y una encantada. Tarda en abrirse lo mismo que un suministro, y se dice quién lo ha rematado y los tres que más daño le han hecho.
 
 Se guarda con su vida y con el daño de cada uno si se reinicia el servidor. Al empezar o detener una partida se va.
 

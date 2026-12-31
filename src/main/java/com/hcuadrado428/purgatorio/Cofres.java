@@ -21,6 +21,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.alchemy.Potions;
@@ -558,13 +559,19 @@ public final class Cofres {
         enseres(c, opciones, 7, r);
     }
 
-    /** Otra arma con lo suyo, dos piezas de diamante y manzanas doradas: da para que se lo repartan varios. */
+    /** Otra arma con lo suyo, dos piezas de diamante distintas y encantadas, y manzanas doradas, una de ellas de las buenas: da para que se lo repartan varios. */
     private static void sumarTrofeo(ChestBlockEntity c, List<ItemStack> opciones, RandomSource r) {
         ItemStack arma = sacar(opciones.stream().filter(Armas::esArma).toList(), r);
         meter(c, arma, r);
         meter(c, Armas.repuesto(arma), r);
-        for (int i = 0; i < 2; i++) meter(c, sacar(opciones.stream().filter(s -> Modernos.de(s, "diamond_")).toList(), r), r);
+        List<ItemStack> diamante = new ArrayList<>(opciones.stream().filter(s -> Modernos.de(s, "diamond_")).toList());
+        for (int i = 0; i < 2 && !diamante.isEmpty(); i++) {
+            ItemStack pieza = sacar(diamante, r);
+            diamante.removeIf(s -> s.is(pieza.getItem()));
+            meter(c, EnchantmentHelper.enchantItem(r, pieza, 25, false), r);
+        }
         meter(c, new ItemStack(Items.GOLDEN_APPLE, 3), r);
+        meter(c, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), r);
     }
 
     private static void enseres(ChestBlockEntity c, List<ItemStack> opciones, int cuantos, RandomSource r) {

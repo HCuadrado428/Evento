@@ -83,6 +83,8 @@ public final class Jefe {
         }
         DatosEvento.escribir(server);
         Evento.titulo(server, Component.translatable("purgatorio.jefe").withStyle(ChatFormatting.DARK_AQUA), Component.translatable("purgatorio.jefe.sub").withStyle(ChatFormatting.GRAY));
+        // El cartel dura poco: por el chat queda dicho dónde está, qué se gana y cómo se le hace daño.
+        server.getPlayerList().broadcastSystemMessage(Component.translatable("purgatorio.jefe.aviso").withStyle(ChatFormatting.AQUA), false);
         Evento.sonido(server, Sonidos.ALARMA, 1F, 0.8F);
         return null;
     }
@@ -235,5 +237,6 @@ public final class Jefe {
         MutableComponent texto = e.getSource().getEntity() instanceof ServerPlayer p ? Component.translatable("purgatorio.jefe.remata", p.getGameProfile().getName()) : Component.translatable("purgatorio.jefe.cae");
         if (!l.isEmpty()) texto.append(" ").append(Component.translatable("purgatorio.jefe.dano", String.join(", ", l.stream().map(n -> n + " " + Math.round(t.getFloat(n))).toList())));
         server.getPlayerList().broadcastSystemMessage(texto.withStyle(ChatFormatting.GOLD), false);
+        server.getPlayerList().broadcastSystemMessage(Component.translatable("purgatorio.jefe.loot", donde).withStyle(ChatFormatting.LIGHT_PURPLE), false);
     }
 }
