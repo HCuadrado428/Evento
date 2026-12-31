@@ -134,7 +134,7 @@ public final class Backrooms {
             // A ras de la plaza, no en lo alto del arco.
             if (b != null && Math.abs(b.getY() - portal.getY()) <= 4 && enZona(nivel, b, 1)) sitio = b;
         }
-        if (sitio == null) sitio = Arena.sitioAleatorio(nivel, 30);
+        if (sitio == null) sitio = Arena.sitioGenerado(nivel, 30);
         ir(p, nivel, Vec3.atBottomCenterOf(sitio));
         p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(portal.above(3)));
         Arena.proteger(p, 3);

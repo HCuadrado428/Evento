@@ -19,6 +19,12 @@ public final class Cliente {
         SinMinimapa.poner(m.apagar());
     }
 
+    public static void recibir(Red.Caida m) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && mc.player.getUUID().equals(m.victima())) Muerte.actualizar(m);
+        else Caidas.anadir(m);
+    }
+
     public static void recibir(Red.Quieto m) {
         EnPausa.poner(m.si());
     }

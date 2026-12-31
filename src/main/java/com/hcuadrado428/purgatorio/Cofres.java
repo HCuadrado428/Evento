@@ -296,7 +296,7 @@ public final class Cofres {
     /** Cae a la vista de todos y tarda un rato en poder abrirse: da tiempo a llegar y a pelearlo. */
     static BlockPos suministro(MinecraftServer server) {
         ServerLevel nivel = Arena.nivel(server);
-        BlockPos pos = Arena.sitioAleatorio(nivel, 40);
+        BlockPos pos = Arena.sitioGenerado(nivel, 40);
         colocar(nivel, pos);
         DatosEvento datos = DatosEvento.de(server);
         long ahora = server.overworld().getGameTime();

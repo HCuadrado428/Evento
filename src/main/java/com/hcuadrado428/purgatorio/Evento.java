@@ -10,6 +10,7 @@ import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
@@ -42,6 +43,8 @@ public final class Evento {
     private static int cuentaAtras = -1;
     private static final Set<ServerPlayer> muertesPendientes = new HashSet<>();
     private static final Map<UUID, Integer> expulsiones = new HashMap<>();
+    /** Cuándo reaparece solo cada muerto. */
+    private static final Map<UUID, Integer> vuelven = new HashMap<>();
     private static final Map<UUID, ServerBossEvent> barras = new HashMap<>();
     private static ServerBossEvent barraGracia;
     private static final Set<UUID> mirandoPanel = new HashSet<>();
@@ -83,6 +86,7 @@ public final class Evento {
         cuentaAtras = -1;
         muertesPendientes.clear();
         expulsiones.clear();
+        vuelven.clear();
         DatosEvento datos = DatosEvento.de(server);
         datos.enMarcha = true;
         datos.pausa = -1;
@@ -92,6 +96,7 @@ public final class Evento {
             f.vidas = f.rol.vidasMaximas();
             f.salvado = false;
             f.fuera = f.recolocar = false;
+            f.bolsa = null;
             // Seguía dentro cuando acabó la anterior y no ha vuelto a entrar: que no se traiga lo que llevaba.
             f.deCero = f.guardado != null;
         });
@@ -257,8 +262,19 @@ public final class Evento {
         if (e.getEntity() instanceof ServerPlayer p && !(p instanceof FakePlayer) && DatosEvento.de(p.server).enMarcha) {
             muertesPendientes.add(p);
             Registro.apuntar(p, e.getSource());
-            if (Arena.participa(p)) Inventarios.soltar(p);
+            if (Arena.participa(p)) guardarOSoltar(p);
         }
+    }
+
+    /** Hasta la última muerte se conserva todo. En la última cae al suelo, para quien lo recoja. */
+    private static void guardarOSoltar(ServerPlayer p) {
+        Ficha f = ficha(p.server, p.getGameProfile());
+        if (conserva(f)) f.bolsa = Inventarios.recoger(p);
+        else Inventarios.soltar(p);
+    }
+
+    static boolean conserva(Ficha f) {
+        return Config.CONSERVAR.get() && f.vidas > 1;
     }
 
     static void contarMuerte(ServerPlayer p) {
@@ -267,13 +283,20 @@ public final class Evento {
         Ficha f = ficha(server, p.getGameProfile());
         if (!datos.jugando(p.getUUID())) return;
         f.vidas--;
-        Registro.confirmar(p, f.vidas);
+        Registro.Autor autor = Registro.confirmar(p, f.vidas);
+        int espera = (f.vidas > 0 ? Config.REAPARECER : Config.ESPERA_EXPULSION).get() * 20;
+        Red.Caida caida = new Red.Caida(p.getUUID(), f.nombre, autor.jugador(), autor.nombre(), autor.con(), f.vidas, f.rol.vidasMaximas(), espera);
+        for (ServerPlayer q : server.getPlayerList().getPlayers()) Red.enviar(q, caida);
+        Arena.efectoMuerte(p, f.vidas == 0);
         if (f.vidas == 0) {
             eliminar(server, p.getUUID(), f);
         } else {
-            server.getPlayerList().broadcastSystemMessage(Component.translatable(
-                    f.vidas == 1 ? "purgatorio.muerte.ultima" : "purgatorio.muerte", f.nombre, f.vidas)
-                    .withStyle(ChatFormatting.RED), false);
+            // Las demás ya se ven en pantalla. Que a alguien le quede una sola interesa a todos.
+            if (f.vidas == 1) server.getPlayerList().broadcastSystemMessage(Component.translatable("purgatorio.muerte.ultima", f.nombre, f.vidas).withStyle(ChatFormatting.RED), false);
+            if (p.isDeadOrDying() && Arena.participa(p)) {
+                Arena.prepararVuelta(p);
+                vuelven.put(p.getUUID(), server.getTickCount() + espera);
+            }
         }
         cambiado(server, p.getUUID());
     }
@@ -322,8 +345,22 @@ public final class Evento {
         if (!muertesPendientes.isEmpty()) {
             List<ServerPlayer> muertes = new ArrayList<>(muertesPendientes);
             muertesPendientes.clear();
-            for (ServerPlayer p : muertes) if (p.isDeadOrDying()) contarMuerte(p);
+            for (ServerPlayer p : muertes) {
+                if (p.isDeadOrDying()) {
+                    contarMuerte(p);
+                    continue;
+                }
+                // Otro mod lo ha salvado en el último momento.
+                Ficha f = DatosEvento.de(server).fichas.get(p.getUUID());
+                if (f != null && f.bolsa != null) {
+                    float vida = p.getHealth();
+                    Inventarios.reponer(p, f.bolsa);
+                    p.setHealth(vida);
+                    f.bolsa = null;
+                }
+            }
         }
+        if (!vuelven.isEmpty()) reaparecer(server);
 
         if (cuentaAtras > 0) {
             if (cuentaAtras % 20 == 0) {
@@ -360,6 +397,18 @@ public final class Evento {
         }
     }
 
+    /** Lo mismo que si pulsara el botón de reaparecer. */
+    private static void reaparecer(MinecraftServer server) {
+        for (Map.Entry<UUID, Integer> x : new ArrayList<>(vuelven.entrySet())) {
+            if (server.getTickCount() < x.getValue()) continue;
+            vuelven.remove(x.getKey());
+            ServerPlayer p = server.getPlayerList().getPlayer(x.getKey());
+            if (p == null || !p.isDeadOrDying() || DatosEvento.de(server).eliminado(x.getKey())) continue;
+            if (Arena.participa(p)) Arena.revisarVuelta(p);
+            p.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+        }
+    }
+
     private static final Map<UUID, String> lugares = new HashMap<>();
 
     /** Al llegar a un sitio con nombre se lee sobre la barra de objetos. No se repite hasta pasar por otro. */
@@ -389,6 +438,8 @@ public final class Evento {
         DatosEvento datos = DatosEvento.de(p.server);
         if (datos.enMarcha) ficha(p.server, p.getGameProfile());
         if (datos.eliminado(p.getUUID())) expulsiones.put(p.getUUID(), 0);
+        // Se cerró el servidor, o se fue, antes de reaparecer.
+        else if (p.isDeadOrDying() && Arena.participa(p)) vuelven.put(p.getUUID(), p.server.getTickCount() + 40);
         sincronizar(p);
         refrescarPaneles(p.server);
     }
@@ -403,6 +454,7 @@ public final class Evento {
         if (barra != null) barra.removeAllPlayers();
         mirandoPanel.remove(p.getUUID());
         expulsiones.remove(p.getUUID());
+        vuelven.remove(p.getUUID());
         // En este momento todavía figura como conectado: el panel se refresca en el siguiente tick.
         p.server.tell(new net.minecraft.server.TickTask(p.server.getTickCount(), () -> refrescarPaneles(p.server)));
     }
@@ -425,6 +477,7 @@ public final class Evento {
         cuentaAtras = -1;
         muertesPendientes.clear();
         expulsiones.clear();
+        vuelven.clear();
         barras.clear();
         barraGracia = null;
         mirandoPanel.clear();
@@ -455,7 +508,7 @@ public final class Evento {
             barra = new ServerBossEvent(nombre, BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
             barras.put(p.getUUID(), barra);
         }
-        Red.enviar(p, new Red.Hud(barra.getId(), vidas, maximo));
+        Red.enviar(p, new Red.Hud(barra.getId(), vidas, maximo, !muestra));
         barra.setName(nombre);
         barra.setProgress(Math.min(1F, (float) vidas / maximo));
         barra.addPlayer(p);

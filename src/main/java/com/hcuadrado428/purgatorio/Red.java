@@ -4,9 +4,11 @@ import com.hcuadrado428.purgatorio.client.Cliente;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkDirection;
@@ -21,20 +23,37 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class Red {
-    private static final String VERSION = "6";
+    private static final String VERSION = "7";
     private static final SimpleChannel CANAL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Purgatorio.ID, "principal"), () -> VERSION, VERSION::equals, VERSION::equals);
 
-    /** Vidas propias; {@code barra} es la barra de jefe que el cliente sustituye por los corazones. */
-    public record Hud(UUID barra, int vidas, int maximo) {
+    /** Vidas propias; {@code barra} es la barra de jefe que el cliente sustituye por los corazones. Sin {@code juega} es una muestra. */
+    public record Hud(UUID barra, int vidas, int maximo, boolean juega) {
         void escribir(FriendlyByteBuf b) {
-            b.writeUUID(barra).writeVarInt(vidas).writeVarInt(maximo);
+            b.writeUUID(barra).writeVarInt(vidas).writeVarInt(maximo).writeBoolean(juega);
         }
 
         static Hud leer(FriendlyByteBuf b) {
-            return new Hud(b.readUUID(), b.readVarInt(), b.readVarInt());
+            return new Hud(b.readUUID(), b.readVarInt(), b.readVarInt(), b.readBoolean());
         }
     }
+
+    /**
+     * Alguien ha perdido una vida. {@code asesino} es el jugador que le ha matado, o {@link #NADIE}; {@code quien}, el nombre de lo que
+     * le ha matado, vacío si no ha sido nadie, y {@code ticks}, lo que tarda en reaparecer.
+     */
+    public record Caida(UUID victima, String nombre, UUID asesino, Component quien, ItemStack con, int quedan, int maximo, int ticks) {
+        void escribir(FriendlyByteBuf b) {
+            b.writeUUID(victima).writeUtf(nombre).writeUUID(asesino).writeComponent(quien).writeItem(con);
+            b.writeVarInt(quedan).writeVarInt(maximo).writeVarInt(ticks);
+        }
+
+        static Caida leer(FriendlyByteBuf b) {
+            return new Caida(b.readUUID(), b.readUtf(), b.readUUID(), b.readComponent(), b.readItem(), b.readVarInt(), b.readVarInt(), b.readVarInt());
+        }
+    }
+
+    public static final UUID NADIE = new UUID(0, 0);
 
     public record Fila(UUID id, String nombre, boolean conectado, Rol rol, int vidas, int maximo) {
         void escribir(FriendlyByteBuf b) {
@@ -98,8 +117,6 @@ public final class Red {
     public enum Tipo { MIRAR, CERRAR, INICIAR, DETENER, ROL, VIDAS }
 
     public record Accion(Tipo tipo, UUID id, int valor) {
-        private static final UUID NADIE = new UUID(0, 0);
-
         public Accion(Tipo tipo) {
             this(tipo, NADIE, 0);
         }
@@ -122,6 +139,7 @@ public final class Red {
         CANAL.registerMessage(3, Minimapa.class, Minimapa::escribir, Minimapa::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
         CANAL.registerMessage(4, Haces.class, Haces::escribir, Haces::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
         CANAL.registerMessage(5, Quieto.class, Quieto::escribir, Quieto::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
+        CANAL.registerMessage(6, Caida.class, Caida::escribir, Caida::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
         CANAL.registerMessage(2, Accion.class, Accion::escribir, Accion::leer, (m, c) -> {
             ServerPlayer emisor = c.get().getSender();
             c.get().enqueueWork(() -> atender(emisor, m));

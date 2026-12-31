@@ -49,6 +49,7 @@ final class Inventarios {
         t.putInt("comida", p.getFoodData().getFoodLevel());
         t.putFloat("saturacion", p.getFoodData().getSaturationLevel());
         t.putInt("modo", p.gameMode.getGameModeForPlayer().getId());
+        t.putInt("mano", p.getInventory().selected);
         ListTag efectos = new ListTag();
         for (MobEffectInstance e : p.getActiveEffects()) efectos.add(e.save(new CompoundTag()));
         t.put("efectos", efectos);
@@ -57,11 +58,8 @@ final class Inventarios {
 
     /** Deja al jugador sin nada y con la vida llena. */
     static void vaciar(ServerPlayer p) {
-        p.getInventory().clearContent();
-        p.getEnderChestInventory().clearContent();
-        for (Ranura r : ranurasExtra(p)) if (!r.objeto().isEmpty()) r.poner(ItemStack.EMPTY);
+        quitar(p);
         p.removeAllEffects();
-        experiencia(p, 0, 0F, 0);
         p.setHealth(p.getMaxHealth());
         p.getFoodData().setFoodLevel(20);
         p.getFoodData().setSaturation(5F);
@@ -69,8 +67,50 @@ final class Inventarios {
         p.containerMenu.broadcastChanges();
     }
 
+    private static void quitar(ServerPlayer p) {
+        p.getInventory().clearContent();
+        p.getEnderChestInventory().clearContent();
+        for (Ranura r : ranurasExtra(p)) if (!r.objeto().isEmpty()) r.poner(ItemStack.EMPTY);
+        experiencia(p, 0, 0F, 0);
+    }
+
+    /**
+     * Le guarda lo que lleva a quien está muriendo, para dárselo al reaparecer. Se le quita de encima: así no cae nada, ni lo
+     * recogen las tumbas de otros mods.
+     */
+    static CompoundTag recoger(ServerPlayer p) {
+        // Lo que tuviera cogido con el ratón o en la mesa de trabajo solo vuelve al inventario de quien está vivo.
+        float vida = p.getHealth();
+        if (vida <= 0F) p.setHealth(1F);
+        p.closeContainer();
+        p.setHealth(vida);
+        CompoundTag t = guardar(p);
+        quitar(p);
+        return t;
+    }
+
+    /** Vuelve con lo suyo, pero con la vida y el hambre llenas y sin efectos. */
+    static void reponer(ServerPlayer p, CompoundTag t) {
+        vaciar(p);
+        objetos(p, t);
+        p.containerMenu.broadcastChanges();
+    }
+
     static void devolver(ServerPlayer p, CompoundTag t) {
         vaciar(p);
+        objetos(p, t);
+        for (Tag x : t.getList("efectos", Tag.TAG_COMPOUND)) {
+            MobEffectInstance e = MobEffectInstance.load((CompoundTag) x);
+            if (e != null) p.addEffect(e);
+        }
+        p.getFoodData().setFoodLevel(t.getInt("comida"));
+        p.getFoodData().setSaturation(t.getFloat("saturacion"));
+        p.setHealth(Math.max(1F, t.getFloat("vida")));
+        p.setGameMode(GameType.byId(t.getInt("modo")));
+        p.containerMenu.broadcastChanges();
+    }
+
+    private static void objetos(ServerPlayer p, CompoundTag t) {
         p.getInventory().load(t.getList("inventario", Tag.TAG_COMPOUND));
         p.getEnderChestInventory().fromTag(t.getList("ender", Tag.TAG_COMPOUND));
         List<Ranura> ranuras = ranurasExtra(p);
@@ -84,16 +124,11 @@ final class Inventarios {
             if (destino != null) destino.poner(objeto);
             else if (!p.getInventory().add(objeto)) p.drop(objeto, false);
         }
-        for (Tag x : t.getList("efectos", Tag.TAG_COMPOUND)) {
-            MobEffectInstance e = MobEffectInstance.load((CompoundTag) x);
-            if (e != null) p.addEffect(e);
-        }
         experiencia(p, t.getInt("nivel"), t.getFloat("progreso"), t.getInt("total"));
-        p.getFoodData().setFoodLevel(t.getInt("comida"));
-        p.getFoodData().setSaturation(t.getFloat("saturacion"));
-        p.setHealth(Math.max(1F, t.getFloat("vida")));
-        p.setGameMode(GameType.byId(t.getInt("modo")));
-        p.containerMenu.broadcastChanges();
+        if (net.minecraft.world.entity.player.Inventory.isHotbarSlot(t.getInt("mano"))) {
+            p.getInventory().selected = t.getInt("mano");
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(p.getInventory().selected));
+        }
     }
 
     /** Suelta todo al suelo antes de que actúen las tumbas o keepInventory. */

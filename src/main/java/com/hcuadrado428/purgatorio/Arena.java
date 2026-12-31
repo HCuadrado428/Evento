@@ -6,6 +6,7 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -21,16 +22,23 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.NetherPortalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
@@ -68,7 +76,7 @@ public final class Arena {
     private static final UUID VELOCIDAD = UUID.fromString("5b0c1f0e-3f3c-4f1e-9d5a-6f2b7c1d8e90");
 
     private static final int ANCHO_PUERTA = 6, ALTO_PUERTA = 18;
-    private static final String VUELTA = "purgatorio_vuelta";
+    private static final String VUELTA = "purgatorio_vuelta", CAMA = "purgatorio_cama";
     private static final ResourceLocation FORMA_FANTASMAL = new ResourceLocation("tombstone", "ghostly_shape");
 
     private static final List<ResourceLocation> EFECTOS_XAERO = List.of(new ResourceLocation("xaerominimap", "no_minimap"),
@@ -86,6 +94,59 @@ public final class Arena {
 
     public static ServerLevel nivel(MinecraftServer server) {
         return server.getLevel(DIMENSION);
+    }
+
+    // ---------------------------------------------------------------- morir y volver
+
+    /** Un alma que se escapa. En la última vida, además, un rayo que no quema. */
+    static void efectoMuerte(ServerPlayer p, boolean ultima) {
+        if (!(p.level() instanceof ServerLevel nivel) || nivel.dimension() != DIMENSION) return;
+        double x = p.getX(), y = p.getY(), z = p.getZ();
+        for (ServerPlayer q : nivel.players()) {
+            // A quien muere le saldrían en plena cara, tapándole la pantalla.
+            if (q == p) continue;
+            nivel.sendParticles(q, ParticleTypes.SCULK_SOUL, false, x, y + 0.8, z, ultima ? 40 : 14, 0.3, 0.5, 0.3, 0.05);
+            nivel.sendParticles(q, ParticleTypes.DAMAGE_INDICATOR, false, x, y + 1.1, z, 10, 0.3, 0.4, 0.3, 0.15);
+        }
+        nivel.playSound(null, x, y, z, SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 3F, ultima ? 0.6F : 0.9F);
+        if (!ultima || Mapa.bajoTecho(p.getBlockX(), p.getBlockY(), p.getBlockZ())) return;
+        LightningBolt rayo = EntityType.LIGHTNING_BOLT.create(nivel);
+        if (rayo == null) return;
+        rayo.moveTo(x, y, z);
+        rayo.setVisualOnly(true);
+        nivel.addFreshEntity(rayo);
+    }
+
+    /** El sitio se elige ya, para que reaparezca directamente en él y no pase antes por el mundo normal. */
+    static void prepararVuelta(ServerPlayer p) {
+        CompoundTag t = persistente(p);
+        if (!t.contains(CAMA)) {
+            CompoundTag c = new CompoundTag();
+            if (p.getRespawnPosition() != null) {
+                c.putString("dimension", p.getRespawnDimension().location().toString());
+                c.putLong("sitio", p.getRespawnPosition().asLong());
+                c.putFloat("giro", p.getRespawnAngle());
+                c.putBoolean("forzado", p.isRespawnForced());
+            }
+            t.put(CAMA, c);
+        }
+        p.setRespawnPosition(DIMENSION, sitioGenerado(nivel(p.server), 30), p.getRandom().nextFloat() * 360F, true, false);
+    }
+
+    /** Mientras estaba muerto, la zona ha podido dejar fuera el sitio elegido. */
+    static void revisarVuelta(ServerPlayer p) {
+        BlockPos b = p.getRespawnPosition();
+        if (b == null || p.getRespawnDimension() != DIMENSION || !nivel(p.server).getWorldBorder().isWithinBounds(b)) prepararVuelta(p);
+    }
+
+    /** Le devuelve la cama que tuviera antes de morir en el evento. */
+    private static void devolverCama(ServerPlayer p) {
+        CompoundTag t = persistente(p);
+        if (!t.contains(CAMA)) return;
+        CompoundTag c = t.getCompound(CAMA);
+        t.remove(CAMA);
+        if (c.contains("sitio")) p.setRespawnPosition(ResourceKey.create(Registries.DIMENSION, new ResourceLocation(c.getString("dimension"))), BlockPos.of(c.getLong("sitio")), c.getFloat("giro"), c.getBoolean("forzado"), false);
+        else p.setRespawnPosition(Level.OVERWORLD, null, 0F, false, false);
     }
 
     /** Está jugando y ya se le ha guardado lo que llevaba. */
@@ -159,10 +220,15 @@ public final class Arena {
             proteger(p, Config.PROTECCION_VUELTA.get());
             p.displayClientMessage(Component.translatable("purgatorio.vuelta", f.vidas, f.rol.vidasMaximas()).withStyle(ChatFormatting.GRAY), false);
         }
-        if (f.deCero || f.recolocar) {
+        // Está vivo pero su muerte ya contó: el servidor se cayó y él volvió a un guardado de antes. Lo que llevaba al morir es lo bueno.
+        boolean murio = f.bolsa != null;
+        if (f.deCero || f.recolocar || murio) {
             if (f.deCero) Inventarios.vaciar(p);
+            else if (murio) Inventarios.reponer(p, f.bolsa);
+            f.bolsa = null;
             f.deCero = f.recolocar = false;
             aparecer(p);
+            p.server.getPlayerList().saveAll();
             guardarEnDisco(p.server, datos);
             return;
         }
@@ -221,13 +287,14 @@ public final class Arena {
         f.guardado = t;
         guardarEnDisco(p.server, datos);
         Inventarios.vaciar(p);
-        aparecer(p);
+        aparecer(p, sitioAleatorio(nivel(p.server), 30));
         minimapa(p);
         p.server.getPlayerList().saveAll();
     }
 
     private static void salir(ServerPlayer p, Ficha f, DatosEvento datos) {
         CompoundTag t = f.guardado;
+        f.bolsa = null;
         p.closeContainer();
         irASitio(p, t);
         Inventarios.devolver(p, t);
@@ -264,9 +331,17 @@ public final class Arena {
     }
 
     static void aparecer(ServerPlayer p) {
+        aparecer(p, sitioGenerado(nivel(p.server), 30));
+    }
+
+    private static void aparecer(ServerPlayer p, BlockPos sitio) {
         ServerLevel nivel = nivel(p.server);
-        Vec3 v = Vec3.atBottomCenterOf(sitioAleatorio(nivel, 30));
+        Vec3 v = Vec3.atBottomCenterOf(sitio);
         p.teleportTo(nivel, v.x, v.y, v.z, p.getRandom().nextFloat() * 360F, 0F);
+        alAparecer(p);
+    }
+
+    private static void alAparecer(ServerPlayer p) {
         p.fallDistance = 0;
         protegidos.put(p.getUUID(), p.server.getTickCount() + Config.PROTECCION.get() * 20);
         velocidad(p);
@@ -284,11 +359,22 @@ public final class Arena {
 
     /** Un punto en la superficie, dentro de la zona, fuera del agua y, si se puede, lejos de otros. */
     static BlockPos sitioAleatorio(ServerLevel nivel, int separacion) {
+        return sitio(nivel, separacion, 0);
+    }
+
+    /** Igual, pero en plena partida: si el mapa no está preparado entero, no para el servidor varios segundos para hacer un trozo. */
+    static BlockPos sitioGenerado(ServerLevel nivel, int separacion) {
+        return sitio(nivel, separacion, 30);
+    }
+
+    private static BlockPos sitio(ServerLevel nivel, int separacion, int soloGenerado) {
         WorldBorder b = nivel.getWorldBorder();
         RandomSource r = nivel.getRandom();
         double radio = Math.max(0, b.getSize() / 2 * 0.85 - 1);
         for (int i = 0; i < 40; i++) {
-            BlockPos pos = superficie(nivel, b.getCenterX() + (r.nextDouble() * 2 - 1) * radio, b.getCenterZ() + (r.nextDouble() * 2 - 1) * radio);
+            double x = b.getCenterX() + (r.nextDouble() * 2 - 1) * radio, z = b.getCenterZ() + (r.nextDouble() * 2 - 1) * radio;
+            if (i < soloGenerado && !generado(nivel, new ChunkPos(BlockPos.containing(x, 0, z)))) continue;
+            BlockPos pos = superficie(nivel, x, z);
             if (pos == null) continue;
             if (i < 15 && nivel.getNearestPlayer(pos.getX(), pos.getY(), pos.getZ(), separacion, false) != null) continue;
             return pos;
@@ -301,6 +387,11 @@ public final class Arena {
             nivel.setBlockAndUpdate(centro.atY(64), Blocks.OBSIDIAN.defaultBlockState());
         }
         return centro.atY(y);
+    }
+
+    private static boolean generado(ServerLevel nivel, ChunkPos c) {
+        if (nivel.hasChunk(c.x, c.z)) return true;
+        return nivel.getChunkSource().chunkMap.read(c).join().map(t -> ChunkSerializer.getChunkTypeFromTag(t) == ChunkStatus.ChunkType.LEVELCHUNK).orElse(false);
     }
 
     static BlockPos superficie(ServerLevel nivel, double x, double z) {
@@ -770,10 +861,10 @@ public final class Arena {
         Integer hasta = combate.remove(p.getUUID());
         if (hasta == null || p.server.getTickCount() >= hasta || Evento.cerrando(p.server) || Pausa.en(p.server) || !participa(p) || !p.isAlive()) return;
         Registro.apuntar(p, null);
-        Inventarios.soltar(p);
+        if (!Evento.conserva(DatosEvento.de(p.server).fichas.get(p.getUUID()))) Inventarios.soltar(p);
         Evento.contarMuerte(p);
         p.setHealth(p.getMaxHealth());
-        BlockPos sitio = sitioAleatorio(nivel(p.server), 30);
+        BlockPos sitio = sitioGenerado(nivel(p.server), 30);
         p.setPos(Vec3.atBottomCenterOf(sitio));
     }
 
@@ -781,13 +872,25 @@ public final class Arena {
     public static void alReaparecer(PlayerEvent.PlayerRespawnEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         combate.remove(p.getUUID());
+        devolverCama(p);
         if (participa(p)) {
-            // Por si keepInventory o una tumba han devuelto algo.
-            Inventarios.vaciar(p);
-            aparecer(p);
-            minimapa(p);
             Ficha f = DatosEvento.de(p.server).fichas.get(p.getUUID());
+            // Lo que haya puesto keepInventory o una tumba no cuenta.
+            if (f.bolsa != null && !f.deCero) Inventarios.reponer(p, f.bolsa);
+            else Inventarios.vaciar(p);
+            f.bolsa = null;
             f.deCero = f.recolocar = f.fuera = false;
+            if (p.level().dimension() != DIMENSION) aparecer(p);
+            else alAparecer(p);
+            // Vanilla aún no ha cambiado al jugador nuevo por el muerto y dentro de la misma dimensión no se le puede mover: en el próximo tick.
+            if (fueraDeZona(p)) {
+                f.recolocar = true;
+                recibir(p);
+            }
+            minimapa(p);
+            // Las dos cosas a la vez: si el servidor se cae, o tiene lo suyo encima o sigue en la bolsa, pero nunca ninguna.
+            p.server.getPlayerList().saveAll();
+            DatosEvento.escribir(p.server);
         }
         enviarZona(p);
         Evento.sincronizar(p);

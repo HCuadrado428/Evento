@@ -71,6 +71,11 @@ public final class Registro {
     /** Lo que se sabe de cada muerte mientras se confirma que lo es. */
     private static final Map<UUID, Muerte> pendientes = new HashMap<>();
 
+    /** Para enseñar la muerte en pantalla: el jugador que ha sido, el nombre de lo que ha sido y con qué. */
+    record Autor(UUID jugador, Component nombre, ItemStack con) {}
+
+    private static final Map<UUID, Autor> autores = new HashMap<>();
+
     private Registro() {}
 
     // ---------------------------------------------------------------- apuntar
@@ -85,12 +90,15 @@ public final class Registro {
         if (autor == p) autor = null;
         String quien = autor == null ? "" : autor instanceof ServerPlayer a ? a.getGameProfile().getName() : autor.getType().getDescriptionId();
         String con = autor instanceof LivingEntity a ? arma(a.getMainHandItem()) : "";
+        autores.put(p.getUUID(), new Autor(autor instanceof ServerPlayer a ? a.getUUID() : Red.NADIE,
+                autor instanceof ServerPlayer a ? Component.literal(a.getGameProfile().getName()) : autor == null ? Component.empty() : autor.getType().getDescription(),
+                autor instanceof LivingEntity a ? a.getMainHandItem().copy() : ItemStack.EMPTY));
         pendientes.put(p.getUUID(), new Muerte(LocalDateTime.ofInstant(Instant.now(), ZoneId.systemDefault()).withNano(0), p.getGameProfile().getName(), limpio(quien), limpio(con),
                 autor == null ? 0 : Math.round(autor.distanceTo(p)), limpio(causa), lugar(p), p.blockPosition(), 0));
     }
 
-    /** La muerte es de verdad y ya se le ha restado la vida. */
-    static void confirmar(ServerPlayer p, int vidas) {
+    /** La muerte es de verdad y ya se le ha restado la vida. Devuelve quién ha sido. */
+    static Autor confirmar(ServerPlayer p, int vidas) {
         if (!pendientes.containsKey(p.getUUID())) apuntar(p, null);
         Muerte m = pendientes.remove(p.getUUID());
         m = new Muerte(m.fecha, m.victima, m.asesino, m.con, m.distancia, m.causa, m.lugar, m.pos, vidas);
@@ -104,6 +112,7 @@ public final class Registro {
             LOG.error("Purgatorio: no se ha podido apuntar una muerte en {}", f, x);
         }
         LOG.info("Purgatorio: {}", texto(m).getString());
+        return autores.remove(p.getUUID());
     }
 
     private static String limpio(String s) {
@@ -150,6 +159,7 @@ public final class Registro {
     /** Empieza otra partida: las muertes de la anterior se guardan aparte. */
     static void nuevaPartida(MinecraftServer server) {
         pendientes.clear();
+        autores.clear();
         Path f = archivo(server);
         lista = new ArrayList<>();
         if (!Files.exists(f)) return;
@@ -164,6 +174,7 @@ public final class Registro {
     public static void alCerrar(ServerStoppedEvent e) {
         lista = null;
         pendientes.clear();
+        autores.clear();
     }
 
     // ---------------------------------------------------------------- enseñarlo

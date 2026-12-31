@@ -67,6 +67,10 @@ Quien juega no se mueve, ni pega, ni usa nada, ni recibe daño; los mobs de la a
 
 ## Muertes
 
+Al morir, la pantalla se oscurece, salen los corazones y se parte el que se pierde, con quién ha sido y con qué. A los 3 segundos (`segundosReaparecer`) se reaparece solo en otro sitio de la zona, sin pulsar nada. La barra «De vuelta al sufrimiento» se llena cuando el sitio nuevo ya ha cargado. Los demás ven un aviso arriba a la derecha con las vidas que le quedan.
+
+Lo que llevaba encima lo conserva, con la experiencia, hasta la última vida: en esa lo suelta todo donde cae. Con `conservarObjetos = false` se suelta en cada muerte. Si el servidor se cierra mientras alguien está muerto, no pierde nada: reaparece al volver.
+
 Cada muerte de la partida se añade al momento a `world/data/purgatorio_muertes.tsv`, que se abre con cualquier hoja de cálculo. Si alguien cae a la lava o al vacío peleando, la baja se le apunta a quien peleaba con él. Al empezar otra partida, el archivo anterior se aparta con su fecha.
 
 ## Control de mods

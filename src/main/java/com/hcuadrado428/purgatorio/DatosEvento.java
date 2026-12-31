@@ -45,6 +45,8 @@ public class DatosEvento extends SavedData {
         public boolean salvado;
         /** Lo que llevaba antes de entrar en la arena, o null si no está dentro. */
         public CompoundTag guardado;
+        /** Lo que llevaba al morir sin ser la última, hasta que reaparece. */
+        public CompoundTag bolsa;
         /** La última vez que se le vio ya estaba fuera de la zona o en una cueva hundida: al volver no se le mueve. */
         public boolean fuera;
         /** Al volver hay que buscarle sitio, porque el mapa ha cambiado, o vaciarlo, porque la partida es otra. */
@@ -201,6 +203,7 @@ public class DatosEvento extends SavedData {
             Ficha f = new Ficha(c.getString("nombre"), Rol.porId(c.getString("rol")), c.getInt("vidas"));
             f.salvado = c.getBoolean("salvado");
             if (c.contains("guardado")) f.guardado = c.getCompound("guardado");
+            if (c.contains("bolsa")) f.bolsa = c.getCompound("bolsa");
             f.fuera = c.getBoolean("fuera");
             f.recolocar = c.getBoolean("recolocar");
             f.deCero = c.getBoolean("deCero");
@@ -266,6 +269,7 @@ public class DatosEvento extends SavedData {
             c.putInt("vidas", f.vidas);
             c.putBoolean("salvado", f.salvado);
             if (f.guardado != null) c.put("guardado", f.guardado);
+            if (f.bolsa != null) c.put("bolsa", f.bolsa);
             if (f.fuera) c.putBoolean("fuera", true);
             if (f.recolocar) c.putBoolean("recolocar", true);
             if (f.deCero) c.putBoolean("deCero", true);
