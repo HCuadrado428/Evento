@@ -98,6 +98,10 @@ Treinta y dos propios, en `assets/purgatorio/sounds`. Para cambiar uno basta con
 
 Once son de Pixabay (licencia de contenido de Pixabay). Los demás están montados con sonidos CC0 de Kenney, SFX Kit y las colecciones CC0 de OpenGameArt.
 
+## Coordenadas
+
+En la arena, cada jugador ve arriba a la izquierda, en pequeño, dónde está y hacia dónde mira: `208, -250  N`. Hacen falta para llegar a los suministros, al punto caliente y al cofre del jefe. Se esconden con F1 y con F3. No hace falta ningún otro mod para eso.
+
 ## Control de mods
 
 Al entrar, Forge dice qué mods trae cada jugador. Valen los que tenga el servidor y los de `modsPermitidos`; con cualquier otro no se entra, y al jugador se le dice cuáles le sobran. Los admins reciben un aviso con un botón para permitirlos, y a ellos no se les echa. `controlMods` puede ser `EXPULSAR`, `AVISAR` o `NADA`.
