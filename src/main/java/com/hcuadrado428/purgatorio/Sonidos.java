@@ -11,7 +11,7 @@ public final class Sonidos {
             SUMINISTRO = de("evento.suministro"), SUMINISTRO_ABIERTO = de("evento.suministro_abierto"), CALIENTE = de("evento.caliente"), REVELAR = de("evento.revelar"),
             CUEVAS_AVISO = de("evento.cuevas_aviso"), CUEVAS_HUNDIDAS = de("evento.cuevas_hundidas"), PUERTA = de("evento.puerta"), SALVADO = de("evento.salvado"),
             ULTIMO = de("evento.ultimo"), FIN = de("evento.fin"), PAUSA = de("evento.pausa"), SIGUE = de("evento.sigue");
-    public static final SoundEvent MAPA = de("ambiente.mapa"), CUEVAS = de("ambiente.cuevas"), BACKROOMS = de("ambiente.backrooms");
+    public static final SoundEvent BACKROOMS = de("ambiente.backrooms"), ALMACEN = de("ambiente.almacen");
     public static final SoundEvent GRITO = de("backrooms.grito"), CAIDA = de("backrooms.caida"), SALIDA = de("backrooms.salida"), RATO = de("backrooms.rato"),
             COFRE = de("backrooms.cofre"), SUELO_FALSO = de("backrooms.suelo_falso"), ESCALERA = de("backrooms.escalera");
 

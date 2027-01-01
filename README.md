@@ -92,7 +92,7 @@ Treinta y dos propios, en `assets/purgatorio/sounds`. Para cambiar uno basta con
 | `evento.cuevas_aviso`, `evento.cuevas_hundidas` | Las cuevas se van a hundir y se hunden |
 | `evento.puerta`, `evento.salvado`, `evento.ultimo` | Puerta final, quien la cruza y cuando queda uno |
 | `evento.revelar`, `evento.pausa`, `evento.sigue` | Órdenes de los admins |
-| `ambiente.mapa`, `ambiente.cuevas`, `ambiente.backrooms` | De fondo en cada sitio, con el volumen de «Ambiente» de cada jugador |
+| `ambiente.backrooms`, `ambiente.almacen` | De fondo en cada piso de las backrooms, con el volumen de «Ambiente» de cada jugador. En la superficie y en las cuevas no suena nada de fondo |
 | `monstruo.<cual>.*` | `sale`, `ambiente`, `duele` y `muere` de `empapelado`, `lampara`, `bulto` y `tuberia` |
 | `backrooms.*` | Caer, salir, llevar un rato, cofre bueno, suelo falso y gritos a lo lejos cada uno a tres minutos |
 

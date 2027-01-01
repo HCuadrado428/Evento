@@ -51,18 +51,10 @@
       }
     ]
   },
-  "ambiente.mapa": {
+  "ambiente.almacen": {
     "sounds": [
       {
-        "name": "purgatorio:ambiente/mapa",
-        "stream": true
-      }
-    ]
-  },
-  "ambiente.cuevas": {
-    "sounds": [
-      {
-        "name": "purgatorio:ambiente/cuevas",
+        "name": "purgatorio:ambiente/almacen",
         "stream": true
       }
     ]

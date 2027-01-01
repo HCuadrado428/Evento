@@ -3,7 +3,6 @@ package com.hcuadrado428.purgatorio.client;
 import com.hcuadrado428.purgatorio.Arena;
 import com.hcuadrado428.purgatorio.Purgatorio;
 import com.hcuadrado428.purgatorio.Sonidos;
-import com.hcuadrado428.purgatorio.mapa.Mapa;
 import com.hcuadrado428.purgatorio.mapa.Nivel0;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -22,13 +21,13 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.function.BooleanSupplier;
 
 /**
- * El fondo de cada sitio: la superficie, las cuevas y las backrooms. Uno se va apagando mientras entra el otro. Con el sonido
- * ambiental de los biomas de vanilla volvería a empezar en cada cambio de bioma. Va con el volumen de «Ambiente» de cada uno.
+ * El fondo de las backrooms, uno para cada piso, y la alarma de estar fuera de la zona. En el resto del mapa no suena nada de fondo.
+ * Va con el volumen de «Ambiente» de cada uno.
  */
 @Mod.EventBusSubscriber(modid = Purgatorio.ID, value = Dist.CLIENT)
 public final class Ambiente {
     private enum Sitio {
-        MAPA(Sonidos.MAPA, 0.5F), CUEVAS(Sonidos.CUEVAS, 0.3F), BACKROOMS(Sonidos.BACKROOMS, 0.8F), ALMACEN(Sonidos.CUEVAS, 0.45F);
+        BACKROOMS(Sonidos.BACKROOMS, 0.8F), ALMACEN(Sonidos.ALMACEN, 0.45F);
 
         final SoundEvent sonido;
         final float volumen;
@@ -62,7 +61,7 @@ public final class Ambiente {
         if (mc.isPaused()) return;
         if (reloj++ % 10 == 0) {
             aqui = donde(mc.player);
-            fuera = aqui != null && HudVidas.jugando() && mc.player.isAlive() && !mc.level.getWorldBorder().isWithinBounds(mc.player.blockPosition());
+            fuera = mc.level.dimension() == Arena.DIMENSION && HudVidas.jugando() && mc.player.isAlive() && !mc.level.getWorldBorder().isWithinBounds(mc.player.blockPosition());
         }
         if (aqui != null && (aqui.suena == null || reloj % 40 == 0 && !mc.getSoundManager().isActive(aqui.suena))) {
             Sitio s = aqui;
@@ -73,14 +72,13 @@ public final class Ambiente {
             peligro = new Bucle(Sonidos.FUERA, SoundSource.PLAYERS, 0.9F, 10, () -> fuera);
             mc.getSoundManager().play(peligro);
         }
-        if (aqui != Sitio.BACKROOMS && aqui != Sitio.ALMACEN) grito = Math.max(grito, GRITO_MIN / 2);
+        if (aqui == null) grito = Math.max(grito, GRITO_MIN / 2);
         else if (--grito <= 0) gritar(mc);
     }
 
     private static Sitio donde(LocalPlayer p) {
-        if (p.level().dimension() != Arena.DIMENSION) return null;
-        if (Nivel0.dentro(p.getY())) return Nivel0.abajo(p.getY()) ? Sitio.ALMACEN : Sitio.BACKROOMS;
-        return Mapa.bajoTecho(p.getBlockX(), p.getBlockY(), p.getBlockZ()) ? Sitio.CUEVAS : Sitio.MAPA;
+        if (p.level().dimension() != Arena.DIMENSION || !Nivel0.dentro(p.getY())) return null;
+        return Nivel0.abajo(p.getY()) ? Sitio.ALMACEN : Sitio.BACKROOMS;
     }
 
     /** De alguna parte, sin que se sepa bien de dónde. */
