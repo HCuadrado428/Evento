@@ -1,5 +1,6 @@
 package com.hcuadrado428.purgatorio.mapa;
 
+import com.hcuadrado428.purgatorio.Bloques;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightningRodBlock;
@@ -82,7 +83,7 @@ final class Nivel1 {
         for (int y = PIE; y < TECHO; y++) l.pon(x, y, z, muro ? y == PIE ? Blocks.GRAY_CONCRETE : y == PIE + 1 ? Blocks.YELLOW_TERRACOTTA : Blocks.LIGHT_GRAY_CONCRETE : trasto ? trasto(x, y - PIE, z) : Blocks.AIR);
         // Fluorescentes de dos en dos. De cada diez, tres van; el resto, a oscuras.
         boolean tubo = !muro && Math.floorMod(x, 11) < 2 && Math.floorMod(z, 11) == 5, va = Mapa.azar(Math.floorDiv(x, 11), 29, Math.floorDiv(z, 11)) < 0.3;
-        l.pon(x, TECHO, z, tubo ? va ? Blocks.PEARLESCENT_FROGLIGHT : Blocks.WHITE_CONCRETE : Blocks.SMOOTH_STONE);
+        l.pon(x, TECHO, z, tubo ? va ? Blocks.PEARLESCENT_FROGLIGHT : Bloques.FUNDIDA_BLANCA.get() : Blocks.SMOOTH_STONE);
         // Tuberías por el techo.
         if (!muro && !trasto && !tubo && Math.floorMod(x, 17) == 4) l.pon(x, TECHO - 1, z, Blocks.LIGHTNING_ROD.defaultBlockState().setValue(LightningRodBlock.FACING, Direction.SOUTH));
     }

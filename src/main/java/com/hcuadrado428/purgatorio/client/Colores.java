@@ -16,5 +16,8 @@ public final class Colores {
     public static void alRegistrar(RegisterColorHandlersEvent.Block e) {
         e.register((s, nivel, pos, i) -> 0x38C452, Bloques.PUERTA_VERDE.get());
         e.register((s, nivel, pos, i) -> 0xBBA257, Bloques.MOQUETA.get());
+        // Las lámparas fundidas: la misma ranaluz, sin luz.
+        e.register((s, nivel, pos, i) -> i < 0 ? -1 : 0x857E6C, Bloques.FUNDIDA.get());
+        e.register((s, nivel, pos, i) -> i < 0 ? -1 : 0x7E8188, Bloques.FUNDIDA_BLANCA.get());
     }
 }

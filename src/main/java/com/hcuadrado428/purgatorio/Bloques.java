@@ -43,9 +43,15 @@ public final class Bloques {
     public static final RegistryObject<Block> SUELO_FALSO = REGISTRO.register("suelo_falso", SueloFalso::new),
             UMBRAL = REGISTRO.register("umbral", Umbral::new), PUERTA_VERDE = REGISTRO.register("puerta_verde", PuertaVerde::new),
             MOQUETA = REGISTRO.register("moqueta", () -> new Block(BlockBehaviour.Properties.copy(Blocks.BROWN_WOOL).noLootTable())),
-            ESCALERA = REGISTRO.register("escalera_mecanica", EscaleraMecanica::new);
+            ESCALERA = REGISTRO.register("escalera_mecanica", EscaleraMecanica::new),
+            /* Las lámparas del techo que ya no lucen, de cada piso. */
+            FUNDIDA = REGISTRO.register("lampara_fundida", Bloques::fundida), FUNDIDA_BLANCA = REGISTRO.register("lampara_fundida_blanca", Bloques::fundida);
 
     private Bloques() {}
+
+    private static Block fundida() {
+        return new Block(BlockBehaviour.Properties.copy(Blocks.OCHRE_FROGLIGHT).lightLevel(s -> 0).noLootTable());
+    }
 
     static void registrar(IEventBus bus) {
         REGISTRO.register(bus);

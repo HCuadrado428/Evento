@@ -279,7 +279,7 @@ public final class Nivel0 {
             for (int y = PIE; y < TECHO; y++) l.pon(x, y, z, muro ? pared() : Blocks.AIR);
             // Fluorescentes en filas. Alguno está fundido, y hay partes enteras a oscuras.
             boolean tubo = !muro && Math.floorMod(x, 5) < 2 && Math.floorMod(z, 5) == 2, fundido = Mapa.azar(Math.floorDiv(x, 5), 17, Math.floorDiv(z, 5)) < 0.14 || Mapa.ruido(x - 900, z + 900, 30) > 0.55;
-            l.pon(x, TECHO, z, tubo ? fundido ? Blocks.LIGHT_GRAY_CONCRETE : Blocks.OCHRE_FROGLIGHT : Blocks.SMOOTH_SANDSTONE);
+            l.pon(x, TECHO, z, tubo ? fundido ? Bloques.FUNDIDA.get() : Blocks.OCHRE_FROGLIGHT : Blocks.SMOOTH_SANDSTONE);
             Nivel1.columna(l, x, z);
         }
         for (Escalera e : Plano.ESCALERAS) e.construir(l);

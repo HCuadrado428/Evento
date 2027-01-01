@@ -16,6 +16,8 @@ public final class Monstruos {
     public static final RegistryObject<EntityType<Lampara>> LAMPARA = de("lampara", Lampara::new, Lampara.ANCHO, Lampara.ALTO);
     public static final RegistryObject<EntityType<Bulto>> BULTO = de("bulto", Bulto::new, Bulto.ANCHO, Bulto.ALTO);
 
+    public static final RegistryObject<EntityType<Tuberia>> TUBERIA = de("tuberia", Tuberia::new, Tuberia.ANCHO, Tuberia.ALTO);
+
     private Monstruos() {}
 
     private static <T extends Monstruo> RegistryObject<EntityType<T>> de(String id, EntityType.EntityFactory<T> f, float ancho, float alto) {
@@ -28,6 +30,7 @@ public final class Monstruos {
             e.put(EMPAPELADO.get(), Empapelado.atributos().build());
             e.put(LAMPARA.get(), Lampara.atributos().build());
             e.put(BULTO.get(), Bulto.atributos().build());
+            e.put(TUBERIA.get(), Tuberia.atributos().build());
         });
     }
 }

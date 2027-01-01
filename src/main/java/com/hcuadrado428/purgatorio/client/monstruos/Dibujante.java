@@ -47,6 +47,12 @@ final class Dibujante<T extends Monstruo> extends MobRenderer<T, Muneco<T>> {
         return model.piel();
     }
 
+    @Override
+    protected void scale(T e, PoseStack pila, float parcial) {
+        float s = model instanceof ModeloTuberia ? ModeloTuberia.ESCALA : 1;
+        pila.scale(s, s, s);
+    }
+
     /** Se caen de lado, pero estos no tienen lado. */
     @Override
     protected float getFlipDegrees(T e) {
@@ -62,6 +68,7 @@ final class Dibujante<T extends Monstruo> extends MobRenderer<T, Muneco<T>> {
             e.registerEntityRenderer(Monstruos.EMPAPELADO.get(), c -> uno(c, new ModeloEmpapelado(), 0.5F));
             e.registerEntityRenderer(Monstruos.LAMPARA.get(), c -> new Dibujante<>(c, new ModeloLampara(false), new ModeloLampara(true), 0.8F));
             e.registerEntityRenderer(Monstruos.BULTO.get(), c -> uno(c, new ModeloBulto(), 0F));
+            e.registerEntityRenderer(Monstruos.TUBERIA.get(), c -> uno(c, new ModeloTuberia(), 0F));
         }
 
         private static <T extends Monstruo> Dibujante<T> uno(EntityRendererProvider.Context c, Muneco<T> m, float sombra) {
