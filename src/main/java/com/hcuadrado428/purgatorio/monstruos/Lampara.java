@@ -29,7 +29,7 @@ public class Lampara extends Monstruo {
     }
 
     public static AttributeSupplier.Builder atributos() {
-        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 18).add(Attributes.MOVEMENT_SPEED, 0.33).add(Attributes.ATTACK_DAMAGE, 4).add(Attributes.FOLLOW_RANGE, 24);
+        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 28).add(Attributes.MOVEMENT_SPEED, 0.36).add(Attributes.ATTACK_DAMAGE, 6).add(Attributes.FOLLOW_RANGE, 24);
     }
 
     @Override

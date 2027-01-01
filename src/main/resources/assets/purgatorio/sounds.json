@@ -373,5 +373,43 @@
         "name": "purgatorio:monstruo/bulto_muere"
       }
     ]
+  },
+  "monstruo.tuberia.sale": {
+    "subtitle": "subtitulo.purgatorio.monstruo.tuberia.sale",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/tuberia_sale"
+      }
+    ]
+  },
+  "monstruo.tuberia.ambiente": {
+    "subtitle": "subtitulo.purgatorio.monstruo.tuberia.ambiente",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/tuberia_ambiente1"
+      },
+      {
+        "name": "purgatorio:monstruo/tuberia_ambiente2"
+      },
+      {
+        "name": "purgatorio:monstruo/tuberia_ambiente3"
+      }
+    ]
+  },
+  "monstruo.tuberia.duele": {
+    "subtitle": "subtitulo.purgatorio.monstruo.tuberia.duele",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/tuberia_duele"
+      }
+    ]
+  },
+  "monstruo.tuberia.muere": {
+    "subtitle": "subtitulo.purgatorio.monstruo.tuberia.muere",
+    "sounds": [
+      {
+        "name": "purgatorio:monstruo/tuberia_muere"
+      }
+    ]
   }
 }

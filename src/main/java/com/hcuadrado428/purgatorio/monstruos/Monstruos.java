@@ -16,7 +16,9 @@ public final class Monstruos {
     public static final RegistryObject<EntityType<Lampara>> LAMPARA = de("lampara", Lampara::new, Lampara.ANCHO, Lampara.ALTO);
     public static final RegistryObject<EntityType<Bulto>> BULTO = de("bulto", Bulto::new, Bulto.ANCHO, Bulto.ALTO);
 
-    public static final RegistryObject<EntityType<Tuberia>> TUBERIA = de("tuberia", Tuberia::new, Tuberia.ANCHO, Tuberia.ALTO);
+    public static final RegistryObject<EntityType<Tuberia>> TUBERIA = REGISTRO.register("tuberia", () -> EntityType.Builder.<Tuberia>of(Tuberia::new, MobCategory.MONSTER).sized(Tuberia.ANCHO, Tuberia.ALTO)
+            // Va tan deprisa que hay que decir dónde está en cada tick.
+            .clientTrackingRange(8).updateInterval(1).fireImmune().build(Purgatorio.ID + ":tuberia"));
 
     private Monstruos() {}
 

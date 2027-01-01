@@ -4,6 +4,7 @@ import com.hcuadrado428.purgatorio.mapa.Nivel0;
 import com.hcuadrado428.purgatorio.monstruos.Bulto;
 import com.hcuadrado428.purgatorio.monstruos.Monstruo;
 import com.hcuadrado428.purgatorio.monstruos.Monstruos;
+import com.hcuadrado428.purgatorio.monstruos.Tuberia;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -35,6 +36,7 @@ import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
@@ -59,23 +61,21 @@ import java.util.UUID;
  * {@link Nivel0}.
  */
 public final class Backrooms {
-    /** Segundos sin nadie más, segundos entre un hostil más y otro, y máximo alrededor de cada uno. */
-    private static final int CALMA = 45, MAXIMO = 14;
+    /** Segundos sin nadie más. */
+    private static final int CALMA = 45;
     /** Lo más cerca y lo más lejos de alguien que aparecen, y lo cerca que puede haber uno de donde cae alguien. */
-    private static final int DESDE = 28, HASTA = 46, LIMPIO = 40;
-    /** Los que puede haber de más en el piso de abajo. */
-    private static final int ABAJO_MAS = 4;
-    /** Los que puede haber escondidos alrededor de cada uno nada más llegar, además de los que andan sueltos. */
-    private static final int ACECHAN = 2;
+    private static final int DESDE = 20, HASTA = 40, LIMPIO = 40;
     /** Segundos dentro desde los que cambian los hostiles y los cofres. */
     private static final int RATO = 120, MUCHO = 300;
-    /** Hasta dónde se cuentan los que ya hay, y a qué distancia de todos se van. */
-    private static final int CERCA = 52, LEJOS = 72;
+    /** Hasta dónde se cuentan los que ya hay, a qué distancia de todos se van los que andan sueltos y a cuál los que nadie ha pisado. */
+    private static final int CERCA = 52, LEJOS = 72, OLVIDADO = 46;
 
     /** Quien ha tocado el fondo del agujero (true) o la puerta (false). Se le mueve en el tick, no a mitad de su paso. */
     private static final Map<UUID, Boolean> pendientes = new HashMap<>();
     /** Quién está en el piso de abajo, para avisar solo al llegar. */
     private static final Set<UUID> enAlmacen = new HashSet<>();
+    /** La salida que le brilla a cada uno. */
+    private static final Map<UUID, BlockPos> faros = new HashMap<>();
 
     private Backrooms() {}
 
@@ -285,8 +285,9 @@ public final class Backrooms {
         // A quien no está conectado se le guarda: o se ha cerrado el servidor, o ya se le borró al irse.
         if (datos.abajo.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) != null && gente.stream().noneMatch(p -> p.getUUID().equals(id)))) datos.setDirty();
         List<Mob> suyos = Fauna.vivos(server).stream().filter(Fauna::esDeBackrooms).toList();
-        for (Mob m : suyos) if (gente.stream().noneMatch(p -> p.distanceToSqr(m) < LEJOS * LEJOS)) m.discard();
+        for (Mob m : suyos) if (gente.stream().noneMatch(p -> p.distanceToSqr(m) < (alAcecho(m) ? OLVIDADO * OLVIDADO : LEJOS * LEJOS))) m.discard();
         pisos(gente);
+        faros(server, gente);
         if (gente.isEmpty()) return;
         asegurar(server);
         datos.setDirty();
@@ -298,64 +299,77 @@ public final class Backrooms {
             avisar(p, s);
             if (!salen || s < CALMA) continue;
             boolean almacen = almacen(p);
-            if (nivel.getRandom().nextInt(6) == 0 && vivos.stream().filter(m -> alAcecho(m) && m.distanceToSqr(p) < CERCA * CERCA && almacen(m) == almacen).count() < ACECHAN + nivel(p)) {
-                Mob m = emboscar(nivel, p, gente);
-                if (m != null) vivos.add(m);
+            List<Mob> suyo = vivos.stream().filter(m -> m.distanceToSqr(p) < CERCA * CERCA && almacen(m) == almacen).toList();
+            // A los cinco minutos ya no esperan a que pase: de vez en cuando, uno sale a buscarlo.
+            if (s >= MUCHO && perseguible(p) && nivel.getRandom().nextInt(20) == 0 && suyo.stream().noneMatch(m -> m.getTarget() != null)) {
+                suyo.stream().filter(Backrooms::alAcecho).min(java.util.Comparator.comparingDouble(p::distanceToSqr)).ifPresent(m -> ((Monstruo) m).cazar(p));
             }
-            if (vivos.stream().filter(m -> !alAcecho(m) && m.distanceToSqr(p) < CERCA * CERCA && almacen(m) == almacen).count() >= tope(s) + (almacen ? ABAJO_MAS : 0)) continue;
-            // Al principio uno cada diez segundos, más o menos; a los cinco minutos, uno cada dos o tres.
-            if (nivel.getRandom().nextInt(Math.max(2, 10 - s / 40)) != 0) continue;
-            // Abajo ya empiezan como si se llevara un rato.
-            Mob m = sacar(nivel, p, gente, almacen ? s + RATO : s);
+            // Siempre pocos. Con el tiempo no vienen más: pegan más.
+            if (suyo.size() >= Config.BACKROOMS_MAXIMO.get() || nivel.getRandom().nextInt(6) != 0) continue;
+            Mob m = sacar(nivel, p, gente, almacen, s, suyo);
             if (m != null) vivos.add(m);
         }
     }
 
-    /** Uno más cada {@link Config#BACKROOMS_RITMO} segundos. */
-    static int tope(int segundos) {
-        return Math.min(MAXIMO, 1 + (segundos - CALMA) / Config.BACKROOMS_RITMO.get());
-    }
-
-    /** Al principio, de los flojos. Los que disparan, envenenan o pegan fuerte vienen después. */
-    static List<EntityType<? extends Mob>> quienes(int segundos) {
-        List<EntityType<? extends Mob>> l = new ArrayList<>(List.of(EntityType.HUSK, EntityType.SILVERFISH));
-        List<EntityType<? extends Mob>> propios = List.of(Monstruos.BULTO.get(), Monstruos.EMPAPELADO.get(), Monstruos.LAMPARA.get());
-        l.addAll(List.of(Monstruos.BULTO.get(), Monstruos.BULTO.get()));
-        if (segundos >= RATO) l.addAll(List.of(EntityType.SPIDER, EntityType.SKELETON));
-        if (segundos >= RATO) l.addAll(propios);
-        if (segundos >= (RATO + MUCHO) / 2) l.addAll(List.of(EntityType.ENDERMAN, EntityType.CAVE_SPIDER, EntityType.STRAY));
-        if (segundos >= (RATO + MUCHO) / 2) l.addAll(propios);
-        if (segundos >= MUCHO) l.addAll(List.of(EntityType.WITHER_SKELETON, EntityType.VINDICATOR));
-        if (segundos >= MUCHO) l.addAll(propios);
-        return l;
-    }
-
-    /** Detrás de alguna pared, para que nadie lo vea aparecer, y a una buena distancia de todos. */
-    private static Mob sacar(ServerLevel nivel, ServerPlayer p, List<ServerPlayer> gente, int segundos) {
-        List<EntityType<? extends Mob>> l = quienes(segundos);
-        // En el almacén no hay moqueta por debajo de la que ir.
-        if (almacen(p)) l.removeIf(t -> t == Monstruos.BULTO.get());
-        Mob m = poner(nivel, p, gente, l.get(nivel.getRandom().nextInt(l.size())), (q, b) -> !(q instanceof Bulto x) || x.esconderse(b));
+    /** Uno que busque y los demás escondidos. */
+    private static Mob sacar(ServerLevel nivel, ServerPlayer p, List<ServerPlayer> gente, boolean almacen, int segundos, List<Mob> hay) {
+        EntityType<? extends Monstruo> busca = almacen ? Monstruos.TUBERIA.get() : Monstruos.BULTO.get();
+        EntityType<? extends Monstruo> tipo = almacen || nivel.getRandom().nextInt(3) == 0 ? Monstruos.LAMPARA.get() : Monstruos.EMPAPELADO.get();
+        if ((!almacen || segundos >= RATO) && hay.stream().noneMatch(m -> m.getType() == busca)) tipo = busca;
+        // Ninguno aparece suelto: cada uno, en su sitio.
+        Mob m = poner(nivel, p, gente, tipo, (q, b) -> ((Monstruo) q).esconderse(b) && sinVerlo(nivel, gente, q.position().add(0, 1, 0)));
         if (m == null) return null;
         AttributeInstance vista = m.getAttribute(Attributes.FOLLOW_RANGE);
-        // Al principio dan vueltas y solo van a por quien ven. Con el tiempo, ya salen a buscarlo.
-        if (segundos >= RATO && perseguible(p)) {
-            if (vista != null) vista.setBaseValue(56);
-            m.setTarget(p);
-        } else if (vista != null) vista.setBaseValue(24);
+        if (vista != null) vista.setBaseValue(56);
         // Entre tanta pared hay que dar rodeos: con lo que buscan de serie se quedan parados detrás de una.
         m.getNavigation().setMaxVisitedNodesMultiplier(4F);
+        if (tipo == busca && perseguible(p)) m.setTarget(p);
         return m;
     }
 
-    /** Uno que se queda haciéndose pasar por pared o por lámpara hasta que alguien se acerque. */
-    private static Mob emboscar(ServerLevel nivel, ServerPlayer p, List<ServerPlayer> gente) {
-        EntityType<? extends Mob> tipo = almacen(p) || nivel.getRandom().nextBoolean() ? Monstruos.LAMPARA.get() : Monstruos.EMPAPELADO.get();
-        return poner(nivel, p, gente, tipo, (m, b) -> ((Monstruo) m).esconderse(b));
+    /** Por cuánto se multiplica lo que pegan a quien lleva ese tiempo dentro. */
+    static float fuerza(int segundos) {
+        return (float) Math.min(Config.BACKROOMS_TOPE.get(), 1 + Config.BACKROOMS_DANO.get() * Math.max(0, segundos / 60 - 1));
+    }
+
+    @SubscribeEvent
+    public static void alHerir(LivingHurtEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p && e.getSource().getEntity() instanceof Mob m && dentro(p) && Fauna.esDeBackrooms(m)) {
+            e.setAmount(e.getAmount() * fuerza(DatosEvento.de(p.server).abajo.getOrDefault(p.getUUID(), 0)));
+        }
+    }
+
+    /** A quien lleva un rato le brilla la salida más cercana: la puerta verde o, desde el almacén, la escalera de subida. */
+    private static void faros(MinecraftServer server, List<ServerPlayer> gente) {
+        int desde = Config.BACKROOMS_PUERTA.get();
+        for (ServerPlayer p : gente) {
+            BlockPos b = desde == 0 || DatosEvento.de(server).abajo.getOrDefault(p.getUUID(), 0) < desde ? null
+                    : almacen(p) ? escaleraCercana(p, true).pos() : cercana(server, p.blockPosition(), 1e6);
+            BlockPos antes = faros.get(p.getUUID());
+            if (java.util.Objects.equals(b, antes)) continue;
+            if (b == null) faros.remove(p.getUUID());
+            else faros.put(p.getUUID(), b);
+            Red.enviar(p, new Red.Faro(b));
+            if (antes != null || b == null) continue;
+            p.displayClientMessage(Component.translatable("purgatorio.backrooms.faro").withStyle(ChatFormatting.GREEN), true);
+            p.playNotifySound(Sonidos.RATO, SoundSource.MASTER, 1F, 1.3F);
+        }
+        faros.keySet().removeIf(id -> {
+            if (gente.stream().anyMatch(p -> p.getUUID().equals(id))) return false;
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p != null) Red.enviar(p, new Red.Faro(null));
+            return true;
+        });
     }
 
     static boolean alAcecho(Mob m) {
-        return m instanceof Monstruo x && x.escondido() && !(x instanceof Bulto);
+        return m instanceof Monstruo x && x.escondido() && !(x instanceof Bulto) && !(x instanceof Tuberia);
+    }
+
+    /** Si ese sitio queda lejos de todos y nadie lo tiene a la vista. */
+    private static boolean sinVerlo(ServerLevel nivel, List<ServerPlayer> gente, Vec3 v) {
+        return gente.stream().noneMatch(q -> q.distanceToSqr(v) < DESDE * DESDE || q.distanceToSqr(v) < 64 * 64
+                && nivel.clip(new ClipContext(q.getEyePosition(), v, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, q)).getType() == HitResult.Type.MISS);
     }
 
     private static Mob poner(ServerLevel nivel, ServerPlayer p, List<ServerPlayer> gente, EntityType<? extends Mob> tipo, java.util.function.BiPredicate<Mob, BlockPos> coloca) {
@@ -365,8 +379,7 @@ public final class Backrooms {
             BlockPos b = BlockPos.containing(p.getX() + Math.cos(a) * d, Nivel0.pie(almacen), p.getZ() + Math.sin(a) * d);
             if (!Nivel0.libre(almacen, b.getX(), b.getZ()) || !nivel.isPositionEntityTicking(b) || !enZona(nivel, b, 2)) continue;
             Vec3 v = Vec3.atCenterOf(b.above());
-            if (gente.stream().anyMatch(q -> q.distanceToSqr(v) < DESDE * DESDE || q.distanceToSqr(v) < 64 * 64
-                    && nivel.clip(new ClipContext(q.getEyePosition(), v, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, q)).getType() == HitResult.Type.MISS)) continue;
+            if (!sinVerlo(nivel, gente, v)) continue;
             Mob m = Fauna.deBackrooms(nivel, tipo, b, q -> coloca.test(q, b));
             if (m != null) return m;
         }
@@ -377,11 +390,13 @@ public final class Backrooms {
         DatosEvento.de(server).abajo.clear();
         pendientes.clear();
         enAlmacen.clear();
+        faros(server, List.of());
     }
 
     /** Irse por su cuenta pone el tiempo a cero. Si es el servidor el que se cierra, no. */
     @SubscribeEvent
     public static void alSalir(PlayerEvent.PlayerLoggedOutEvent e) {
+        if (e.getEntity() instanceof ServerPlayer q) faros.remove(q.getUUID());
         if (e.getEntity() instanceof ServerPlayer p && !Evento.cerrando(p.server) && DatosEvento.de(p.server).abajo.remove(p.getUUID()) != null) DatosEvento.de(p.server).setDirty();
     }
 
@@ -423,5 +438,6 @@ public final class Backrooms {
     public static void alCerrar(ServerStoppedEvent e) {
         pendientes.clear();
         enAlmacen.clear();
+        faros.clear();
     }
 }

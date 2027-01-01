@@ -60,6 +60,13 @@ public final class Nivel0 {
         return true;
     }
 
+    /** Si por el techo del almacén se puede pasar: las cajas no llegan, pero las paredes sí, y por las escaleras no se cuela nada. */
+    public static boolean techoLibre(int x, int z) {
+        if (Math.abs(x) >= RADIO || Math.abs(z) >= RADIO || Nivel1.Plano.MURO.get(i(x, z))) return false;
+        for (Escalera e : Plano.ESCALERAS) if (e.sala(true, x, z)) return false;
+        return true;
+    }
+
     /** De lo que son las paredes de arriba. */
     public static Block pared() {
         return Blocks.STRIPPED_BIRCH_LOG;

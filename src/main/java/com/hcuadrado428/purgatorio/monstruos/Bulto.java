@@ -22,7 +22,7 @@ public class Bulto extends Monstruo {
     }
 
     public static AttributeSupplier.Builder atributos() {
-        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 26).add(Attributes.MOVEMENT_SPEED, 0.29).add(Attributes.ATTACK_DAMAGE, 5).add(Attributes.FOLLOW_RANGE, 22).add(Attributes.KNOCKBACK_RESISTANCE, 0.5);
+        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 38).add(Attributes.MOVEMENT_SPEED, 0.34).add(Attributes.ATTACK_DAMAGE, 7).add(Attributes.FOLLOW_RANGE, 22).add(Attributes.KNOCKBACK_RESISTANCE, 0.5);
     }
 
     @Override

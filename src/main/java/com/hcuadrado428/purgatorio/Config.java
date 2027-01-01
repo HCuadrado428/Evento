@@ -28,7 +28,8 @@ public final class Config {
     public static final ForgeConfigSpec.DoubleValue DANO_ARMAS;
     public static final ForgeConfigSpec.DoubleValue CABEZA_MAXIMO;
     public static final ForgeConfigSpec.DoubleValue LANZA_MAXIMO;
-    public static final ForgeConfigSpec.IntValue BACKROOMS_RITMO, BACKROOMS_GORDOS;
+    public static final ForgeConfigSpec.IntValue BACKROOMS_MAXIMO, BACKROOMS_GORDOS, BACKROOMS_PUERTA;
+    public static final ForgeConfigSpec.DoubleValue BACKROOMS_DANO, BACKROOMS_TOPE;
     public static final ForgeConfigSpec.DoubleValue ARMA_COFRE, MUNICION_COFRE, MUNICION_CANTIDAD;
     public static final ForgeConfigSpec.IntValue PRECINTO;
     public static final ForgeConfigSpec.IntValue ANIMALES_ALREDEDOR, HOSTILES_ALREDEDOR, VUELVEN_CUEVAS;
@@ -72,7 +73,10 @@ public final class Config {
         MUNICION_CANTIDAD = b.comment("Cuánta munición trae cada montón respecto a la que se ve en /purgatorio cofres botin (1 = toda)").defineInRange("cantidadMunicion", 0.35, 0.05, 1);
         ANIMALES_ALREDEDOR = b.comment("Animales que puede haber a la vez alrededor de cada grupo de jugadores en la superficie (0 = ninguno)").defineInRange("animalesAlrededor", 8, 0, 30);
         HOSTILES_ALREDEDOR = b.comment("Lo mismo para los hostiles").defineInRange("hostilesAlrededor", 5, 0, 30);
-        BACKROOMS_RITMO = b.comment("En las backrooms, segundos dentro que hacen falta para que pueda haber un hostil más alrededor").defineInRange("segundosBackrooms", 25, 1, 3600);
+        BACKROOMS_MAXIMO = b.comment("En las backrooms, monstruos que puede haber alrededor de cada jugador. No aumenta con el tiempo").defineInRange("monstruosBackrooms", 3, 0, 30);
+        BACKROOMS_DANO = b.comment("Cuánto más pegan por cada minuto que lleve dentro quien recibe el golpe, a partir del primero: 0.25 es un 25 % más").defineInRange("danoBackrooms", 0.25, 0, 10);
+        BACKROOMS_TOPE = b.comment("Lo más que se multiplica ese daño").defineInRange("topeDanoBackrooms", 3.0, 1, 20);
+        BACKROOMS_PUERTA = b.comment("Segundos dentro desde los que brilla la salida más cercana. 0 para que no brille").defineInRange("segundosPuertaBackrooms", 180, 0, 36000);
         BACKROOMS_GORDOS = b.comment("Premios gordos (arma llena con munición) que pueden salir por partida en los cofres de las backrooms").defineInRange("premiosBackrooms", 8, 0, 1000);
         VUELVEN_CUEVAS = b.comment("Segundos entre los mobs que van volviendo a una caverna a la que le faltan (0 = salen una sola vez)").defineInRange("segundosMobsCuevas", 60, 0, 36000);
         FUERZA_DINOS = b.comment("Parte de la vida y del daño originales que conservan los dinosaurios de Archie's Dinosaurs").defineInRange("fuerzaDinosaurios", 0.5, 0.1, 2);

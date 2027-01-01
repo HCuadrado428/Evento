@@ -11,6 +11,10 @@ public final class Cliente {
         HudVidas.actualizar(m);
     }
 
+    public static void recibir(Red.Faro m) {
+        Faro.actualizar(m);
+    }
+
     public static void recibir(Red.Haces m) {
         Haces.actualizar(m);
     }

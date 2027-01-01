@@ -22,7 +22,7 @@ public final class Sonidos {
         }
     }
 
-    public static final Voz EMPAPELADO = Voz.de("empapelado"), LAMPARA = Voz.de("lampara"), BULTO = Voz.de("bulto");
+    public static final Voz EMPAPELADO = Voz.de("empapelado"), LAMPARA = Voz.de("lampara"), BULTO = Voz.de("bulto"), TUBERIA = Voz.de("tuberia");
 
     private Sonidos() {}
 

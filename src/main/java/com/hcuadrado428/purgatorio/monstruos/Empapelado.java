@@ -31,7 +31,7 @@ public class Empapelado extends Monstruo {
     }
 
     public static AttributeSupplier.Builder atributos() {
-        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 34).add(Attributes.MOVEMENT_SPEED, 0.27).add(Attributes.ATTACK_DAMAGE, 6).add(Attributes.FOLLOW_RANGE, 24).add(Attributes.KNOCKBACK_RESISTANCE, 0.2);
+        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 46).add(Attributes.MOVEMENT_SPEED, 0.32).add(Attributes.ATTACK_DAMAGE, 8).add(Attributes.FOLLOW_RANGE, 24).add(Attributes.KNOCKBACK_RESISTANCE, 0.2);
     }
 
     @Override
@@ -66,7 +66,11 @@ public class Empapelado extends Monstruo {
 
     @Override
     public boolean esconderse(BlockPos cerca) {
-        for (Direction d : Direction.Plane.HORIZONTAL.shuffledCopy(random)) if (pegarse(cerca, d)) return true;
+        // Si ahí no hay pared, en la más cercana: suelto en medio de una sala no engaña a nadie.
+        for (int r = 0; r <= 8; r++) for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) {
+            if (Math.max(Math.abs(i), Math.abs(j)) != r || !Nivel0.libre(false, cerca.getX() + i, cerca.getZ() + j)) continue;
+            for (Direction d : Direction.Plane.HORIZONTAL.shuffledCopy(random)) if (pegarse(cerca.offset(i, 0, j), d)) return true;
+        }
         return false;
     }
 

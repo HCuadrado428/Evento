@@ -23,7 +23,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class Red {
-    private static final String VERSION = "7";
+    private static final String VERSION = "8";
     private static final SimpleChannel CANAL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Purgatorio.ID, "principal"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -101,6 +101,17 @@ public final class Red {
         }
     }
 
+    /** La salida de las backrooms que le brilla, o null si ninguna. */
+    public record Faro(BlockPos pos) {
+        void escribir(FriendlyByteBuf b) {
+            b.writeNullable(pos, FriendlyByteBuf::writeBlockPos);
+        }
+
+        static Faro leer(FriendlyByteBuf b) {
+            return new Faro(b.readNullable(FriendlyByteBuf::readBlockPos));
+        }
+    }
+
     /** Rayo de luz que sale de ese bloque. */
     public record Haz(BlockPos pos, int color) {}
 
@@ -140,6 +151,7 @@ public final class Red {
         CANAL.registerMessage(4, Haces.class, Haces::escribir, Haces::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
         CANAL.registerMessage(5, Quieto.class, Quieto::escribir, Quieto::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
         CANAL.registerMessage(6, Caida.class, Caida::escribir, Caida::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
+        CANAL.registerMessage(7, Faro.class, Faro::escribir, Faro::leer, (m, c) -> enCliente(c, () -> () -> Cliente.recibir(m)), alCliente);
         CANAL.registerMessage(2, Accion.class, Accion::escribir, Accion::leer, (m, c) -> {
             ServerPlayer emisor = c.get().getSender();
             c.get().enqueueWork(() -> atender(emisor, m));

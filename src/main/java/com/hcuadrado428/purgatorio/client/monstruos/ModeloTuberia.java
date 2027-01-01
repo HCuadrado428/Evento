@@ -2,13 +2,14 @@ package com.hcuadrado428.purgatorio.client.monstruos;
 
 import com.hcuadrado428.purgatorio.monstruos.Tuberia;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 /** Una serpiente de tubos oxidados. La boca es un tubo reventado, los ojos son dos manómetros y lleva una llave de paso por cresta. */
 public final class ModeloTuberia extends Muneco<Tuberia> {
     /** Lo que mide cada tramo, en píxeles. */
     static final float LARGO = 14;
     /** Cuánto se agranda al dibujarla. */
-    static final float ESCALA = 1.35F;
+    static final float ESCALA = Tuberia.ESCALA;
     private static final int TRAMOS = Tuberia.TRAMOS;
 
     private final Pieza cabeza, llave, garganta, rotura;
@@ -82,24 +83,18 @@ public final class ModeloTuberia extends Muneco<Tuberia> {
         }
     }
 
-    /** Bajando del techo: sube casi recta y luego sigue pegada a él. */
-    void colgar(float t) {
-        float x = 0, y = 12, z = 3, techo = 24 - 64 / ESCALA;
-        for (int k = 0; k <= TRAMOS; k++) {
-            huesos[k][0] = x;
-            huesos[k][1] = y;
-            huesos[k][2] = z;
-            float falta = Math.max(0, y - techo) / LARGO, sube = Math.min(k == 0 ? 20 : k == 1 ? 58 : 80, falta * 62) * Mth.DEG_TO_RAD, giro = Mth.sin(k * 0.5F + t * 0.05F) * 30 * Mth.DEG_TO_RAD;
-            x += Mth.sin(giro) * Mth.cos(sube) * LARGO;
-            y -= Mth.sin(sube) * LARGO;
-            z += Mth.cos(giro) * Mth.cos(sube) * LARGO;
-        }
-    }
-
+    /** El cuerpo va por donde ha pasado la cabeza: de sitios del mundo a píxeles del modelo. */
     @Override
     public void setupAnim(Tuberia e, float paso, float prisa, float edad, float giro, float cabeceo) {
-        if (e.isNoGravity()) colgar(edad);
-        else ondular(edad);
+        float parcial = edad - e.tickCount, g = (180 - Mth.rotLerp(parcial, e.yBodyRotO, e.yBodyRot)) * Mth.DEG_TO_RAD, c = Mth.cos(g), s = Mth.sin(g);
+        double x = Mth.lerp(parcial, e.xOld, e.getX()), y = Mth.lerp(parcial, e.yOld, e.getY()), z = Mth.lerp(parcial, e.zOld, e.getZ());
+        for (int k = 0; k <= TRAMOS; k++) {
+            Vec3 v = e.junta(k, parcial);
+            double dx = v.x - x, dz = v.z - z;
+            huesos[k][0] = (float) -(dx * c - dz * s) * 16 / ESCALA;
+            huesos[k][1] = (float) -(v.y - y) * 16 / ESCALA + 24.016F;
+            huesos[k][2] = (float) (dx * s + dz * c) * 16 / ESCALA;
+        }
         super.setupAnim(e, paso, prisa, edad, giro, cabeceo);
     }
 

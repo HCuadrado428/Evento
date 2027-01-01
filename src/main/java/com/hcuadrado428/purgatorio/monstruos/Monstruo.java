@@ -85,6 +85,12 @@ public abstract class Monstruo extends Monster {
         playSound(alSalir(), 1.4F, 0.9F + random.nextFloat() * 0.2F);
     }
 
+    /** Deja de esperar y va a por él, esté donde esté. */
+    public void cazar(LivingEntity e) {
+        salir();
+        setTarget(e);
+    }
+
     public float fuera(float parcial) {
         return Mth.lerp(parcial, antes, fuera);
     }
