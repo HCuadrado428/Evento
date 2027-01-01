@@ -198,8 +198,8 @@ public final class Minieventos {
         Map<BlockPos, Long> cerrados = Cofres.precintados(server, ahora);
         DatosEvento.de(server).cofres.forEach((pos, c) -> {
             if (c.clase != Cofres.Clase.SUMINISTRO || c.abre > ahora || c.abre <= ahora - 20 || Config.PRECINTO.get() == 0) return;
-            server.getPlayerList().broadcastSystemMessage(Component.translatable("purgatorio.suministro.abierto",
-                    Component.translatable("purgatorio.puerta.donde", pos.getX(), pos.getY(), pos.getZ())).withStyle(ChatFormatting.GOLD), false);
+            server.getPlayerList().broadcastSystemMessage(Component.translatable(c.trofeo ? "purgatorio.jefe.abierto" : "purgatorio.suministro.abierto",
+                    pos.getX(), pos.getY(), pos.getZ()).withStyle(ChatFormatting.GOLD), false);
             Evento.sonido(server, Sonidos.SUMINISTRO_ABIERTO, 1F, 1F);
         });
         relojes.entrySet().removeIf(x -> {
@@ -257,6 +257,16 @@ public final class Minieventos {
         if (l.equals(hacesEnviados.getOrDefault(p.getUUID(), List.of()))) return;
         hacesEnviados.put(p.getUUID(), l);
         Red.enviar(p, new Red.Haces(l));
+    }
+
+    /** Para leer en una frase, desde unos segundos hasta varios días. */
+    static String tiempo(long s) {
+        if (s < 60) return s == 1 ? "1 segundo" : s + " segundos";
+        long m = s / 60;
+        if (m < 60) return s % 60 > 0 ? m + " min " + s % 60 + " s" : m == 1 ? "1 minuto" : m + " minutos";
+        long h = m / 60;
+        if (h < 24) return h + " h" + (m % 60 > 0 ? " " + m % 60 + " min" : "");
+        return h / 24 + (h / 24 == 1 ? " día" : " días") + (h % 24 > 0 ? " y " + h % 24 + " h" : "");
     }
 
     static String reloj(int segundos) {

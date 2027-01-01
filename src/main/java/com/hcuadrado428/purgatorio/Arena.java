@@ -187,7 +187,7 @@ public final class Arena {
                 if (p.level().dimension() == DIMENSION && participa(p) && p.isAlive() && p.getBoundingBox().intersects(hueco)) probarPuerta(p, datos);
             }
         }
-        pregenerar(server);
+        Preparacion.alTick(server);
         if (tick % 20 != 0) return;
         for (ServerPlayer p : jugadores) {
             if (!participa(p) || !p.isAlive()) continue;
@@ -218,7 +218,7 @@ public final class Arena {
     private static void volverAEntrar(ServerPlayer p, Ficha f, DatosEvento datos) {
         if (vistos.add(p.getUUID())) {
             proteger(p, Config.PROTECCION_VUELTA.get());
-            p.displayClientMessage(Component.translatable("purgatorio.vuelta", f.vidas, f.rol.vidasMaximas()).withStyle(ChatFormatting.GRAY), false);
+            p.displayClientMessage(Component.translatable("purgatorio.vuelta").withStyle(ChatFormatting.GRAY), false);
         }
         // Está vivo pero su muerte ya contó: el servidor se cayó y él volvió a un guardado de antes. Lo que llevaba al morir es lo bueno.
         boolean murio = f.bolsa != null;
@@ -614,6 +614,7 @@ public final class Arena {
 
     @SubscribeEvent
     public static void alArrancar(ServerStartedEvent e) {
+        Config.ponerAlDia();
         Modernos.apagarLocalizador(e.getServer());
         Mapa.adelantar();
         DatosEvento datos = DatosEvento.de(e.getServer());
@@ -655,38 +656,12 @@ public final class Arena {
 
     // ---------------------------------------------------------------- preparar el mapa
 
-    /** Centra la zona, registra los cofres del mapa y genera todo el terreno poco a poco. */
+    /** Centra la zona, registra los cofres del mapa y genera todo el terreno. Devuelve cuántos cofres tiene el mapa, o -1 si ya estaba en ello. */
     static int preparar(MinecraftServer server) {
-        ponerZona(server, 0.5, 0.5, Mapa.LADO);
-        int cofres = Cofres.registrarMapa(server);
-        int r = Mapa.LADO / 32 + 2;
-        DatosEvento datos = DatosEvento.de(server);
-        datos.chunksPendientes = (2 * r + 1) * (2 * r + 1);
-        datos.setDirty();
-        return cofres;
-    }
-
-    /** Como mucho 25 ms por tick, para no dejar tieso el servidor. */
-    private static void pregenerar(MinecraftServer server) {
-        DatosEvento datos = DatosEvento.de(server);
-        if (datos.chunksPendientes <= 0) return;
-        ServerLevel nivel = nivel(server);
-        int lado = 2 * (Mapa.LADO / 32 + 2) + 1, total = lado * lado;
-        long fin = System.nanoTime() + 25_000_000L;
-        datos.setDirty();
-        while (datos.chunksPendientes > 0 && System.nanoTime() < fin) {
-            int i = total - datos.chunksPendientes--;
-            nivel.getChunk(i % lado - lado / 2, i / lado - lado / 2);
-            if (datos.chunksPendientes % (total / 4) == 0) {
-                avisarAdmins(server, datos.chunksPendientes == 0 ? Component.translatable("purgatorio.mapa.listo")
-                        : Component.translatable("purgatorio.mapa.progreso", 100 - 100 * datos.chunksPendientes / total));
-            }
-        }
-    }
-
-    private static void avisarAdmins(MinecraftServer server, Component texto) {
-        server.sendSystemMessage(texto);
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) if (p.hasPermissions(2)) p.sendSystemMessage(texto);
+        if (!Preparacion.empezar(server)) return -1;
+        // A media partida la zona se queda como esté: puede llevar días cerrándose.
+        if (!DatosEvento.de(server).enMarcha) ponerZona(server, 0.5, 0.5, Mapa.LADO);
+        return Cofres.registrarMapa(server);
     }
 
     // ---------------------------------------------------------------- puerta
@@ -712,6 +687,7 @@ public final class Arena {
         construirPuerta(nivel(server), datos, true);
         Evento.titulo(server, Component.translatable("purgatorio.puerta.abierta").withStyle(ChatFormatting.LIGHT_PURPLE),
                 Component.translatable("purgatorio.puerta.donde", datos.puerta.getX(), datos.puerta.getY(), datos.puerta.getZ()).withStyle(ChatFormatting.GRAY));
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) Resumen.puerta(p, base);
         Evento.sonido(server, Sonidos.PUERTA, 1F, 1F);
     }
 

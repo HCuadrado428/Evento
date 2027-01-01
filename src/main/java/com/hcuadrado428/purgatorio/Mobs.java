@@ -184,7 +184,9 @@ public final class Mobs {
 
     /**
      * En la arena ningún mob cambia bloques, diga lo que diga mobGriefing en el resto del servidor: ni creepers, ni endermen,
-     * ni los dinosaurios que embisten. La regla es de todo el servidor, así que a la arena se le da una copia que solo cambia eso.
+     * ni los dinosaurios que embisten. Y el juego no busca dónde hacer salir mobs por su cuenta: los biomas de la arena no tienen ninguno,
+     * de eso se ocupa {@link Fauna}, y con mucha gente repartida se iba en ello un tercio de cada tick.
+     * Las reglas son de todo el servidor, así que a la arena se le da una copia que solo cambia esas dos.
      */
     @SubscribeEvent
     public static void alCargarNivel(LevelEvent.Load e) {
@@ -192,10 +194,11 @@ public final class Mobs {
         WorldData mundo = nivel.getServer().getWorldData();
         GameRules quietos = new GameRules();
         quietos.getRule(GameRules.RULE_MOBGRIEFING).set(false, null);
+        quietos.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
         GameRules reglas = new GameRules() {
             @Override
             public <T extends GameRules.Value<T>> T getRule(GameRules.Key<T> k) {
-                return (RULE_MOBGRIEFING.equals(k) ? quietos : mundo.getGameRules()).getRule(k);
+                return (RULE_MOBGRIEFING.equals(k) || RULE_DOMOBSPAWNING.equals(k) ? quietos : mundo.getGameRules()).getRule(k);
             }
         };
         ObfuscationReflectionHelper.setPrivateValue(Level.class, nivel, new DerivedLevelData(mundo, mundo.overworldData()) {

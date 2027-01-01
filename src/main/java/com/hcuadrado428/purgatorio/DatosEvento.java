@@ -94,6 +94,8 @@ public class DatosEvento extends SavedData {
     public final Map<UUID, Integer> abajo = new HashMap<>();
     /** Trozos de mapa que quedan por generar de {@code /purgatorio preparar}, y mobs que un admin quiere mantener. */
     public int chunksPendientes, mantener;
+    /** Si el mundo anunciaba los progresos en el chat antes de empezar, para devolverlo a como estaba al acabar; -1 si no se ha tocado. */
+    public int progresos = -1;
     /** Hora del mundo a la que se puso en pausa, o -1 si no lo está. */
     public long pausa = -1;
     /** Premios gordos que ya han salido en esta partida en los cofres de las backrooms. */
@@ -219,6 +221,7 @@ public class DatosEvento extends SavedData {
             cofre.clase = Cofres.Clase.values()[Math.min(c.getByte("clase"), Cofres.Clase.values().length - 1)];
             cofre.abre = c.getLong("abre");
             cofre.haz = c.getBoolean("haz");
+            cofre.trofeo = c.getBoolean("trofeo");
             cofre.cerrado = c.getBoolean("cerrado");
             d.cofres.put(BlockPos.of(c.getLong("pos")), cofre);
         }
@@ -253,6 +256,7 @@ public class DatosEvento extends SavedData {
         d.gordos = tag.getInt("gordos");
         d.chunksPendientes = tag.getInt("chunksPendientes");
         d.mantener = tag.getInt("mantener");
+        d.progresos = tag.contains("progresos") ? tag.getInt("progresos") : -1;
         d.pausa = tag.contains("pausa") ? tag.getLong("pausa") : -1;
         if (tag.contains("puerta")) {
             d.puerta = BlockPos.of(tag.getLong("puerta"));
@@ -293,6 +297,7 @@ public class DatosEvento extends SavedData {
                 c.putByte("clase", (byte) cofre.clase.ordinal());
                 c.putLong("abre", cofre.abre);
                 c.putBoolean("haz", cofre.haz);
+                if (cofre.trofeo) c.putBoolean("trofeo", true);
             }
             cofresNbt.add(c);
         });
@@ -308,6 +313,7 @@ public class DatosEvento extends SavedData {
         tag.putInt("gordos", gordos);
         tag.putInt("chunksPendientes", chunksPendientes);
         tag.putInt("mantener", mantener);
+        tag.putInt("progresos", progresos);
         tag.putLong("pausa", pausa);
         tag.putInt("cuevas", cuevas);
         if (jefe != null) tag.putUUID("jefe", jefe);

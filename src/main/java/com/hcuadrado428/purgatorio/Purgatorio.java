@@ -19,6 +19,7 @@ public class Purgatorio {
         Red.registrar();
         MinecraftForge.EVENT_BUS.register(Evento.class);
         MinecraftForge.EVENT_BUS.register(Arena.class);
+        MinecraftForge.EVENT_BUS.register(Preparacion.class);
         MinecraftForge.EVENT_BUS.register(Cofres.class);
         MinecraftForge.EVENT_BUS.register(Mobs.class);
         MinecraftForge.EVENT_BUS.register(Fauna.class);

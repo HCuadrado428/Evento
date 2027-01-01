@@ -9,6 +9,7 @@ import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 
 import java.util.Random;
 
@@ -20,10 +21,14 @@ final class Lienzo {
     static final BlockState AIRE = Blocks.AIR.defaultBlockState();
     final ChunkAccess chunk;
     final int x0, z0;
+    private final LevelChunkSection[] trozos;
+    private final int abajo;
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
     Lienzo(ChunkAccess chunk) {
         this.chunk = chunk;
+        trozos = chunk.getSections();
+        abajo = chunk.getMinBuildHeight();
         ChunkPos c = chunk.getPos();
         x0 = c.getMinBlockX();
         z0 = c.getMinBlockZ();
@@ -39,10 +44,12 @@ final class Lienzo {
 
     void pon(int x, int y, int z, BlockState s) {
         if (!dentro(x, z)) return;
-        pos.set(x, y, z);
-        chunk.setBlockState(pos, s, false);
+        int i = y - abajo >> 4;
+        if (i < 0 || i >= trozos.length) return;
+        // Directo a su sitio, como hace el propio juego al generar: pasando por el chunk recalcula las alturas con cada bloque.
+        if (!s.isAir() || !trozos[i].hasOnlyAir()) trozos[i].setBlockState(x & 15, y & 15, z & 15, s, false);
         // Vallas, muros, rejas y escaleras se unen a sus vecinos cuando el chunk termina de cargarse.
-        if (!s.isAir() && !s.isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) chunk.markPosForPostprocessing(pos);
+        if (!s.isAir() && !s.isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) chunk.markPosForPostprocessing(pos.set(x, y, z));
     }
 
     /** Solo si no hay nada: para hojas y copas que no deben comerse el tronco ni el terreno. */

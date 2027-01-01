@@ -18,6 +18,7 @@ import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
+import net.minecraft.world.level.GameRules;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -77,6 +78,8 @@ public final class Evento {
 
     public static boolean iniciar(MinecraftServer server) {
         if (DatosEvento.de(server).enMarcha || enCuentaAtras()) return false;
+        if (DatosEvento.de(server).cofres.isEmpty()) Preparacion.avisar(server, Component.translatable("purgatorio.inicio.sin_preparar").withStyle(ChatFormatting.RED));
+        else if (Preparacion.trabajando(server)) Preparacion.avisar(server, Component.translatable("purgatorio.inicio.a_medias", Preparacion.porcentaje(server)).withStyle(ChatFormatting.YELLOW));
         cuentaAtras = Config.CUENTA_ATRAS.get() * 20;
         if (cuentaAtras == 0) comenzar(server);
         refrescarPaneles(server);
@@ -110,6 +113,7 @@ public final class Evento {
         if (Config.COFRES_AZAR.get()) Cofres.barajar(server);
         Backrooms.olvidar(server);
         datos.gordos = 0;
+        callarProgresos(server, datos);
         Backrooms.moverPuertas(server);
         Cofres.reponerTodos(server);
         datos.setDirty();
@@ -136,6 +140,7 @@ public final class Evento {
         Pausa.olvidar(server);
         datos.enMarcha = false;
         datos.gracia = 0;
+        devolverProgresos(server, datos);
         quitarBarraGracia();
         DatosEvento.escribir(server);
         muertesPendientes.clear();
@@ -150,6 +155,19 @@ public final class Evento {
         if (estabaEnMarcha) sonidoLuego(server, Sonidos.FIN, 40);
         refrescarPaneles(server);
         return true;
+    }
+
+    /** «Fulano ha conseguido Cúbreme de diamantes» le dice a todo el mundo lo que lleva encima. Su dueño lo sigue viendo. */
+    private static void callarProgresos(MinecraftServer server, DatosEvento datos) {
+        GameRules.BooleanValue regla = server.getGameRules().getRule(GameRules.RULE_ANNOUNCE_ADVANCEMENTS);
+        if (Config.PROGRESOS.get() || datos.progresos >= 0) return;
+        datos.progresos = regla.get() ? 1 : 0;
+        regla.set(false, server);
+    }
+
+    private static void devolverProgresos(MinecraftServer server, DatosEvento datos) {
+        if (datos.progresos >= 0) server.getGameRules().getRule(GameRules.RULE_ANNOUNCE_ADVANCEMENTS).set(datos.progresos == 1, server);
+        datos.progresos = -1;
     }
 
     // ---------------------------------------------------------------- tregua
@@ -460,6 +478,7 @@ public final class Evento {
         if (datos.eliminado(p.getUUID())) expulsiones.put(p.getUUID(), 0);
         // Se cerró el servidor, o se fue, antes de reaparecer.
         else if (p.isDeadOrDying() && datos.jugando(p.getUUID())) vuelven.put(p.getUUID(), p.server.getTickCount() + 40);
+        if (!datos.eliminado(p.getUUID())) Resumen.decir(p);
         sincronizar(p);
         refrescarPaneles(p.server);
     }

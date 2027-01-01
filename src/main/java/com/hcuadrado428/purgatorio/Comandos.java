@@ -95,7 +95,11 @@ public final class Comandos {
                         .then(literal("barajar").executes(c -> decir(c, "purgatorio.comando.barajar", Cofres.barajar(c.getSource().getServer()))))
                         .then(literal("reponer").executes(c -> decir(c, "purgatorio.comando.reponer", Cofres.reponerTodos(c.getSource().getServer()))))
                         .then(literal("quitar").executes(c -> decir(c, "purgatorio.comando.quitar", Cofres.quitarTodos(c.getSource().getServer())))))
-                .then(literal("preparar").executes(c -> decir(c, "purgatorio.comando.preparar", Arena.preparar(c.getSource().getServer()))))
+                .then(literal("preparar").executes(c -> {
+                    MinecraftServer server = c.getSource().getServer();
+                    int n = Arena.preparar(server);
+                    return n < 0 ? decir(c, "purgatorio.comando.preparar.ya", Preparacion.porcentaje(server)) : decir(c, "purgatorio.comando.preparar", n);
+                }))
                 .then(literal("mobs")
                         .then(oleada)
                         .then(literal("mantener").then(argument("cantidad", IntegerArgumentType.integer(0, 200)).executes(c -> {
@@ -111,8 +115,8 @@ public final class Comandos {
                         .then(literal("abrir").executes(c -> responder(c, Minieventos.abrirCuevas(c.getSource().getServer()), "cuevas.abrir"))))
                 .then(caliente)
                 .then(literal("suministro").executes(c -> {
-                    BlockPos pos = Cofres.suministro(c.getSource().getServer());
-                    return decir(c, "purgatorio.puerta.donde", pos.getX(), pos.getY(), pos.getZ());
+                    Cofres.suministro(c.getSource().getServer());
+                    return decir(c, "purgatorio.comando.suministro");
                 }))
                 .then(literal("jefe").executes(c -> jefe(c, 0))
                         .then(literal("vida").then(argument("cantidad", IntegerArgumentType.integer(20, 1024)).executes(c -> jefe(c, IntegerArgumentType.getInteger(c, "cantidad")))))
@@ -129,7 +133,7 @@ public final class Comandos {
                                     int tam = IntegerArgumentType.getInteger(c, "tamano");
                                     int seg = IntegerArgumentType.getInteger(c, "segundos");
                                     Arena.cerrarZona(c.getSource().getServer(), tam, seg);
-                                    c.getSource().getServer().getPlayerList().broadcastSystemMessage(Component.translatable("purgatorio.zona.cierra", tam, seg)
+                                    c.getSource().getServer().getPlayerList().broadcastSystemMessage(Component.translatable("purgatorio.zona.cierra", tam, Minieventos.tiempo(seg))
                                             .withStyle(ChatFormatting.YELLOW), false);
                                     return 1;
                                 })))))
@@ -288,7 +292,7 @@ public final class Comandos {
                 continue;
             }
             int quedan = Evento.ponerVidas(server, p, cantidad);
-            c.getSource().sendSuccess(() -> Component.translatable("purgatorio.comando.vidas", p.getName(), quedan), true);
+            c.getSource().sendSuccess(() -> Component.translatable(quedan == 1 ? "purgatorio.comando.vidas.una" : "purgatorio.comando.vidas", p.getName(), quedan), true);
             cambiados++;
         }
         return cambiados;
@@ -338,7 +342,7 @@ public final class Comandos {
             if (d.pausa >= 0) c.getSource().sendSuccess(() -> Component.translatable("purgatorio.pausa").withStyle(ChatFormatting.AQUA), false);
             if (d.gracia > 0) c.getSource().sendSuccess(() -> Component.translatable("purgatorio.gracia.barra", Minieventos.reloj(d.gracia / 20)), false);
             c.getSource().sendSuccess(() -> d.zonaTam == d.zonaObjetivo ? Component.translatable("purgatorio.estado.zona", (int) d.zonaTam)
-                    : Component.translatable("purgatorio.estado.zona.cierra", (int) d.zonaTam, (int) d.zonaObjetivo, Minieventos.reloj((int) (d.zonaMs / 1000))), false);
+                    : Component.translatable("purgatorio.estado.zona.cierra", (int) d.zonaTam, (int) d.zonaObjetivo, Minieventos.tiempo(d.zonaMs / 1000)), false);
         }
         for (Red.Fila f : datos.filas()) {
             c.getSource().sendSuccess(() -> f.rol().afectado()

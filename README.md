@@ -21,7 +21,7 @@ Mod de Forge 1.20.1 (47.4+): evento PvP con vidas limitadas en una dimensión pr
 | `/purgatorio mods` / `de <jugador>` / `permitir <mods>` / `prohibir <mod>` / `copiar` | Qué mods pueden traer los jugadores. `copiar` añade todos los que lleve quien lo escribe |
 | `/purgatorio rol <jugador> <rango>` | Cambia el rango |
 | `/purgatorio vidas <jugador> <n>` / `revivir <jugador>` | Cambia las vidas o readmite a un eliminado |
-| `/purgatorio preparar` | Centra la zona, registra los cofres del mapa y genera el terreno |
+| `/purgatorio preparar` | Centra la zona, registra los cofres del mapa y genera el terreno. Los admins ven una barra con lo que falta; si se cierra el servidor, sigue por donde iba. Con el evento en marcha no toca la zona |
 | `/purgatorio arena [lugar] [cueva]` | Visita la arena sin empezar partida. Lugares: `plaza`, `bosque`, `cementerio`, `ciudad`, `hongos`, `pantano`, `abismo`, `hielo`, `cristal`, `huesos`, `desierto`, `volcan`, `carmesi`. Con `cueva` detrás, a la caverna que hay debajo |
 | `/purgatorio arena <lugar> entrada` | A la entrada de las cuevas de esa zona que está junto al camino |
 | `/purgatorio arena cueva <bioma>` | A una caverna de ese bioma: `jardin`, `osario`, `mina`, `setas`, `raices`, `profunda`, `glaciar`, `geoda`, `goteras`, `templo`, `magma`, `carmesi`, `distorsion`, `mar`, `luciernagas`, `arrecife`, `panal`, `cobre`, `ruedo` |
@@ -62,6 +62,8 @@ El evento sigue donde estaba al cerrar y volver a abrir el servidor: tregua, zon
 - El estado está en `world/data/purgatorio.dat`, y el anterior en `purgatorio.dat_copia`. Si el primero se rompe, al abrir se recupera solo de la copia.
 
 Todo lo que deba seguir igual al volver a abrir va en `DatosEvento`, no en variables estáticas.
+
+Al entrar con el evento en marcha, cada uno lee en el chat cómo va: sus vidas, cuántos quedan en pie, si la zona se está cerrando y hasta cuándo, dónde está la puerta si ya se ha abierto y qué suministros siguen sin abrir.
 
 ## Pausa
 
@@ -106,7 +108,7 @@ En la arena, cada jugador ve arriba a la izquierda, en pequeño, dónde está y 
 
 Al entrar, Forge dice qué mods trae cada jugador. Valen los que tenga el servidor y los de `modsPermitidos`; con cualquier otro no se entra, y al jugador se le dice cuáles le sobran. Los admins reciben un aviso con un botón para permitirlos, y a ellos no se les echa. `controlMods` puede ser `EXPULSAR`, `AVISAR` o `NADA`.
 
-Es un filtro, no una garantía: no ve paquetes de texturas ni a quien sepa esconder un mod. Los mods que van dentro de otros también cuentan, así que al cambiar el modpack conviene entrar con él y usar `/purgatorio mods copiar`.
+Es un filtro, no una garantía: no ve paquetes de texturas ni a quien sepa esconder un mod. Los mods que van dentro de otros también cuentan, así que al cambiar el modpack conviene entrar con él y usar `/purgatorio mods copiar`. Los de nuestro modpack ya vienen permitidos, también con una configuración de una versión anterior.
 
 ## Mapa
 
@@ -169,7 +171,7 @@ En la arena ningún mob rompe ni cambia bloques, aunque `mobGriefing` esté acti
 
 ## Armas de fuego
 
-Si está TaCZ, los cofres traen 14 de sus armas y siete calibres. Las armas son raras (`probabilidadArma`, 12 % de los cofres), salen a medio cargar y sin repuesto; la munición suelta va aparte (`probabilidadMunicion`, 25 %, y `cantidadMunicion`). El suministro sí trae un arma llena, repuesto y otro montón. Contra jugadores, cada arma conserva solo la parte de daño indicada en `factoresArmas`; `danoArmas` las sube o baja todas a la vez. El texto del arma sigue mostrando el daño original. En el evento no se pueden usar sus mesas de fabricación.
+Si está TaCZ, los cofres traen 14 de sus armas y siete calibres. Las armas son raras (`probabilidadArma`, 12 % de los cofres), salen a medio cargar y sin repuesto; la munición suelta va aparte (`probabilidadMunicion`, 25 %, y `cantidadMunicion`). El suministro sí trae un arma llena, repuesto y otro montón. Contra jugadores, cada arma conserva solo la parte de daño indicada en `factoresArmas`; `danoArmas` las sube o baja todas a la vez. El texto del arma sigue mostrando el daño original. A los monstruos de las backrooms les entra solo una parte (`danoArmasMonstruos`, la mitad). En el evento no se pueden usar sus mesas de fabricación.
 
 ## Lanzas y cobre
 
@@ -182,6 +184,10 @@ Ese mod añade además la barra localizadora, que señala a los demás jugadores
 ## Minimapas
 
 Mientras se juega, el mod los apaga en el cliente y los devuelve al salir. La lista está en `minimapas` del config y se compara con el id de cada mod.
+
+## Chat
+
+Durante el evento no se anuncian los progresos que consigue cada uno, porque delatan quién lleva diamante o un arma; su dueño los sigue viendo. Al acabar, `announceAdvancements` vuelve a estar como estaba. Se cambia con `progresosEnChat`.
 
 Los tiempos y límites se ajustan en `config/purgatorio-common.toml`.
 

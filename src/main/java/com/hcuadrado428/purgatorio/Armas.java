@@ -1,5 +1,6 @@
 package com.hcuadrado428.purgatorio;
 
+import com.hcuadrado428.purgatorio.monstruos.Monstruo;
 import com.mojang.logging.LogUtils;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -8,6 +9,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.entity.PartEntity;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -148,7 +150,11 @@ public final class Armas {
                     ponerCabeza = evento.getMethod("setHeadshotMultiplier", float.class);
             MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGH, false, (Class) evento, e -> {
                 try {
-                    if (!(herido.invoke(e) instanceof ServerPlayer p) || !Arena.participa(p)) return;
+                    Object blanco = herido.invoke(e);
+                    if (blanco instanceof PartEntity<?> trozo) blanco = trozo.getParent();
+                    // Con su daño de fábrica, un cargador de la pistola más floja se llevaba por delante a cualquiera de los de las backrooms.
+                    if (blanco instanceof Monstruo) ponerDano.invoke(e, (float) dano.invoke(e) * Config.DANO_ARMAS_MONSTRUOS.get().floatValue());
+                    if (!(blanco instanceof ServerPlayer p) || !Arena.participa(p)) return;
                     String id = ((ResourceLocation) arma.invoke(e)).toString();
                     ponerDano.invoke(e, (float) dano.invoke(e) * factor(id));
                     ponerCabeza.invoke(e, Math.min((float) cabeza.invoke(e), Config.CABEZA_MAXIMO.get().floatValue()));

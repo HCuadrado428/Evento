@@ -2,6 +2,7 @@ package com.hcuadrado428.purgatorio;
 
 import net.minecraftforge.common.ForgeConfigSpec;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class Config {
@@ -26,6 +27,7 @@ public final class Config {
 
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> FACTORES_ARMAS;
     public static final ForgeConfigSpec.DoubleValue DANO_ARMAS;
+    public static final ForgeConfigSpec.DoubleValue DANO_ARMAS_MONSTRUOS;
     public static final ForgeConfigSpec.DoubleValue CABEZA_MAXIMO;
     public static final ForgeConfigSpec.DoubleValue LANZA_MAXIMO;
     public static final ForgeConfigSpec.IntValue BACKROOMS_MAXIMO, BACKROOMS_GORDOS, BACKROOMS_PUERTA;
@@ -37,6 +39,8 @@ public final class Config {
     public static final ForgeConfigSpec.IntValue VIDA_JEFE, VIDA_JEFE_JUGADOR;
     public static final ForgeConfigSpec.EnumValue<Acceso.Modo> CONTROL_MODS;
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> MODS_PERMITIDOS;
+    public static final ForgeConfigSpec.BooleanValue PROGRESOS;
+    public static final ForgeConfigSpec.IntValue AL_DIA;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -62,10 +66,11 @@ public final class Config {
                 .defineList("minimapas", List.of("minimap", "worldmap", "world_map", "journeymap", "voxelmap", "ftbchunks", "mapatlases", "map_atlases",
                         "antiqueatlas", "antique_atlas", "mapfrontiers", "justmap", "atlasmap"), x -> x instanceof String s && !s.isBlank());
         DANO_ARMAS = b.comment("Daño general de las armas de fuego contra jugadores (1 = equilibrado, 1.2 = un 20 % más letal)").defineInRange("danoArmas", 1.0, 0, 10);
+        DANO_ARMAS_MONSTRUOS = b.comment("Parte del daño de fábrica de las armas de fuego que les entra a los monstruos de las backrooms").defineInRange("danoArmasMonstruos", 0.5, 0, 10);
         CABEZA_MAXIMO = b.comment("Multiplicador máximo de un disparo a la cabeza").defineInRange("cabezaMaximo", 1.6, 1, 10);
         LANZA_MAXIMO = b.comment("Daño máximo de un golpe de lanza a un jugador, antes de restar la armadura (20 = toda la vida)").defineInRange("lanzaMaximo", 12.0, 1, 1000);
         FACTORES_ARMAS = b.comment("Parte del daño original que conserva cada arma. * es para las que no están en la lista")
-                .defineList("factoresArmas", List.of("tacz:glock_17=0.50", "tacz:m9a4=0.45", "tacz:m1911=0.38", "tacz:db_short=0.34", "tacz:uzi=0.27", "tacz:hk_mp5a5=0.27", "tacz:ump45=0.24", "tacz:m870=0.25", "tacz:sks_tactical=0.35", "tacz:kar98=0.46", "tacz:ak47=0.29", "tacz:m4a1=0.30", "tacz:scar_l=0.33", "tacz:m700=0.54", "*=0.30"), x -> x instanceof String s && s.contains("="));
+                .defineList("factoresArmas", List.of("tacz:glock_17=0.50", "tacz:m9a4=0.45", "tacz:m1911=0.38", "tacz:db_short=0.49", "tacz:uzi=0.27", "tacz:hk_mp5a5=0.27", "tacz:ump45=0.24", "tacz:m870=0.40", "tacz:sks_tactical=0.35", "tacz:kar98=0.46", "tacz:ak47=0.29", "tacz:m4a1=0.30", "tacz:scar_l=0.33", "tacz:m700=0.54", "*=0.30"), x -> x instanceof String s && s.contains("="));
         PRECINTO = b.comment("Segundos que tarda en poder abrirse un suministro desde que cae").defineInRange("precintoSuministro", 60, 0, 600);
         // Se llamaba armaCofre: con otro nombre, los servidores que ya tenían el archivo estrenan el valor nuevo.
         ARMA_COFRE = b.comment("Probabilidad de que un cofre traiga un arma de fuego. Sale con el cargador a medias y sin repuesto").defineInRange("probabilidadArma", 0.12, 0, 1);
@@ -83,12 +88,28 @@ public final class Config {
         VIDA_JEFE = b.comment("Vida del jefe de la plaza. Se le puede poner otra al llamarlo").defineInRange("vidaJefe", 300, 20, 1024);
         VIDA_JEFE_JUGADOR = b.comment("Vida que se le suma por cada jugador que esté en la arena al llamarlo").defineInRange("vidaJefePorJugador", 50, 0, 500);
         FUERZA_JEFE = b.comment("Parte del daño original que conserva el jefe de la plaza").defineInRange("fuerzaJefe", 0.75, 0.1, 3);
+        PROGRESOS = b.comment("Anunciar en el chat los progresos que consigue cada uno. Delata quién lleva diamante o un arma").define("progresosEnChat", false);
         CONTROL_MODS = b.comment("Qué hacer con quien entra con mods que no están ni en el servidor ni en modsPermitidos: EXPULSAR, AVISAR a los admins o NADA. A los admins no se les expulsa")
                 .defineEnum("controlMods", Acceso.Modo.EXPULSAR);
         MODS_PERMITIDOS = b.comment("Mods que puede traer un jugador aunque el servidor no los tenga. Se cambia más cómodo con /purgatorio mods")
-                .defineList("modsPermitidos", List.of("embeddium", "rubidium", "entityculling", "transition", "trender", "modernfix", "ferritecore", "mixinextras", "coordinatesdisplay", "boxlib",
-                        "sound_physics_remastered", "cloth_config", "voicechat"), x -> x instanceof String s && !s.isBlank());
+                .defineList("modsPermitidos", List.of("embeddium", "rubidium", "entityculling", "transition", "trender", "modernfix", "ferritecore", "mixinextras", "badoptimizations",
+                        "effecttimerplus", "appleskin", "sound_physics_remastered", "cloth_config", "voicechat"), x -> x instanceof String s && !s.isBlank());
+        AL_DIA = b.comment("No hace falta tocarlo: dice hasta qué versión del mod está al día este archivo").defineInRange("alDia", 0, 0, 1000);
         SPEC = b.build();
+    }
+
+    /** Los valores de una configuración vieja no cambian solos cuando cambian los de fábrica. Se hace una vez, y solo con lo que nadie ha tocado. */
+    static void ponerAlDia() {
+        if (AL_DIA.get() >= 1) return;
+        // Los del modpack que solo van en el ordenador de cada uno: sin ellos en la lista se expulsaría a todo el mundo.
+        List<String> mods = new ArrayList<>(MODS_PERMITIDOS.get());
+        for (String m : List.of("badoptimizations", "effecttimerplus", "appleskin")) if (!mods.contains(m)) mods.add(m);
+        MODS_PERMITIDOS.set(mods);
+        // Las escopetas, que no servían ni a quemarropa.
+        FACTORES_ARMAS.set(FACTORES_ARMAS.get().stream().map(f -> f.equals("tacz:db_short=0.34") ? "tacz:db_short=0.49" : f.equals("tacz:m870=0.25") ? "tacz:m870=0.40" : f).toList());
+        AL_DIA.set(1);
+        SPEC.save();
+        Armas.olvidarFactores();
     }
 
     private Config() {}

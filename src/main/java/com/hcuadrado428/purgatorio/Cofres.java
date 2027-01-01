@@ -61,6 +61,8 @@ public final class Cofres {
         /** Momento en que se puede abrir un suministro, y si su rayo sigue encendido. */
         long abre;
         boolean haz;
+        /** El que suelta el jefe de la plaza. */
+        boolean trofeo;
         /** En las backrooms el botín se decide al abrirlo, según lo que lleve dentro quien lo abre. Mientras, vacío. */
         boolean cerrado;
 
@@ -216,13 +218,15 @@ public final class Cofres {
         datos.setDirty();
     }
 
-    /** Los cofres del diseño del mapa. El bloque se coloca solo cuando alguien se acerca. */
+    /** Los cofres del diseño del mapa. Devuelve cuántos hay. El bloque se coloca solo cuando alguien se acerca. */
     static int registrarMapa(MinecraftServer server) {
         DatosEvento datos = DatosEvento.de(server);
-        int n = 0;
-        for (BlockPos pos : Mapa.cofres()) if (datos.cofres.putIfAbsent(pos, new Cofre(0, true)) == null) n++;
-        datos.setDirty();
-        return n;
+        // Si ya los hay, quizá barajados para una partida, añadir los del diseño los pondría dos veces.
+        if (datos.cofres.values().stream().noneMatch(c -> c.mapa)) {
+            for (BlockPos pos : Mapa.cofres()) datos.cofres.putIfAbsent(pos, new Cofre(0, true));
+            datos.setDirty();
+        }
+        return (int) datos.cofres.values().stream().filter(c -> c.mapa).count();
     }
 
     /**
@@ -299,6 +303,10 @@ public final class Cofres {
         BlockPos pos = Arena.sitioGenerado(Arena.nivel(server), 40);
         Component donde = soltar(server, pos, false);
         Evento.titulo(server, Component.translatable("purgatorio.suministro").withStyle(ChatFormatting.GOLD), donde.copy().withStyle(ChatFormatting.GRAY));
+        int espera = Config.PRECINTO.get();
+        // También en el chat: el título se va en unos segundos y quien esté mirando un cofre no lo ve.
+        server.getPlayerList().broadcastSystemMessage((espera == 0 ? Component.translatable("purgatorio.suministro.cae", pos.getX(), pos.getY(), pos.getZ())
+                : Component.translatable("purgatorio.suministro.cae.espera", pos.getX(), pos.getY(), pos.getZ(), Minieventos.tiempo(espera))).withStyle(ChatFormatting.GOLD), false);
         Evento.sonido(server, Sonidos.SUMINISTRO, 1F, 1F);
         return pos;
     }
@@ -323,6 +331,7 @@ public final class Cofres {
             Cofre cofre = datos.cofres.get(pos);
             cofre.clase = Clase.SUMINISTRO;
             cofre.haz = true;
+            cofre.trofeo = trofeo;
             cofre.abre = ahora + espera * 20L;
             // Si nadie va a por él, se retira solo.
             cofre.proxima = cofre.abre + SUMINISTRO_DURA;
